@@ -592,7 +592,7 @@ def test_electronic_membership_form_simplified_and_matete_geography(monkeypatch)
     assert page.status_code == 200
     assert b"Importer depuis la galerie" in page.data
     assert b"Prendre une photo" in page.data
-    assert b"FÃ©dÃ©ration de rattachement" not in page.data
+    assert "Fédération de rattachement".encode("utf-8") not in page.data
     assert b"Niveau(x) dâÃ©tudes" not in page.data
 
     token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
