@@ -351,3 +351,38 @@ def test_non_finance_admin_cannot_confirm_contributions():
         sess["admin_username"] = "test-secretariat"
         sess["admin_role"] = "secretariat"
     assert client.get("/finances/cotisations").status_code == 403
+
+def test_read_only_and_finance_roles_cannot_access_other_admin_actions():
+    import re
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-lecture"
+        sess["admin_role"] = "lecture"
+
+    page = client.get("/structures")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/structures", data={
+        "csrf_token": token, "name": "Structure interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert response.status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "finances"
+    assert client.get("/administration").status_code == 403
+    assert client.get("/actualites").status_code == 403
+    assert client.get("/finances/cotisations").status_code == 200
+
+
+def test_state_changing_admin_forms_require_csrf_token():
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-admin"
+        sess["admin_role"] = "super_admin"
+    response = client.post("/structures", data={
+        "name": "Sans jeton CSRF", "level": "province"
+    })
+    assert response.status_code == 400
