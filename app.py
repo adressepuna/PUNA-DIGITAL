@@ -1,4 +1,4 @@
-import os, secrets, base64, re, smtplib
+import os, secrets, base64, re, smtplib, json, urllib.parse, urllib.request
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -1103,6 +1103,25 @@ def membership_service_worker():
     return response
 
 
+
+
+def _verify_turnstile(token):
+    secret=os.environ.get("TURNSTILE_SECRET_KEY","").strip()
+    if not secret:
+        return True
+    if not token:
+        return False
+    payload=urllib.parse.urlencode({"secret":secret,"response":token,"remoteip":request.remote_addr or ""}).encode()
+    req=urllib.request.Request("https://challenges.cloudflare.com/turnstile/v0/siteverify",data=payload,headers={"Content-Type":"application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req,timeout=5) as response:
+            result=json.loads(response.read().decode("utf-8"))
+        return bool(result.get("success"))
+    except Exception:
+        app.logger.warning("Vérification CAPTCHA indisponible pour une demande d'adhésion.")
+        return False
+
+
 @app.route("/adhesion", methods=["GET","POST"])
 def adhesion():
     data={}
@@ -1114,6 +1133,8 @@ def adhesion():
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
+        if request.form.get("website_url","").strip(): errors.append("La demande n’a pas pu être vérifiée.")
+        if not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()): errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
         required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
         if data.get("province") == "Kinshasa":
             if not data.get("district") or not data.get("commune"): errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
