@@ -110,7 +110,7 @@ def adhesion():
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
-          email=data["email"] or "non-renseigne@puna.local", phone=data["phone"],
+          email=data["email"] or "", phone=data["phone"],
           province=data["province"], city=data["territory"], category="effectif", consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
           civil_status=data["civil_status"], territory=data["territory"], physical_address=data["physical_address"],
