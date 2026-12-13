@@ -229,3 +229,12 @@ def test_management_modules_are_operational_and_role_limited():
         sess["admin_role"] = "finances"
     assert client.get("/finances").status_code == 200
     assert client.get("/structures").status_code == 403
+
+
+def test_membership_categories_and_effective_member_eligibility():
+    import io, re
+    client = app.test_client()
+    page = client.get("/adhesion")
+    assert page.status_code == 200
+    assert b'Membre effectif' in page.data and b'Membre sympathisant' in page.data
+    assert b'member founder' not in page.data.lower()
