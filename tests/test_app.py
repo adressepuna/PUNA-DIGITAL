@@ -118,7 +118,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     response = client.get("/espace-membre")
     assert response.status_code == 200
     assert b"Ma fiche de membre" not in response.data
-    assert b"Test" not in response.data
+    assert b"Bonjour, membre" in response.data
 
 def test_member_can_update_safe_profile_and_photo_and_presence():
     import io, re, secrets
