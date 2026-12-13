@@ -1,7 +1,10 @@
 import os, secrets, base64, re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for, session
+from functools import wraps
+from urllib.parse import urlparse
+from werkzeug.security import check_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
@@ -11,7 +14,7 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-only-change-this-secret"
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024)
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -68,6 +71,51 @@ with app.app_context():
         for name, kind in additions.items():
             if name not in existing:
                 conn.execute(text(f'ALTER TABLE membership_application ADD COLUMN "{name}" {kind}'))
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("admin_authenticated"):
+            return redirect(url_for("admin_login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@app.route("/connexion", methods=["GET", "POST"])
+def admin_login():
+    # No built-in credentials: the administrator must be configured by the operator.
+    configured_user = os.environ.get("ADMIN_USERNAME", "").strip()
+    password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if not configured_user or not password_hash:
+            flash("L’accès administrateur n’est pas encore configuré. Contactez le responsable technique.", "error")
+            return render_template("login.html", setup_missing=True), 503
+        if username == configured_user and check_password_hash(password_hash, password):
+            session.clear()
+            session["admin_authenticated"] = True
+            session["admin_username"] = configured_user
+            session.permanent = True
+            target = request.form.get("next", "")
+            parsed = urlparse(target)
+            if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
+                return redirect(target)
+            return redirect(url_for("dashboard"))
+        flash("Identifiants incorrects. Veuillez réessayer.", "error")
+        return render_template("login.html", setup_missing=False), 401
+    if session.get("admin_authenticated"):
+        return redirect(url_for("dashboard"))
+    return render_template("login.html", setup_missing=not (configured_user and password_hash))
+
+
+@app.route("/deconnexion", methods=["POST"])
+@admin_required
+def admin_logout():
+    session.clear()
+    flash("Vous êtes déconnecté de l’espace de gestion.", "success")
+    return redirect(url_for("admin_login"))
+
 
 @app.route("/")
 def public_home(): return render_template("public.html")
@@ -144,6 +192,7 @@ def cotisation():
     return render_template("cotisation.html")
 
 @app.route("/gestion")
+@admin_required
 def dashboard():
     stats=[
       {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
@@ -154,6 +203,7 @@ def dashboard():
     return render_template("dashboard.html",stats=stats,modules=modules)
 
 @app.route("/<section>")
+@admin_required
 def section(section):
     titles={"structures":("Structures","Gestion des structures selon l’organigramme officiel."),"membres":("Membres","Les demandes en ligne sont reçues ; leur validation reste réservée aux agents habilités."),"responsables":("Responsables","Fonctions et mandats à configurer après validation de l’organigramme."),"activites":("Activités","Calendrier et suivi des activités du parti."),"actualites":("Actualités","Publications institutionnelles."),"documents":("Documents","Référentiel documentaire du PUNA."),"finances":("Finances","Les demandes de cotisation restent en attente jusqu’à confirmation réelle du paiement."),"administration":("Administration","Authentification et permissions à sécuriser avant toute gestion réelle.")}
     title,description=titles.get(section,("Module","Module en préparation."))
