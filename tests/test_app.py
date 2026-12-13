@@ -229,3 +229,244 @@ def test_management_modules_are_operational_and_role_limited():
         sess["admin_role"] = "finances"
     assert client.get("/finances").status_code == 200
     assert client.get("/structures").status_code == 403
+
+
+def test_membership_categories_and_effective_member_eligibility():
+    import io, re
+    client = app.test_client()
+    page = client.get("/adhesion")
+    assert page.status_code == 200
+    assert b'Membre effectif' in page.data and b'Membre sympathisant' in page.data
+    assert b'member founder' not in page.data.lower()
+
+
+def test_member_card_qr_verification_requires_valid_signature():
+    client = app.test_client()
+    from app import _member_qr_serializer
+    token = _member_qr_serializer().dumps({"reference": "NOT-A-REAL-REFERENCE", "number": "PUNA-M-2099-000001"})
+    response = client.get(f"/verification-carte/{token}")
+    assert response.status_code == 404
+    invalid = client.get("/verification-carte/not-a-valid-token")
+    assert invalid.status_code == 400
+
+
+def test_private_document_download_requires_document_module_permission():
+    import secrets
+    from app import db, PartyDocument
+    document_id = None
+    with app.app_context():
+        item = PartyDocument(
+            title="Document confidentiel " + secrets.token_hex(4),
+            category="Test", filename="confidentiel.pdf",
+            mimetype="application/pdf", file_data=b"%PDF-test",
+            is_public=False
+        )
+        db.session.add(item)
+        db.session.commit()
+        document_id = item.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-finances"
+        sess["admin_role"] = "finances"
+    assert client.get(f"/documents/{document_id}/telecharger").status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "communication"
+    assert client.get(f"/documents/{document_id}/telecharger").status_code == 200
+
+def test_dashboard_shows_rejected_and_pending_contribution_kpis(monkeypatch):
+    import re
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
+    client = app.test_client()
+    page = client.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    client.post("/connexion", data={
+        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
+    })
+    response = client.get("/gestion")
+    assert response.status_code == 200
+    assert "Demandes rejetées".encode() in response.data
+    assert "Cotisations à vérifier".encode() in response.data
+
+
+def test_finance_role_can_confirm_contribution_once_with_transaction_reference():
+    import re, secrets
+    from app import db, MembershipApplication, ContributionRequest, FinanceEntry
+    suffix = secrets.token_hex(5).upper()
+    member_ref = "PUNA-" + suffix
+    payment_ref = "PAY-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=member_ref, first_name="Test", last_name="Cotisation",
+            email="", phone="+243000000001", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number="PUNA-M-" + suffix
+        )
+        db.session.add(member)
+        contribution = ContributionRequest(
+            reference=payment_ref, member_reference=member_ref,
+            amount=12500, currency="CDF", method="mpesa",
+            payer_phone="+243000000001", status="pending"
+        )
+        db.session.add(contribution)
+        db.session.commit()
+        contribution_id = contribution.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-finances"
+        sess["admin_role"] = "finances"
+    page = client.get("/finances/cotisations")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/finances/cotisations", data={
+        "csrf_token": token, "contribution_id": contribution_id,
+        "status": "confirmed", "provider_transaction": "TX-" + suffix
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        contribution = ContributionRequest.query.filter_by(reference=payment_ref).first()
+        assert contribution.status == "confirmed"
+        assert contribution.provider_transaction == "TX-" + suffix
+        assert FinanceEntry.query.filter_by(reference="COTISATION-" + payment_ref).count() == 1
+
+    response = client.post("/finances/cotisations", data={
+        "csrf_token": token, "contribution_id": contribution_id,
+        "status": "confirmed", "provider_transaction": "TX-" + suffix
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        assert FinanceEntry.query.filter_by(reference="COTISATION-" + payment_ref).count() == 1
+
+
+def test_non_finance_admin_cannot_confirm_contributions():
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-secretariat"
+        sess["admin_role"] = "secretariat"
+    assert client.get("/finances/cotisations").status_code == 403
+
+def test_read_only_and_finance_roles_cannot_access_other_admin_actions():
+    import re
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-lecture"
+        sess["admin_role"] = "lecture"
+
+    page = client.get("/structures")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/structures", data={
+        "csrf_token": token, "name": "Structure interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert response.status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "finances"
+    assert client.get("/administration").status_code == 403
+    assert client.get("/actualites").status_code == 403
+    assert client.get("/finances/cotisations").status_code == 200
+
+
+def test_state_changing_admin_forms_require_csrf_token():
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-admin"
+        sess["admin_role"] = "super_admin"
+    response = client.post("/structures", data={
+        "name": "Sans jeton CSRF", "level": "province"
+    })
+    assert response.status_code == 400
+
+def test_admin_role_is_refreshed_from_database_on_each_request():
+    import secrets
+    from werkzeug.security import generate_password_hash
+    from app import db, AdminUser
+    username = "role-refresh-" + secrets.token_hex(4)
+    with app.app_context():
+        user = AdminUser(
+            username=username,
+            password_hash=generate_password_hash("Strong-Test-Password-2026!"),
+            role="finances", active=True
+        )
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_user_id"] = user_id
+        sess["admin_username"] = username
+        sess["admin_role"] = "super_admin"
+
+    # The session's stale super-admin role must not grant access.
+    assert client.get("/administration").status_code == 403
+    assert client.get("/finances").status_code == 200
+
+    with app.app_context():
+        user = db.session.get(AdminUser, user_id)
+        user.active = False
+        db.session.commit()
+
+    # Deactivation in the database revokes the already-open session.
+    response = client.get("/finances")
+    assert response.status_code == 302
+    assert "/connexion" in response.headers["Location"]
+
+
+def test_read_only_and_finance_roles_cannot_edit_or_archive_records():
+    import re, secrets
+    from app import db, OrganizationalUnit
+    name = "Audit permissions " + secrets.token_hex(4)
+    with app.app_context():
+        item = OrganizationalUnit(name=name, level="province", province="Kinshasa")
+        db.session.add(item)
+        db.session.commit()
+        item_id = item.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-lecture"
+        sess["admin_role"] = "lecture"
+
+    page = client.get("/structures")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    edit = client.post(f"/gestion/structures/{item_id}/modifier", data={
+        "csrf_token": token, "name": "Modification interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert edit.status_code == 403
+    archive = client.post(f"/gestion/structures/{item_id}/archiver", data={
+        "csrf_token": token
+    })
+    assert archive.status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "finances"
+    page = client.get("/finances")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    edit = client.post(f"/gestion/structures/{item_id}/modifier", data={
+        "csrf_token": token, "name": "Modification interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert edit.status_code == 403
+    archive = client.post(f"/gestion/structures/{item_id}/archiver", data={
+        "csrf_token": token
+    })
+    assert archive.status_code == 403
+
+    with app.app_context():
+        item = db.session.get(OrganizationalUnit, item_id)
+        assert item.name == name
+        assert item.active is True

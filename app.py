@@ -1,10 +1,12 @@
 import os, secrets, base64, re, smtplib
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
-from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
+from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file
+from itsdangerous import URLSafeSerializer, BadSignature
+import qrcode
 from functools import wraps
 from urllib.parse import urlparse
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -24,7 +26,7 @@ if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("
 app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -77,7 +79,7 @@ def _send_member_email(recipient, subject, message, attachment_name, attachment_
 
 def _send_membership_document(member, title, subject, filename):
     pdf = _pdf_document(title, [
-        ("Référence", member.reference), ("Numéro membre", member.member_number or "En attente"),
+        ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
         ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
         ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
@@ -119,6 +121,7 @@ class MembershipApplication(db.Model):
     province=db.Column(db.String(100), nullable=False)
     city=db.Column(db.String(100), nullable=False)
     category=db.Column(db.String(30), nullable=False, default="effectif")
+    nationality=db.Column(db.String(80), nullable=False, default="Congolaise")
     consent=db.Column(db.Boolean, nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
@@ -370,7 +373,7 @@ with app.app_context():
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
     additions={
-      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)",
+      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)", "nationality":"VARCHAR(80) DEFAULT 'Congolaise'",
       "civil_status":"VARCHAR(40)", "territory":"VARCHAR(120)", "physical_address":"VARCHAR(255)",
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
@@ -394,6 +397,8 @@ def admin_required(view):
                 session.clear()
                 flash("Ce compte administrateur est désactivé. Contactez le responsable technique.","error")
                 return redirect(url_for("admin_login"))
+            session["admin_role"] = account.role
+            session["admin_username"] = account.username
         return view(*args, **kwargs)
     return wrapped
 
@@ -408,13 +413,15 @@ def role_required(*roles):
         return wrapped
     return decorator
 
-def _member_account_for(member, create=False):
+def _member_account_for(member, create=False, with_password=False):
     account = MemberAccount.query.filter_by(member_reference=member.reference).first()
+    temporary_password = None
     if account is None and create and member.status == "approved" and member.member_number:
+        temporary_password = secrets.token_urlsafe(12)
         account = MemberAccount(
             member_reference=member.reference,
             username=member.member_number,
-            password_hash=generate_password_hash("PUNA"),
+            password_hash=generate_password_hash(temporary_password),
             must_change_password=True,
             active=True,
         )
@@ -425,7 +432,7 @@ def _member_account_for(member, create=False):
     elif account is not None and MemberPermission.query.filter_by(account_id=account.id).first() is None:
         db.session.add(MemberPermission(account_id=account.id))
         db.session.commit()
-    return account
+    return (account, temporary_password) if with_password else account
 
 
 def _current_member_account():
@@ -497,6 +504,8 @@ def admin_login():
         if db_match:
             session["admin_user_id"] = db_user.id
         session.permanent = True
+        _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
+        db.session.commit()
         target = request.form.get("next", "")
         parsed = urlparse(target)
         if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
@@ -511,6 +520,8 @@ def admin_login():
 @app.route("/deconnexion", methods=["POST"])
 @admin_required
 def admin_logout():
+    _audit("déconnexion","administrateur",session.get("admin_user_id"),"Déconnexion volontaire")
+    db.session.commit()
     session.clear()
     flash("Vous êtes déconnecté de l’espace de gestion.", "success")
     return redirect(url_for("admin_login"))
@@ -725,31 +736,55 @@ def mark_member_notification_read(notification_id):
 @role_required("super_admin","finances")
 def manage_contributions():
     if request.method == "POST":
-        contribution = db.session.get(ContributionRequest, request.form.get("contribution_id", type=int))
-        if not contribution:
-            abort(404)
+        contribution = ContributionRequest.query.filter_by(
+            id=request.form.get("contribution_id", type=int)
+        ).with_for_update().first_or_404()
         new_status = request.form.get("status", "").strip().lower()
         if new_status not in {"pending", "confirmed", "rejected"}:
             abort(400)
-        if contribution.status != new_status:
-            contribution.status = new_status
-            labels = {"pending": "en attente", "confirmed": "confirmée", "rejected": "rejetée"}
-            _notify_member(contribution.member_reference, "Mise à jour de votre cotisation",
-                f"La demande {contribution.reference} est maintenant {labels[new_status]}.",
-                "cotisation", "/espace-membre#cotisations")
-            db.session.commit()
-            if new_status == "confirmed":
-                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
-                if member:
-                    _send_contribution_receipt(contribution, member)
-            elif new_status == "rejected":
-                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
-                if member:
-                    _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
-                        f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
-                        f"Statut-{contribution.reference}.pdf",
-                        _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
-            flash("Statut de cotisation mis à jour. L’envoi du courriel dépend de la configuration SMTP.", "success")
+        if contribution.status != "pending":
+            flash("Cette demande a déjà été traitée. Aucune nouvelle écriture comptable n’a été créée.", "error")
+            return redirect(url_for("manage_contributions"))
+        member = MembershipApplication.query.filter_by(
+            reference=contribution.member_reference, status="approved"
+        ).first()
+        if new_status == "confirmed":
+            transaction = request.form.get("provider_transaction", "").strip()[:120]
+            if not transaction:
+                flash("La référence de transaction vérifiée auprès de l’opérateur ou de la banque est obligatoire.", "error")
+                return redirect(url_for("manage_contributions"))
+            if not member:
+                flash("Le membre associé est introuvable ou son adhésion n’est plus active. Vérification manuelle requise.", "error")
+                return redirect(url_for("manage_contributions"))
+            contribution.provider_transaction = transaction
+            entry = FinanceEntry(
+                entry_type="income", category="Cotisation membre",
+                description=f"Cotisation confirmée pour {member.last_name} {member.first_name}",
+                amount=contribution.amount, currency=contribution.currency,
+                reference=f"COTISATION-{contribution.reference}"
+            )
+            db.session.add(entry)
+            db.session.flush()
+            _audit("confirmation cotisation", "cotisation", contribution.id,
+                   f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
+        else:
+            _audit("rejet cotisation", "cotisation", contribution.id, contribution.reference)
+        contribution.status = new_status
+        labels = {"confirmed": "confirmée", "rejected": "rejetée"}
+        _notify_member(contribution.member_reference, "Mise à jour de votre cotisation",
+            f"La demande {contribution.reference} est maintenant {labels[new_status]}",
+            "cotisation", "/espace-membre#cotisations")
+        db.session.commit()
+        if new_status == "confirmed":
+            receipt_sent = _send_contribution_receipt(contribution, member)
+            flash("Cotisation confirmée et enregistrée en recettes." + (" Reçu envoyé par e-mail." if receipt_sent else " Le reçu n’a pas pu être envoyé par e-mail; la confirmation reste enregistrée."), "success")
+        else:
+            if member:
+                _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
+                    f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
+                    f"Statut-{contribution.reference}.pdf",
+                    _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
+            flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     return render_template("contributions_admin.html", contributions=contributions)
@@ -1035,14 +1070,37 @@ def public_home():
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
+        data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
-        required=("last_name","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","federation")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","federation")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        requested_category=request.form.get("category","effectif").strip().lower()
+        if requested_category not in {"effectif","sympathisant"}:
+            errors.append("La catégorie demandée n’est pas valide.")
+        if requested_category == "effectif":
+            try:
+                born=date.fromisoformat(data["birth_date"])
+                today=date.today()
+                age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
+                if age < 18: errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
+                if born > today: errors.append("La date de naissance ne peut pas être dans le futur.")
+            except ValueError:
+                errors.append("La date de naissance est invalide.")
+            if data["nationality"].strip().lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"}:
+                errors.append("Le membre effectif doit être de nationalité congolaise. Vous pouvez demander la catégorie sympathisant si elle correspond à votre situation.")
+        duplicate=MembershipApplication.query.filter(
+            db.func.lower(MembershipApplication.first_name)==data["first_name"].lower(),
+            db.func.lower(MembershipApplication.last_name)==data["last_name"].lower(),
+            MembershipApplication.birth_date==data["birth_date"],
+            MembershipApplication.phone==data["phone"]
+        ).first()
+        if duplicate:
+            errors.append("Une demande similaire existe déjà. Utilisez la référence de suivi ou contactez le secrétariat.")
         if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
         if not education: errors.append("Sélectionnez au moins un niveau d’études.")
         if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
@@ -1070,7 +1128,7 @@ def adhesion():
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
           email=data["email"] or "", phone=data["phone"],
-          province=data["province"], city=data["territory"], category="effectif", consent=True,
+          province=data["province"], city=data["territory"], category=requested_category, nationality=data["nationality"], consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
           civil_status=data["civil_status"], territory=data["territory"], physical_address=data["physical_address"],
           education_levels=", ".join(education), federation=data["federation"],
@@ -1083,13 +1141,46 @@ def adhesion():
     return render_template("adhesion.html",data=data,selected_education=[])
 
 @app.route("/membres/<reference>/carte")
-@admin_required
+@role_required("super_admin","secretariat","organisation")
 def carte_membre(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    _audit("consultation carte","adhésion",member.id,member.member_number or member.reference)
+    db.session.commit()
     photo_uri=None
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
     return render_template("member_card.html",member=member,photo_uri=photo_uri)
+
+
+
+def _member_qr_serializer():
+    return URLSafeSerializer(app.config["SECRET_KEY"], salt="puna-member-card-v1")
+
+
+@app.route("/membres/<reference>/qr.png")
+@role_required("super_admin","secretariat","organisation")
+def carte_membre_qr(reference):
+    member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    token=_member_qr_serializer().dumps({"reference":member.reference,"number":member.member_number})
+    verification_url=url_for("verifier_carte_membre",token=token,_external=True)
+    qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=3)
+    qr.add_data(verification_url); qr.make(fit=True)
+    image=qr.make_image(fill_color="#102b67",back_color="white")
+    buffer=BytesIO(); image.save(buffer,format="PNG"); buffer.seek(0)
+    return send_file(buffer,mimetype="image/png",download_name="puna-carte-verification.png")
+
+
+@app.route("/verification-carte/<token>")
+def verifier_carte_membre(token):
+    try:
+        payload=_member_qr_serializer().loads(token)
+    except BadSignature:
+        return render_template("card_verification.html",valid=False,member=None),400
+    member=MembershipApplication.query.filter_by(reference=payload.get("reference"),status="approved").first()
+    if not member or not member.member_number or member.member_number != payload.get("number"):
+        return render_template("card_verification.html",valid=False,member=None),404
+    return render_template("card_verification.html",valid=True,member=member)
+
 
 @app.route("/suivi", methods=["GET","POST"])
 def suivi_demande():
@@ -1116,8 +1207,17 @@ def gestion_membres():
                 member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
             member.review_note=""
             db.session.flush()
-            account = _member_account_for(member, create=True)
-            flash(f"Adhésion validée. Identifiant membre : {account.username} · Mot de passe provisoire : PUNA. Le membre devra le changer à sa première connexion.", "success")
+            account, temporary_password = _member_account_for(member, create=True, with_password=True)
+            if temporary_password:
+                sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    None, None)
+                if sent:
+                    flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
+                else:
+                    flash(f"Adhésion validée. Identifiant : {account.username} · Code provisoire à transmettre de manière confidentielle : {temporary_password}. Il devra être changé à la première connexion.", "success")
+            else:
+                flash(f"Adhésion validée. Le compte membre existait déjà : {account.username}. Aucun nouveau mot de passe n’a été créé.", "success")
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
@@ -1160,7 +1260,7 @@ def cotisation():
         phone=request.form.get("payer_phone","").strip()
         try: amount=Decimal(request.form.get("amount","0")).quantize(Decimal("0.01"))
         except (InvalidOperation,TypeError): amount=Decimal("0")
-        if not member_ref or not phone or amount<=0 or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
+        if not member_ref or len(phone)>40 or not phone or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
             return render_template("cotisation.html"),400
         member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
@@ -1180,6 +1280,8 @@ def dashboard():
       {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
       {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Adhésions validées"},
       {"label":"Dossiers en attente","value":str(MembershipApplication.query.filter_by(status="pending").count()),"note":"À examiner par le secrétariat"},
+      {"label":"Demandes rejetées","value":str(MembershipApplication.query.filter_by(status="rejected").count()),"note":"Décisions enregistrées"},
+      {"label":"Cotisations à vérifier","value":str(ContributionRequest.query.filter_by(status="pending").count()),"note":"Paiements en attente de confirmation"},
       {"label":"Structures enregistrées","value":str(OrganizationalUnit.query.count()),"note":"Unités de l’organisation"},
       {"label":"Responsables","value":str(PartyOfficial.query.filter_by(active=True).count()),"note":"Mandats actifs enregistrés"},
       {"label":"Activités planifiées","value":str(PartyEvent.query.count()),"note":"Réunions et événements"},
@@ -1318,9 +1420,12 @@ def documents_module():
 @app.route("/documents/<int:document_id>/telecharger")
 @admin_required
 def download_party_document(document_id):
+    if not _module_access("documents"): abort(403)
     item=db.session.get(PartyDocument,document_id) or abort(404)
+    _audit("téléchargement","document",item.id,item.title)
+    db.session.commit()
     from flask import Response
-    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff"})
+    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff","Cache-Control":"no-store, private"})
 
 @app.route("/documents/public/<int:document_id>/telecharger")
 def download_public_document(document_id):
@@ -1382,6 +1487,9 @@ def administration_module():
 def toggle_admin_user(user_id):
     if session.get("admin_role")!="super_admin": abort(403)
     user=db.session.get(AdminUser,user_id) or abort(404)
+    if session.get("admin_user_id")==user.id:
+        flash("Vous ne pouvez pas désactiver votre propre compte pendant cette session.","error")
+        return redirect(url_for("administration_module"))
     user.active=not user.active
     _audit("activation compte" if user.active else "désactivation compte","administrateur",user.id,user.username)
     db.session.commit()
@@ -1392,8 +1500,7 @@ def toggle_admin_user(user_id):
 @admin_required
 def edit_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
-    role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
-    if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if entity not in models or not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     form=request.form
     if entity=="structures":
