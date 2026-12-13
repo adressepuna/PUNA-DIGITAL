@@ -1395,7 +1395,9 @@ def _malipo_is_sandbox():
 def _malipo_amount_minor(amount,currency):
     currency=(currency or "").upper()
     if currency=="CDF": return int(amount*Decimal("100"))
-    if currency=="USD": return int(amount)
+    if currency=="USD":
+        if amount!=amount.to_integral_value(): raise ValueError("Malipo exige un montant entier en USD.")
+        return int(amount)
     raise ValueError("Devise Malipo non prise en charge.")
 
 
