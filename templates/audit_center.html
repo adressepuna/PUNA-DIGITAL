@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Journal d’audit · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading audit-heading">
+  <div class="eyebrow">SÉCURITÉ · TRAÇABILITÉ</div>
+  <h1>Journal d’audit</h1>
+  <p>Historique horodaté des opérations administratives enregistrées par PUNA DIGITAL. Accès réservé à l’administrateur général.</p>
+</section>
+<section class="audit-kpis">
+  <article class="audit-kpi"><span>Actions enregistrées</span><strong>{{ stats.total }}</strong><small>Depuis la mise en service</small></article>
+  <article class="audit-kpi"><span>Comptes intervenants</span><strong>{{ stats.actors }}</strong><small>Identifiants distincts dans le journal</small></article>
+  <article class="audit-kpi"><span>Actions aujourd’hui</span><strong>{{ stats.today }}</strong><small>Selon la date serveur</small></article>
+  <article class="audit-kpi"><span>Résultats filtrés</span><strong>{{ stats.visible }}</strong><small>{{ total }} résultat(s) correspondant aux filtres</small></article>
+</section>
+<section class="panel audit-panel">
+  <div class="audit-panel-heading"><div><span class="eyebrow">RECHERCHE & FILTRES</span><h2>Consulter les opérations</h2></div><a class="btn-quiet" href="{{ url_for('audit_center') }}">Réinitialiser</a></div>
+  <form method="get" class="audit-filters">
+    <label>Recherche
+      <input name="q" value="{{ q }}" maxlength="120" placeholder="Compte, action, cible ou détail">
+    </label>
+    <label>Type d’action
+      <select name="action"><option value="">Toutes les actions</option>{% for item in actions %}<option value="{{ item }}" {% if selected_action==item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
+    </label>
+    <label>Module
+      <select name="entity"><option value="">Tous les modules</option>{% for item in entities %}<option value="{{ item }}" {% if selected_entity==item %}selected{% endif %}>{{ item|title }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn-primary" type="submit">Appliquer les filtres</button>
+  </form>
+  <div class="audit-table-wrap">
+    <table class="audit-table">
+      <thead><tr><th>Date et heure</th><th>Compte</th><th>Opération</th><th>Module</th><th>Identifiant</th><th>Détails</th></tr></thead>
+      <tbody>
+      {% for item in rows %}
+        <tr>
+          <td><strong>{{ item.created_at.strftime('%d/%m/%Y') }}</strong><small>{{ item.created_at.strftime('%H:%M:%S') }} UTC</small></td>
+          <td><span class="audit-actor">{{ item.actor }}</span></td>
+          <td><span class="audit-action">{{ item.action }}</span></td>
+          <td>{{ item.entity|title }}</td>
+          <td>{{ item.entity_id or '—' }}</td>
+          <td class="audit-detail">{{ item.detail or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="audit-empty">Aucune opération trouvée pour ces critères.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="audit-pagination">
+    <span>Page {{ page }} · {{ rows|length }} affiché(s) sur {{ total }}</span>
+    <div>{% if page>1 %}<a class="btn-small" href="{{ url_for('audit_center',q=q,action=selected_action,entity=selected_entity,page=page-1) }}">← Précédent</a>{% endif %}
+    {% if page*per_page<total %}<a class="btn-small" href="{{ url_for('audit_center',q=q,action=selected_action,entity=selected_entity,page=page+1) }}">Suivant →</a>{% endif %}</div>
+  </div>
+</section>
+{% endblock %}
