@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PUNA – Parti de l’Unité Nationale{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='public.js') }}"></script>
+</head>
+<body class="public-body">
+<header class="public-header">
+  <a class="public-brand" href="/"><div class="public-logo">P</div><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
+  <button class="mobile-menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
+  <nav class="public-nav" id="public-navigation"><a href="#parti">Le parti</a><a href="#axes">Vision & identité</a><a href="#documents">Documents</a><a href="#actualites">Actualités</a><a href="#contact">Contact</a></nav>
+  <a class="header-cta" href="#contact">Nous contacter <span>↗</span></a>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer class="public-footer"><div class="public-brand footer-brand"><div class="public-logo">P</div><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></div><p>© 2026 PUNA – Parti de l’Unité Nationale. Tous droits réservés.</p><a href="/gestion">Espace de gestion</a></footer>
+</body></html>
