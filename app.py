@@ -736,31 +736,55 @@ def mark_member_notification_read(notification_id):
 @role_required("super_admin","finances")
 def manage_contributions():
     if request.method == "POST":
-        contribution = db.session.get(ContributionRequest, request.form.get("contribution_id", type=int))
-        if not contribution:
-            abort(404)
+        contribution = ContributionRequest.query.filter_by(
+            id=request.form.get("contribution_id", type=int)
+        ).with_for_update().first_or_404()
         new_status = request.form.get("status", "").strip().lower()
         if new_status not in {"pending", "confirmed", "rejected"}:
             abort(400)
-        if contribution.status != new_status:
-            contribution.status = new_status
-            labels = {"pending": "en attente", "confirmed": "confirmée", "rejected": "rejetée"}
-            _notify_member(contribution.member_reference, "Mise à jour de votre cotisation",
-                f"La demande {contribution.reference} est maintenant {labels[new_status]}.",
-                "cotisation", "/espace-membre#cotisations")
-            db.session.commit()
-            if new_status == "confirmed":
-                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
-                if member:
-                    _send_contribution_receipt(contribution, member)
-            elif new_status == "rejected":
-                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
-                if member:
-                    _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
-                        f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
-                        f"Statut-{contribution.reference}.pdf",
-                        _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
-            flash("Statut de cotisation mis à jour. L’envoi du courriel dépend de la configuration SMTP.", "success")
+        if contribution.status != "pending":
+            flash("Cette demande a déjà été traitée. Aucune nouvelle écriture comptable n’a été créée.", "error")
+            return redirect(url_for("manage_contributions"))
+        member = MembershipApplication.query.filter_by(
+            reference=contribution.member_reference, status="approved"
+        ).first()
+        if new_status == "confirmed":
+            transaction = request.form.get("provider_transaction", "").strip()[:120]
+            if not transaction:
+                flash("La référence de transaction vérifiée auprès de l’opérateur ou de la banque est obligatoire.", "error")
+                return redirect(url_for("manage_contributions"))
+            if not member:
+                flash("Le membre associé est introuvable ou son adhésion n’est plus active. Vérification manuelle requise.", "error")
+                return redirect(url_for("manage_contributions"))
+            contribution.provider_transaction = transaction
+            entry = FinanceEntry(
+                entry_type="income", category="Cotisation membre",
+                description=f"Cotisation confirmée pour {member.last_name} {member.first_name}",
+                amount=contribution.amount, currency=contribution.currency,
+                reference=f"COTISATION-{contribution.reference}"
+            )
+            db.session.add(entry)
+            db.session.flush()
+            _audit("confirmation cotisation", "cotisation", contribution.id,
+                   f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
+        else:
+            _audit("rejet cotisation", "cotisation", contribution.id, contribution.reference)
+        contribution.status = new_status
+        labels = {"confirmed": "confirmée", "rejected": "rejetée"}
+        _notify_member(contribution.member_reference, "Mise à jour de votre cotisation",
+            f"La demande {contribution.reference} est maintenant {labels[new_status]}",
+            "cotisation", "/espace-membre#cotisations")
+        db.session.commit()
+        if new_status == "confirmed":
+            receipt_sent = _send_contribution_receipt(contribution, member)
+            flash("Cotisation confirmée et enregistrée en recettes." + (" Reçu envoyé par e-mail." if receipt_sent else " Le reçu n’a pas pu être envoyé par e-mail; la confirmation reste enregistrée."), "success")
+        else:
+            if member:
+                _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
+                    f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
+                    f"Statut-{contribution.reference}.pdf",
+                    _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
+            flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     return render_template("contributions_admin.html", contributions=contributions)
@@ -1436,46 +1460,6 @@ def finances_module():
         }
     contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
     return render_template("module.html",module="finances",title="Finances & trésorerie",description="Registre des recettes et dépenses, distinct des paiements en attente de confirmation.",entries=entries,totals=totals,contributions=contributions)
-
-@app.route("/finances/cotisations", methods=["GET", "POST"])
-@role_required("super_admin", "finances")
-def gestion_cotisations():
-    if request.method == "POST":
-        reference = request.form.get("reference", "").strip().upper()
-        transaction = request.form.get("provider_transaction", "").strip()[:120]
-        contribution = ContributionRequest.query.filter_by(reference=reference).with_for_update().first_or_404()
-        if contribution.status != "pending":
-            flash("Cette demande a déjà été traitée. Aucune seconde écriture comptable n’a été créée.", "error")
-            return redirect(url_for("gestion_cotisations"))
-        if not transaction:
-            flash("La référence de transaction vérifiée auprès de l’opérateur ou de la banque est obligatoire.", "error")
-            return redirect(url_for("gestion_cotisations"))
-        member = MembershipApplication.query.filter_by(reference=contribution.member_reference, status="approved").first()
-        if not member:
-            flash("Le membre associé est introuvable ou son adhésion n’est plus active. Vérification manuelle requise.", "error")
-            return redirect(url_for("gestion_cotisations"))
-        contribution.status = "confirmed"
-        contribution.provider_transaction = transaction
-        entry = FinanceEntry(
-            entry_type="income",
-            category="Cotisation membre",
-            description=f"Cotisation confirmée pour {member.last_name} {member.first_name}",
-            amount=contribution.amount,
-            currency=contribution.currency,
-            reference=f"COTISATION-{contribution.reference}"
-        )
-        db.session.add(entry)
-        db.session.flush()
-        _audit("confirmation cotisation", "cotisation", contribution.id,
-               f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
-        db.session.commit()
-        receipt_sent = _send_contribution_receipt(contribution, member)
-        flash("Cotisation confirmée et enregistrée en recettes." + (" Reçu envoyé par e-mail." if receipt_sent else " Le reçu n’a pas pu être envoyé par e-mail; la confirmation reste enregistrée."), "success")
-        return redirect(url_for("gestion_cotisations"))
-    contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(300).all()
-    return render_template("module.html", module="contribution_review", title="Vérification des cotisations",
-        description="Confirmez uniquement les paiements dont la transaction a été vérifiée auprès de l’opérateur ou de la banque.",
-        contributions=contributions)
 
 @app.route("/administration",methods=["GET","POST"])
 @admin_required
