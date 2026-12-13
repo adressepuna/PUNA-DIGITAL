@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from email.message import EmailMessage
+from xml.sax.saxutils import escape
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
 from functools import wraps
 from urllib.parse import urlparse
@@ -29,12 +30,14 @@ db = SQLAlchemy(app)
 
 
 def _pdf_document(title, rows):
+    def pdf_text(value):
+        return escape(str(value or "—")).replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
     buffer = BytesIO()
     styles = getSampleStyleSheet()
-    story = [Paragraph("PARTI DE L’UNITÉ NATIONALE", styles["Title"]),
-             Paragraph(title, styles["Heading2"]), Spacer(1, 18)]
-    safe_rows = [[Paragraph(str(k).replace("&", "&amp;"), styles["BodyText"]),
-                  Paragraph(str(v or "—").replace("&", "&amp;"), styles["BodyText"])] for k, v in rows]
+    story = [Paragraph(pdf_text("PARTI DE L’UNITÉ NATIONALE"), styles["Title"]),
+             Paragraph(pdf_text(title), styles["Heading2"]), Spacer(1, 18)]
+    safe_rows = [[Paragraph(pdf_text(k), styles["BodyText"]),
+                  Paragraph(pdf_text(v), styles["BodyText"])] for k, v in rows]
     table = Table(safe_rows, colWidths=[145, 350])
     table.setStyle(TableStyle([("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eef2f7")),
         ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#cbd5e1")),("VALIGN",(0,0),(-1,-1),"TOP"),
