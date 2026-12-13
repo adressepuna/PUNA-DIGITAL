@@ -83,7 +83,8 @@ def _send_membership_document(member, title, subject, filename):
         ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
         ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
-        ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
+        ("Ville / commune", member.city), ("Territoire / district", member.territory),
+        ("Adresse physique", member.physical_address),
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, subject,
@@ -1127,20 +1128,21 @@ def _verify_turnstile(token):
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
-        education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
+        education=[]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
         if request.form.get("website_url","").strip(): errors.append("La demande n’a pas pu être vérifiée.")
         if not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()): errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","capital","physical_address","phone")
         if data.get("province") == "Kinshasa":
-            if not data.get("district") or not data.get("commune"): errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
-        elif not data.get("territory"):
-            errors.append("Sélectionnez le territoire de votre province.")
+            if not data.get("district") or not data.get("commune"):
+                errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
+        elif not data.get("territory") or not data.get("commune"):
+            errors.append("Sélectionnez le territoire et la commune ou subdivision de votre province.")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
             with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
@@ -1148,6 +1150,8 @@ def adhesion():
             province_ref=next((p for p in geo["provinces"] if p["name"]==data["province"]),None)
             if not province_ref:
                 errors.append("La province sélectionnée n’est pas reconnue.")
+            elif data["capital"] != province_ref["capital"]:
+                errors.append("Le chef-lieu ne correspond pas à la province sélectionnée.")
             elif data["province"]=="Kinshasa":
                 valid_communes=geo["kinshasa"]["districts"].get(data["district"],[])
                 if data["commune"] not in valid_communes:
@@ -1156,8 +1160,8 @@ def adhesion():
                 territory_ref=next((t for t in province_ref["territories"] if t["name"]==data["territory"]),None)
                 if not territory_ref:
                     errors.append("Le territoire sélectionné ne correspond pas à la province.")
-                elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
-                    errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
+                elif data["commune"] not in territory_ref["subdivisions"]:
+                    errors.append("La commune, le secteur ou la chefferie ne correspond pas au territoire.")
         except (OSError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
@@ -1184,7 +1188,6 @@ def adhesion():
         if duplicate:
             errors.append("Une demande similaire existe déjà. Utilisez la référence de suivi ou contactez le secrétariat.")
         if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
-        if not education: errors.append("Sélectionnez au moins un niveau d’études.")
         if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
         if not signature.startswith("data:image/png;base64,"): errors.append("La signature manuscrite électronique est obligatoire.")
         try:
@@ -1217,7 +1220,7 @@ def adhesion():
                     errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
             for error in errors: flash(error,"error")
-            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
+            return render_template("adhesion.html",data=data,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
@@ -1225,14 +1228,13 @@ def adhesion():
           province=data["province"], city=data["commune"] or data["territory"] or data["capital"], category=requested_category, nationality=data["nationality"], consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
           civil_status=data["civil_status"], territory=(("District "+data["district"]+" · Commune "+data["commune"]) if data["province"]=="Kinshasa" else data["territory"]), physical_address=data["physical_address"],
-          education_levels=", ".join(education), federation=data["federation"],
-          engagement_quality=data["engagement_quality"], signature_data=signature,
+          education_levels="", federation="", engagement_quality="", signature_data=signature,
           photo_data=photo_bytes, photo_mimetype=photo_type
         )
         db.session.add(application); db.session.commit()
         email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
-    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
+    return render_template("adhesion.html",data=data,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
 
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
