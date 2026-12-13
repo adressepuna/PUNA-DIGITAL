@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Autorisations membre · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="section-head"><div><div class="eyebrow">GESTION DES ACCÈS PERSONNELS</div><h1>Autorisations de {{ member.first_name }} {{ member.last_name }}</h1><p>Identifiant : {{ account.username }} · Référence : {{ member.reference }}</p></div><a class="btn-quiet" href="/membres">← Retour aux membres</a></section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+<form method="post" class="public-form premium-form" style="max-width:760px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-step"><div class="step-title"><span>01</span><div><h2>Accès aux rubriques</h2><p>Cochez uniquement les informations que ce membre est autorisé à consulter.</p></div></div>
+<label style="display:flex;gap:12px;align-items:center;padding:14px"><input type="checkbox" name="can_view_profile" {% if permissions.can_view_profile %}checked{% endif %}> Consultation de sa fiche personnelle</label>
+<label style="display:flex;gap:12px;align-items:center;padding:14px"><input type="checkbox" name="can_view_contributions" {% if permissions.can_view_contributions %}checked{% endif %}> Consultation de ses cotisations</label>
+<label style="display:flex;gap:12px;align-items:center;padding:14px"><input type="checkbox" name="can_view_publications" {% if permissions.can_view_publications %}checked{% endif %}> Consultation des publications membres</label>
+</div><div class="form-submit-row"><p>Les autorisations prennent effet dès l’enregistrement.</p><button class="btn-gold" type="submit">Enregistrer les autorisations →</button></div></form>
+{% endblock %}
