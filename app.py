@@ -497,13 +497,11 @@ def admin_login():
         if db_match:
             session["admin_user_id"] = db_user.id
         session.permanent = True
-            target = request.form.get("next", "")
-            parsed = urlparse(target)
-            if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
-                return redirect(target)
-            return redirect(url_for("dashboard"))
-        flash("Identifiants incorrects. Veuillez réessayer.", "error")
-        return render_template("login.html", setup_missing=False), 401
+        target = request.form.get("next", "")
+        parsed = urlparse(target)
+        if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
+            return redirect(target)
+        return redirect(url_for("dashboard"))
     if session.get("admin_authenticated"):
         return redirect(url_for("dashboard"))
     has_db_admin=AdminUser.query.filter_by(active=True).first() is not None
