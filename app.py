@@ -11,7 +11,10 @@ from sqlalchemy import inspect, text
 from sqlalchemy.dialects.postgresql import BYTEA
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-only-change-this-secret"
+secret_key = os.environ.get("SECRET_KEY", "").strip()
+if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("PORT")):
+    raise RuntimeError("SECRET_KEY doit être configurée dans les variables Railway.")
+app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
@@ -120,6 +123,10 @@ def admin_logout():
     flash("Vous êtes déconnecté de l’espace de gestion.", "success")
     return redirect(url_for("admin_login"))
 
+
+@app.route("/health")
+def healthcheck():
+    return {"status": "ok", "service": "PUNA DIGITAL"}, 200
 
 @app.route("/")
 def public_home(): return render_template("public.html")
