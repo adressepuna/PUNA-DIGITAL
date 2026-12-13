@@ -244,7 +244,7 @@ def dashboard():
       {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
       {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Validation par service habilité"},
       {"label":"Demandes de cotisation","value":str(ContributionRequest.query.count()),"note":"Aucune confirmation automatique"},
-      {"label":"Documents officiels","value":"7","note":"Documents attendus / à intégrer"}]
+      {"label":"Documents officiels","value":"0","note":"Aucun document publié pour le moment"}]
     modules=[("account-tree","Structures","Organisation nationale et provinciale","structures"),("users","Membres","Dossiers, statut et cartes de membre","membres"),("landmark","Responsables","Fonctions et mandats officiels","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Suivi administratif des recettes et dépenses","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
     return render_template("dashboard.html",stats=stats,modules=modules)
 
