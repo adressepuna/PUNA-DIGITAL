@@ -4,7 +4,7 @@
 <section class="public-section form-page" style="max-width:1120px;margin:auto;padding-top:42px">
   <div class="section-kicker">ESPACE PERSONNEL SÉCURISÉ</div>
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center">
-    <div><h1>Bonjour {{ member.first_name }},</h1><p class="form-intro">Bienvenue dans votre espace membre PUNA.</p></div>
+    <div><h1>{% if permissions and permissions.can_view_profile %}Bonjour {{ member.first_name }},{% else %}Bonjour, membre,{% endif %}</h1><p class="form-intro">Bienvenue dans votre espace membre PUNA.</p></div>
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <span id="presence-state" style="display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#16834a"><span style="width:10px;height:10px;border-radius:50%;background:#20b66b;display:inline-block;box-shadow:0 0 0 4px #20b66b22"></span>En ligne</span>
       <form method="post" action="{{ url_for('member_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet" type="submit">Déconnexion</button></form>
