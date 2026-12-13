@@ -238,3 +238,12 @@ def test_membership_categories_and_effective_member_eligibility():
     assert page.status_code == 200
     assert b'Membre effectif' in page.data and b'Membre sympathisant' in page.data
     assert b'member founder' not in page.data.lower()
+
+
+def test_member_card_qr_verification_requires_valid_signature(client):
+    from app import _member_qr_serializer
+    token = _member_qr_serializer().dumps({"reference": "NOT-A-REAL-REFERENCE", "number": "PUNA-M-2099-000001"})
+    response = client.get(f"/verification-carte/{token}")
+    assert response.status_code == 404
+    invalid = client.get("/verification-carte/not-a-valid-token")
+    assert invalid.status_code == 400
