@@ -1074,6 +1074,14 @@ def public_home():
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs)
 
+@app.route("/service-worker.js")
+def membership_service_worker():
+    response=send_file(os.path.join(app.root_path,"static","service-worker.js"),mimetype="application/javascript")
+    response.headers["Service-Worker-Allowed"]="/"
+    response.headers["Cache-Control"]="no-cache"
+    return response
+
+
 @app.route("/adhesion", methods=["GET","POST"])
 def adhesion():
     data={}
