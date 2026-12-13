@@ -1,0 +1,22 @@
+{% extends "base_public.html" %}
+{% block title %}Suivi de demande · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="public-section form-page puna-membership">
+ <div class="membership-heading"><div class="section-kicker">ESPACE CANDIDAT · SUIVI ADMINISTRATIF</div><h1>Suivre ma demande d’adhésion</h1><p class="form-intro">Consultez l’état de votre dossier à l’aide de votre référence et du numéro de téléphone utilisés lors de l’inscription.</p></div>
+ {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+ <form method="post" class="public-form premium-form tracking-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Référence de demande <em>*</em><input name="reference" required maxlength="24" placeholder="PUNA-XXXXXXXXXX" autocapitalize="characters"></label>
+  <label>Numéro de téléphone utilisé <em>*</em><input type="tel" name="phone" required maxlength="40" placeholder="+243..." autocomplete="tel"></label>
+  <button class="btn-gold" type="submit">Vérifier mon dossier →</button>
+ </form>
+ {% if application %}
+ <section class="tracking-result">
+  <span class="section-kicker">RÉSULTAT DE LA CONSULTATION</span><h2>Dossier {{ application.reference }}</h2>
+  {% if application.status == "approved" %}<strong class="status-approved">Adhésion validée</strong><p>Votre numéro de membre est :</p><div class="member-number">{{ application.member_number or "En cours d’attribution" }}</div><p>Conservez ce numéro pour vos démarches et cotisations.</p>
+  {% elif application.status == "rejected" %}<strong class="status-rejected">Demande non approuvée</strong><p>Motif communiqué : {{ application.review_note or "Veuillez contacter le secrétariat." }}</p>
+  {% else %}<strong class="status-pending">Demande reçue – en attente d’examen</strong><p>Votre dossier a été enregistré. La soumission ne vaut pas admission automatique.</p>{% endif %}
+  <small>Enregistrée le {{ application.created_at.strftime('%d/%m/%Y') if application.created_at else '—' }}. Pour protéger vos données, aucun autre renseignement personnel n’est affiché ici.</small>
+ </section>
+ {% endif %}
+</section>
+{% endblock %}
