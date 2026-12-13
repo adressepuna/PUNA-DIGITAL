@@ -555,3 +555,19 @@ def test_cotisation_keeps_gateway_disabled_without_provider_secrets(monkeypatch)
         assert contribution is not None
         assert contribution.status == "pending"
         assert GatewayTransaction.query.filter_by(contribution_id=contribution.id).first() is None
+
+
+def test_malipo_amount_units_follow_documented_currency_contract(monkeypatch):
+    from decimal import Decimal
+    from app import _malipo_amount_minor, _malipo_is_sandbox
+    assert _malipo_amount_minor(Decimal("10.00"), "USD") == 10
+    assert _malipo_amount_minor(Decimal("10.00"), "CDF") == 1000
+    try:
+        _malipo_amount_minor(Decimal("10.00"), "EUR")
+        assert False, "Unsupported currency must be rejected"
+    except ValueError:
+        pass
+    monkeypatch.setenv("MALIPO_API_KEY", "sk_test_example")
+    assert _malipo_is_sandbox()
+    monkeypatch.setenv("MALIPO_API_KEY", "sk_live_example")
+    assert not _malipo_is_sandbox()
