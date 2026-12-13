@@ -2,7 +2,7 @@ import os, secrets, base64, re, smtplib, json, urllib.parse, urllib.request
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw, ImageFont
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file
@@ -16,7 +16,7 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import BYTEA
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as ReportLabImage
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
@@ -32,13 +32,26 @@ csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
 
-def _pdf_document(title, rows):
+def _pdf_document(title, rows, photo_bytes=None, signature_bytes=None):
     def pdf_text(value):
         return escape(str(value or "—")).replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
     buffer = BytesIO()
     styles = getSampleStyleSheet()
     story = [Paragraph(pdf_text("PARTI DE L’UNITÉ NATIONALE"), styles["Title"]),
              Paragraph(pdf_text(title), styles["Heading2"]), Spacer(1, 18)]
+    for label, raw in (("Photo d’identité", photo_bytes), ("Signature électronique", signature_bytes)):
+        if raw:
+            try:
+                picture = Image.open(BytesIO(raw)).convert("RGB")
+                picture.thumbnail((150, 180), Image.Resampling.LANCZOS)
+                image_buffer = BytesIO()
+                picture.save(image_buffer, format="PNG")
+                image_buffer.seek(0)
+                story.extend([Paragraph(pdf_text(label), styles["Heading3"]),
+                              ReportLabImage(image_buffer, width=picture.width * .65, height=picture.height * .65),
+                              Spacer(1, 10)])
+            except Exception:
+                app.logger.warning("Une image de la fiche exportée n’a pas pu être intégrée.")
     safe_rows = [[Paragraph(pdf_text(k), styles["BodyText"]),
                   Paragraph(pdf_text(v), styles["BodyText"])] for k, v in rows]
     table = Table(safe_rows, colWidths=[145, 350])
@@ -83,11 +96,15 @@ def _send_membership_document(member, title, subject, filename):
         ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
         ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
-        ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
+        ("Ville / commune", member.city), ("Territoire / district", member.territory),
+        ("Adresse physique", member.physical_address),
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
+    base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    login_url = base_url + url_for("member_login") if base_url else url_for("member_login", _external=True)
+    tracking_url = base_url + url_for("suivi_demande") if base_url else url_for("suivi_demande", _external=True)
     return _send_member_email(member.email, subject,
-        f"Bonjour {member.first_name},\\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
+        f"Bonjour {member.first_name},\n\nVotre document PUNA DIGITAL est joint à ce message.\nRéférence de votre demande : {member.reference}.\nSuivre votre demande : {tracking_url}\nEspace membre PUNA : {login_url}\n\nMerci pour votre confiance.\nLe Secrétariat général du PUNA.",
         filename, pdf)
 
 
@@ -1123,24 +1140,127 @@ def _verify_turnstile(token):
         return False
 
 
+
+
+def _membership_export_rows(data):
+    fields = [
+        ("Nom", "last_name"), ("Post-nom", "post_nom"), ("Prénom", "first_name"),
+        ("Lieu de naissance", "birth_place"), ("Date de naissance", "birth_date"),
+        ("Nationalité", "nationality"), ("État civil", "civil_status"),
+        ("Province", "province"), ("Chef-lieu", "capital"), ("District", "district"),
+        ("Territoire", "territory"), ("Commune / subdivision", "commune"),
+        ("Adresse physique", "physical_address"), ("Téléphone", "phone"),
+        ("Adresse e-mail", "email"), ("Catégorie", "category")
+    ]
+    return [(label, data.get(key, "").strip() or "—") for label, key in fields]
+
+
+def _membership_export_png(rows, photo_bytes=None, signature_bytes=None):
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", 24)
+        bold = ImageFont.truetype("DejaVuSans-Bold.ttf", 25)
+        small = ImageFont.truetype("DejaVuSans.ttf", 19)
+    except OSError:
+        font = bold = small = ImageFont.load_default()
+    width, row_height, margin = 1400, 66, 70
+    image = Image.new("RGB", (width, 650 + len(rows) * row_height), "white")
+    draw = ImageDraw.Draw(image)
+    navy, gold, pale = "#102b67", "#b28b36", "#eef2f7"
+    draw.rounded_rectangle((35, 35, width-35, image.height-35), radius=24, outline=navy, width=4)
+    draw.text((margin, 65), "PARTI DE L’UNITÉ NATIONALE", fill=navy, font=bold)
+    draw.text((margin, 112), "FICHE D’ADHÉSION PUNA", fill=gold, font=bold)
+    draw.line((margin, 165, width-margin, 165), fill=gold, width=4)
+    y = 195
+    if photo_bytes:
+        try:
+            portrait = Image.open(BytesIO(photo_bytes)).convert("RGB")
+            portrait.thumbnail((170, 190))
+            image.paste(portrait, (width-250, 185))
+        except Exception:
+            pass
+    for label, value in rows:
+        draw.rounded_rectangle((margin, y, width-margin, y+row_height-8), radius=8, fill=pale)
+        draw.text((margin+18, y+15), str(label)[:35], fill=navy, font=small)
+        draw.text((650, y+13), str(value)[:48], fill="#1f2937", font=font)
+        y += row_height
+    if signature_bytes:
+        try:
+            signature = Image.open(BytesIO(signature_bytes)).convert("RGBA")
+            signature.thumbnail((440, 150), Image.Resampling.LANCZOS)
+            image.paste(signature, (margin, y+18), signature)
+            draw.text((margin, y+175), "Signature du candidat", fill=navy, font=small)
+        except Exception:
+            pass
+    draw.text((margin, image.height-90), "Document généré par PUNA DIGITAL · À conserver par le candidat", fill=navy, font=small)
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    output.seek(0)
+    return output
+
+
+@app.get("/adhesion/fiche-vierge.pdf")
+def adhesion_blank_pdf():
+    rows = [(label, "................................................................................") for label, _ in _membership_export_rows({})]
+    pdf = _pdf_document("FICHE VIERGE DE DEMANDE D’ADHÉSION", rows)
+    return send_file(BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name="PUNA-Fiche-Vierge.pdf")
+
+
+@app.get("/adhesion/fiche-vierge.png")
+def adhesion_blank_png():
+    rows = [(label, "À compléter") for label, _ in _membership_export_rows({})]
+    output = _membership_export_png(rows)
+    return send_file(output, mimetype="image/png", as_attachment=True, download_name="PUNA-Fiche-Vierge.png")
+
+
+@app.post("/adhesion/export/<format>")
+def adhesion_export_filled(format):
+    if format not in {"pdf", "png"}:
+        abort(404)
+    data = {key: request.form.get(key, "").strip() for key in (
+        "last_name","post_nom","first_name","birth_place","birth_date","nationality",
+        "civil_status","province","capital","district","territory","commune",
+        "physical_address","phone","email","category")}
+    if not data["last_name"] or not data["first_name"] or not data["email"]:
+        abort(400, "Complétez au minimum le nom, le prénom et l’adresse e-mail.")
+    rows = _membership_export_rows(data)
+    photo = request.files.get("photo")
+    photo_bytes = photo.read(10*1024*1024+1) if photo and photo.filename else None
+    if photo_bytes and len(photo_bytes) > 10*1024*1024:
+        abort(400)
+    signature_bytes = b""
+    signature_data = request.form.get("signature_data", "")
+    if signature_data.startswith("data:image/png;base64,"):
+        try:
+            signature_bytes = base64.b64decode(signature_data.split(",",1)[1], validate=True)
+            if len(signature_bytes) > 300_000:
+                signature_bytes = b""
+        except Exception:
+            signature_bytes = b""
+    if format == "pdf":
+        pdf = _pdf_document("FICHE D’ADHÉSION RENSEIGNÉE - BROUILLON", rows, photo_bytes, signature_bytes)
+        return send_file(BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name="PUNA-Fiche-Remplie.pdf")
+    output = _membership_export_png(rows, photo_bytes, signature_bytes)
+    return send_file(output, mimetype="image/png", as_attachment=True, download_name="PUNA-Fiche-Remplie.png")
+
 @app.route("/adhesion", methods=["GET","POST"])
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
-        education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
+        education=[]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
         if request.form.get("website_url","").strip(): errors.append("La demande n’a pas pu être vérifiée.")
         if not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()): errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","capital","physical_address","phone")
         if data.get("province") == "Kinshasa":
-            if not data.get("district") or not data.get("commune"): errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
-        elif not data.get("territory"):
-            errors.append("Sélectionnez le territoire de votre province.")
+            if not data.get("district") or not data.get("commune"):
+                errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
+        elif not data.get("territory") or not data.get("commune"):
+            errors.append("Sélectionnez le territoire et la commune ou subdivision de votre province.")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
             with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
@@ -1148,6 +1268,8 @@ def adhesion():
             province_ref=next((p for p in geo["provinces"] if p["name"]==data["province"]),None)
             if not province_ref:
                 errors.append("La province sélectionnée n’est pas reconnue.")
+            elif data["capital"] != province_ref["capital"]:
+                errors.append("Le chef-lieu ne correspond pas à la province sélectionnée.")
             elif data["province"]=="Kinshasa":
                 valid_communes=geo["kinshasa"]["districts"].get(data["district"],[])
                 if data["commune"] not in valid_communes:
@@ -1156,8 +1278,8 @@ def adhesion():
                 territory_ref=next((t for t in province_ref["territories"] if t["name"]==data["territory"]),None)
                 if not territory_ref:
                     errors.append("Le territoire sélectionné ne correspond pas à la province.")
-                elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
-                    errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
+                elif data["commune"] not in territory_ref["subdivisions"]:
+                    errors.append("La commune, le secteur ou la chefferie ne correspond pas au territoire.")
         except (OSError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
@@ -1183,8 +1305,10 @@ def adhesion():
         ).first()
         if duplicate:
             errors.append("Une demande similaire existe déjà. Utilisez la référence de suivi ou contactez le secrétariat.")
-        if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
-        if not education: errors.append("Sélectionnez au moins un niveau d’études.")
+        if not data["email"]:
+            errors.append("L’adresse e-mail est obligatoire pour recevoir les accusés de réception et les décisions.")
+        elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]):
+            errors.append("L’adresse e-mail n’est pas valide.")
         if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
         if not signature.startswith("data:image/png;base64,"): errors.append("La signature manuscrite électronique est obligatoire.")
         try:
@@ -1217,7 +1341,7 @@ def adhesion():
                     errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
             for error in errors: flash(error,"error")
-            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
+            return render_template("adhesion.html",data=data,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
@@ -1225,14 +1349,13 @@ def adhesion():
           province=data["province"], city=data["commune"] or data["territory"] or data["capital"], category=requested_category, nationality=data["nationality"], consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
           civil_status=data["civil_status"], territory=(("District "+data["district"]+" · Commune "+data["commune"]) if data["province"]=="Kinshasa" else data["territory"]), physical_address=data["physical_address"],
-          education_levels=", ".join(education), federation=data["federation"],
-          engagement_quality=data["engagement_quality"], signature_data=signature,
+          education_levels="", federation="", engagement_quality="", signature_data=signature,
           photo_data=photo_bytes, photo_mimetype=photo_type
         )
         db.session.add(application); db.session.commit()
         email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
-    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
+    return render_template("adhesion.html",data=data,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
 
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
@@ -1303,15 +1426,27 @@ def gestion_membres():
             db.session.flush()
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
             if temporary_password:
-                sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
-                    None, None)
+                base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+                login_url = base_url + url_for("member_login") if base_url else url_for("member_login", _external=True)
+                validation_pdf = _pdf_document("BIENVENUE AU PUNA - ADHÉSION VALIDÉE", [
+                    ("Nom", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
+                    ("Référence", member.reference), ("Numéro membre", member.member_number),
+                    ("E-mail de connexion", member.email), ("Identifiant", account.username),
+                    ("Statut", "Adhésion acceptée")])
+                sent = _send_member_email(member.email, "Bienvenue au PUNA - Votre adhésion est acceptée",
+                    f"Bonjour {member.first_name},\n\nBienvenue au Parti de l’Unité Nationale (PUNA) ! Nous avons le plaisir de vous informer que votre demande d’adhésion a été acceptée.\n\nVotre espace membre est maintenant créé. Voici vos informations de première connexion :\nAdresse de l’application : {login_url}\nAdresse e-mail enregistrée : {member.email}\nIdentifiant membre : {account.username}\nMot de passe provisoire personnel : {temporary_password}\n\nPour votre sécurité, ce mot de passe est temporaire. Connectez-vous et remplacez-le immédiatement par un mot de passe personnel d’au moins 10 caractères.\n\nVous pouvez désormais accéder à votre espace membre pour consulter vos informations et les services disponibles.\n\nFélicitations et bienvenue dans la famille PUNA !\nLe Secrétariat général du Parti de l’Unité Nationale.",
+                    f"Bienvenue-PUNA-{member.member_number}.pdf", validation_pdf)
                 if sent:
                     flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
                 else:
                     flash(f"Adhésion validée. Identifiant : {account.username} · Code provisoire à transmettre de manière confidentielle : {temporary_password}. Il devra être changé à la première connexion.", "success")
             else:
-                flash(f"Adhésion validée. Le compte membre existait déjà : {account.username}. Aucun nouveau mot de passe n’a été créé.", "success")
+                base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+                login_url = base_url + url_for("member_login") if base_url else url_for("member_login", _external=True)
+                sent = _send_member_email(member.email, "Bienvenue au PUNA - Votre adhésion est confirmée",
+                    f"Bonjour {member.first_name},\n\nBienvenue au Parti de l’Unité Nationale ! Votre adhésion est confirmée. Votre espace membre existe déjà.\n\nAdresse de l’application : {login_url}\nAdresse e-mail enregistrée : {member.email}\nIdentifiant membre : {account.username}\n\nUtilisez votre mot de passe personnel déjà défini. Pour toute difficulté d’accès, contactez le Secrétariat général.\n\nNous vous souhaitons la bienvenue dans la famille PUNA.\nLe Secrétariat général.",
+                    None, None)
+                flash("Adhésion validée. Un message de bienvenue a été envoyé." if sent else "Adhésion validée. L’e-mail de bienvenue n’a pas pu être transmis ; vérifiez la configuration SMTP.", "success")
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
@@ -1328,8 +1463,8 @@ def gestion_membres():
                f"{member.reference} · statut {member.status}")
         db.session.commit()
         if action == "approve":
-            _send_membership_document(member, "FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
-                "PUNA DIGITAL - Votre adhésion est validée", f"Validation-adhesion-{member.member_number}.pdf")
+            # L'e-mail de bienvenue ci-dessus contient déjà la fiche PDF et les accès provisoires.
+            pass
         elif action == "reject":
             _send_member_email(member.email, "PUNA DIGITAL - Décision sur votre demande d’adhésion",
                 f"Bonjour {member.first_name},\\nVotre demande n’a pas été retenue. Motif : {member.review_note or 'Veuillez contacter le secrétariat.'}",

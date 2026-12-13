@@ -576,3 +576,89 @@ def test_malipo_amount_units_follow_documented_currency_contract(monkeypatch):
     assert _malipo_is_sandbox()
     monkeypatch.setenv("MALIPO_API_KEY", "sk_live_example")
     assert not _malipo_is_sandbox()
+ 
+
+def test_electronic_membership_form_simplified_and_matete_geography(monkeypatch):
+    import base64, io, re, secrets
+    from PIL import Image
+    from app import db, MembershipApplication
+
+    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+
+    client = app.test_client()
+    page = client.get("/adhesion")
+    assert page.status_code == 200
+    assert b"Importer depuis la galerie" in page.data
+    assert b"Prendre une photo" in page.data
+    assert "Fédération de rattachement".encode("utf-8") not in page.data
+    assert "Niveau(x) d’études".encode("utf-8") not in page.data
+
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 80), color=(40, 80, 150)).save(buf, format="PNG")
+    png = buf.getvalue()
+    signature = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+    suffix = secrets.token_hex(4).upper()
+    phone = "+243990" + suffix[:6]
+
+    response = client.post("/adhesion", data={
+        "csrf_token": token,
+        "last_name": "Test-" + suffix, "post_nom": "PUNA",
+        "first_name": "Candidat-" + suffix, "birth_place": "Kinshasa",
+        "birth_date": "1990-01-01", "nationality": "Congolaise",
+        "civil_status": "Célibataire", "province": "Kinshasa",
+        "capital": "Kinshasa", "district": "Mont-Amba", "commune": "Matete",
+        "physical_address": "Avenue de test, numéro 1", "phone": phone,
+        "email": "candidate@example.org", "category": "effectif", "consent": "yes",
+        "signature_data": signature,
+        "photo": (io.BytesIO(png), "portrait.png", "image/png")
+    }, content_type="multipart/form-data")
+
+    assert response.status_code == 200
+    with app.app_context():
+        member = MembershipApplication.query.filter_by(phone=phone).first()
+        assert member is not None
+        assert member.city == "Matete"
+        assert member.province == "Kinshasa"
+        assert member.territory == "District Mont-Amba · Commune Matete"
+        assert member.federation in (None, "")
+        assert member.education_levels in (None, "")
+
+
+def test_membership_blank_exports_and_filled_export_routes(monkeypatch):
+    import re
+    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+    client = app.test_client()
+
+    blank_pdf = client.get("/adhesion/fiche-vierge.pdf")
+    assert blank_pdf.status_code == 200
+    assert blank_pdf.mimetype == "application/pdf"
+    assert "PUNA-Fiche-Vierge.pdf" in blank_pdf.headers.get("Content-Disposition", "")
+
+    blank_png = client.get("/adhesion/fiche-vierge.png")
+    assert blank_png.status_code == 200
+    assert blank_png.mimetype == "image/png"
+
+    page = client.get("/adhesion")
+    assert page.status_code == 200
+    assert b"Adresse e-mail" in page.data
+    assert b"required" in page.data
+    assert b"ma fiche remplie en PDF" in page.data
+    assert b"ma fiche remplie en image" in page.data
+
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    fields = {
+        "csrf_token": token, "last_name": "Test", "first_name": "Export",
+        "email": "export@example.org", "province": "Kinshasa", "category": "effectif"
+    }
+    filled_pdf = client.post("/adhesion/export/pdf", data=fields)
+    assert filled_pdf.status_code == 200
+    assert filled_pdf.mimetype == "application/pdf"
+
+    filled_png = client.post("/adhesion/export/png", data=fields)
+    assert filled_png.status_code == 200
+    assert filled_png.mimetype == "image/png"

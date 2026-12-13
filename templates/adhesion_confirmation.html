@@ -1,1 +1,14 @@
-{% extends "base_public.html" %}{% block title %}Demande reçue · PUNA{% endblock %}{% block content %}<section class="public-section form-page"><div class="section-kicker">SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE</div><h1>Votre fiche a bien été transmise.</h1><p class="form-intro">Votre demande d’adhésion électronique, avec photo et signature, a été enregistrée. Elle reste soumise à l’examen et au visa des services compétents du PUNA. Cette confirmation ne constitue pas une admission définitive.</p><div class="reference-box">Référence de suivi : <strong>{{ reference }}</strong></div>{% if email_sent %}<p>Une fiche PDF de dépôt vient d’être envoyée à <strong>{{ email }}</strong>.</p>{% else %}<p>Votre demande est enregistrée. L’envoi du document par e-mail sera disponible dès que le service de messagerie sera configuré par l’administration.</p>{% endif %}<p>Conservez cette référence pour tout échange avec le secrétariat.</p><a class="btn-gold" href="/">Retour à l’accueil</a></section>{% endblock %}
+{% extends "base_public.html" %}
+{% block title %}Demande reçue · PUNA{% endblock %}
+{% block content %}
+<section class="public-section form-page puna-confirmation">
+  <div class="section-kicker">SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE</div>
+  <h1>Bienvenue dans la démarche d’adhésion au PUNA.</h1>
+  <p class="form-intro">Bonjour. Votre demande d’adhésion électronique a bien été reçue. Elle sera examinée par les services compétents. Vous recevrez un message à l’adresse <strong>{{ email }}</strong> à chaque étape importante.</p>
+  <div class="reference-box">Votre référence de suivi : <strong>{{ reference }}</strong></div>
+  {% if email_sent %}<p class="puna-mail-success">Un accusé de réception et votre fiche PDF viennent d’être envoyés à votre adresse e-mail.</p>{% else %}<p class="puna-mail-warning">Votre demande est enregistrée, mais l’e-mail n’a pas pu être envoyé. Le secrétariat doit vérifier la configuration de la messagerie.</p>{% endif %}
+  <p>Conservez votre référence. Elle vous permettra de suivre votre dossier depuis la plateforme.</p>
+  <a class="btn-gold" href="{{ url_for('suivi_demande') }}">Suivre ma demande</a>
+  <a class="puna-secondary-link" href="{{ url_for('public_home') }}">Retour à l’accueil</a>
+</section>
+{% endblock %}
