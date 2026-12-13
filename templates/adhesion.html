@@ -1,69 +1,171 @@
 {% extends "base_public.html" %}
 {% block title %}Adhésion électronique · PUNA{% endblock %}
 {% block content %}
-<section class="public-section form-page puna-membership puna-electronic">
+<section class="puna-electronic">
   <header class="puna-form-brand">
     <img src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Logo officiel du Parti de l’Unité Nationale">
-    <div class="puna-form-overline">PARTI DE L’UNITÉ NATIONALE</div>
-    <h1>Adhésion électronique</h1>
-    <p>Formulaire officiel de demande d’adhésion · Secrétariat général</p>
+    <div class="puna-form-overline">PARTI DE L’UNITÉ NATIONALE · RDC</div>
+    <h1>Fiche d’adhésion électronique</h1>
+    <p>Formulaire officiel de demande d’adhésion — simple, sécurisé et accessible sur téléphone.</p>
   </header>
-  {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
-  <form method="post" enctype="multipart/form-data" class="public-form premium-form puna-electronic-form" id="puna-membership-form">
+
+  {% with messages=get_flashed_messages(with_categories=true) %}
+    {% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+  {% endwith %}
+
+  <form method="post" enctype="multipart/form-data" class="puna-electronic-form" id="puna-membership-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>01</span><div><h2>Identification personnelle</h2><p>Renseignez vos informations essentielles.</p></div></div>
-      <div class="puna-form-layout"><div class="puna-form-fields">
-        <label>Nom <em>*</em><input name="last_name" required maxlength="120" value="{{ data.get('last_name','') }}" autocomplete="family-name"></label>
-        <label>Post-nom<input name="post_nom" maxlength="120" value="{{ data.get('post_nom','') }}"></label>
-        <label>Prénom <em>*</em><input name="first_name" required maxlength="100" value="{{ data.get('first_name','') }}" autocomplete="given-name"></label>
-        <label>Lieu de naissance <em>*</em><input name="birth_place" required maxlength="160" value="{{ data.get('birth_place','') }}"></label>
-        <label>Date de naissance <em>*</em><input type="date" name="birth_date" required value="{{ data.get('birth_date','') }}"></label>
-        <label>Nationalité <em>*</em><select name="nationality" required><option value="">Sélectionner</option>{% for x in ['Congolaise','Autre'] %}<option value="{{ x }}" {% if data.get('nationality','Congolaise')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
-        <label>État civil <em>*</em><select name="civil_status" required><option value="">Sélectionner</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <input type="text" name="website_url" class="puna-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <section class="puna-form-section">
+      <div class="puna-form-section-title"><span>01</span><div><h2>Identité et coordonnées</h2><p>Les informations essentielles du demandeur.</p></div></div>
+      <div class="puna-form-layout">
+        <div class="puna-form-fields">
+          <label>Nom <em>*</em><input name="last_name" required maxlength="120" autocomplete="family-name" value="{{ data.get('last_name','') }}"></label>
+          <label>Post-nom<input name="post_nom" maxlength="120" value="{{ data.get('post_nom','') }}"></label>
+          <label>Prénom <em>*</em><input name="first_name" required maxlength="100" autocomplete="given-name" value="{{ data.get('first_name','') }}"></label>
+          <label>Lieu de naissance <em>*</em><input name="birth_place" required maxlength="160" value="{{ data.get('birth_place','') }}"></label>
+          <label>Date de naissance <em>*</em><input type="date" name="birth_date" required value="{{ data.get('birth_date','') }}"></label>
+          <label>Nationalité <em>*</em><select name="nationality" required><option value="">Sélectionner</option>{% for x in ['Congolaise','Autre'] %}<option value="{{ x }}" {% if data.get('nationality','Congolaise')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+          <label>État civil <em>*</em><select name="civil_status" required><option value="">Sélectionner</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+          <label>Téléphone <em>*</em><input type="tel" name="phone" required maxlength="40" autocomplete="tel" placeholder="+243..." value="{{ data.get('phone','') }}"></label>
+          <label>E-mail<input type="email" name="email" maxlength="180" autocomplete="email" value="{{ data.get('email','') }}" placeholder="Adresse e-mail (facultatif)"></label>
+        </div>
+
+        <aside class="puna-photo-card">
+          <div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
+          <label class="puna-photo-action">Importer depuis la galerie<input type="file" id="photo-gallery" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="puna-photo-action">Prendre une photo<input type="file" id="photo-camera" accept="image/*" capture="user"></label>
+          <input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" required hidden>
+          <label class="puna-photo-zoom">Ajuster le cadrage <input type="range" id="photo-zoom" min="1" max="3" step="0.05" value="1" disabled></label>
+          <small>Photo JPG, PNG ou WEBP. Import possible au-delà de 5 Mo (10 Mo maximum). Le portrait est recadré et optimisé avant l’envoi.</small>
+        </aside>
       </div>
-      <aside class="puna-photo-card"><div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
-        <label class="puna-photo-action">Choisir une photo<input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" capture="user" required></label>
-        <label class="puna-photo-zoom">Recadrer / zoomer<input type="range" id="photo-zoom" min="1" max="3" step=".05" value="1" disabled></label>
-        <small>Galerie ou appareil photo · JPG, PNG, WEBP · jusqu’à 10 Mo. Optimisation automatique avant envoi.</small>
-      </aside></div>
-    </div>
-    <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>02</span><div><h2>Adresse et rattachement géographique</h2><p>Les subdivisions proposées changent automatiquement selon la province.</p></div></div>
+    </section>
+
+    <section class="puna-form-section">
+      <div class="puna-form-section-title"><span>02</span><div><h2>Adresse et rattachement géographique</h2><p>Les subdivisions sont proposées automatiquement selon la province.</p></div></div>
       <div class="puna-form-fields">
-        <label>Province <em>*</em><select id="province-select" name="province" data-selected="{{ data.get('province','')|e }}" required><option value="">Chargement…</option></select></label>
-        <label>Chef-lieu <input id="capital-field" name="capital" readonly value="{{ data.get('capital','') }}" placeholder="Sélection automatique"></label>
-        <label id="district-wrap" hidden>District <em>*</em><select id="district-select" name="district" data-selected="{{ data.get('district','')|e }}"><option value="">Choisir le district</option></select></label>
-        <label id="territory-wrap">Territoire <em>*</em><select id="territory-select" name="territory" data-selected="{{ data.get('territory','')|e }}"><option value="">Choisir le territoire</option></select></label>
-        <label id="commune-wrap" hidden>Commune <em>*</em><select id="commune-select" name="commune" data-selected="{{ data.get('commune','')|e }}"><option value="">Choisir la commune</option></select></label>
-        <label class="puna-address-full">Adresse physique <em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Quartier, avenue, numéro, référence"></label>
-        <label>Téléphone <em>*</em><input type="tel" name="phone" required maxlength="40" value="{{ data.get('phone','') }}" placeholder="+243…" autocomplete="tel"></label>
-        <label>E-mail<input type="email" name="email" maxlength="180" value="{{ data.get('email','') }}" autocomplete="email"></label>
+        <label>Province <em>*</em><select name="province" id="province" required><option value="">Choisir une province</option>{% for p in provinces %}<option value="{{ p.name }}" {% if data.get('province')==p.name %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+        <label>Chef-lieu <input name="capital" id="capital" readonly value="{{ data.get('capital','') }}" placeholder="Automatiquement renseigné"></label>
+        <label id="district-wrap" hidden>District <em>*</em><select name="district" id="district"><option value="">Choisir un district</option></select></label>
+        <label id="territory-wrap">Territoire <em>*</em><select name="territory" id="territory"><option value="">Choisir un territoire</option></select></label>
+        <label id="commune-wrap">Commune / subdivision <em>*</em><select name="commune" id="commune"><option value="">Choisir une commune ou subdivision</option></select></label>
+        <label class="puna-address-full">Adresse physique <em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Quartier, avenue, numéro de parcelle"></label>
+        <label>Fédération <em>*</em><input name="federation" required maxlength="160" value="{{ data.get('federation','') }}" placeholder="Fédération de rattachement"></label>
       </div>
-      <p class="puna-data-note">Référentiel administratif embarqué : les listes restent disponibles en mode local, sans Internet.</p>
-    </div>
-    <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>03</span><div><h2>Parcours et rattachement politique</h2><p>Renseignements utiles au dossier d’adhésion.</p></div></div>
-      <div class="puna-form-fields">
-        <fieldset class="puna-education"><legend>Niveau(x) d’études <em>*</em></legend><div class="puna-check-grid">{% for x in ['Primaire','Secondaire','1er cycle','2ème cycle','3ème cycle'] %}<label><input type="checkbox" name="education_levels" value="{{ x }}" {% if x in selected_education %}checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</div></fieldset>
-        <label>Fédération de rattachement <em>*</em><input name="federation" required maxlength="160" value="{{ data.get('federation','') }}" placeholder="Votre fédération"></label>
+      <p class="puna-data-note">Pour Kinshasa, le formulaire affiche District puis Commune. Pour les autres provinces, il affiche Territoire puis Commune ou subdivision.</p>
+    </section>
+
+    <section class="puna-form-section">
+      <div class="puna-form-section-title"><span>03</span><div><h2>Parcours et engagement</h2><p>Quelques informations utiles à l’enregistrement de votre adhésion.</p></div></div>
+      <fieldset class="puna-education">
+        <legend>Niveau(x) d’études <em>*</em></legend>
+        <div class="puna-check-grid">{% for x in ['Primaire','Secondaire','1er cycle','2ème cycle','3ème cycle'] %}<label><input type="checkbox" name="education_levels" value="{{ x }}" {% if x in selected_education %}checked{% endif %}>{{ x }}</label>{% endfor %}</div>
+      </fieldset>
+      <div class="puna-form-fields" style="margin-top:18px">
         <label>Catégorie sollicitée <em>*</em><select name="category" required><option value="effectif" {% if data.get('category','effectif')=='effectif' %}selected{% endif %}>Membre effectif</option><option value="sympathisant" {% if data.get('category')=='sympathisant' %}selected{% endif %}>Membre sympathisant</option></select></label>
       </div>
-    </div>
-    <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>04</span><div><h2>Déclaration et signature</h2><p>Confirmez l’exactitude de votre demande.</p></div></div>
-      <div class="puna-declaration">Je déclare que les renseignements fournis sont exacts et je m’engage à respecter les idéaux, les Statuts et le Règlement intérieur du Parti de l’Unité Nationale (PUNA).</div>
-      <label class="puna-consent"><input type="checkbox" name="consent" value="yes" required> Je confirme l’exactitude des renseignements et autorise leur utilisation pour l’instruction et le suivi administratif de ma demande.</label>
-      <div class="puna-signature-panel"><div class="puna-signature-head"><div><h3>Signature du candidat <em>*</em></h3><p>Signez avec le doigt, un stylet ou la souris.</p></div><button type="button" id="clear-signature">Effacer</button></div>
+      <div class="puna-declaration" style="margin-top:18px">Je déclare que les renseignements fournis sont exacts et m’engage à respecter les idéaux, les Statuts et le Règlement intérieur du Parti de l’Unité Nationale (PUNA).</div>
+      <label class="puna-consent"><input type="checkbox" name="consent" value="yes" required> <span>Je confirme l’exactitude des renseignements et autorise le PUNA à les utiliser pour l’instruction et le suivi administratif de ma demande, avec accès réservé aux services habilités.</span></label>
+      <div class="puna-signature-panel">
+        <div class="puna-signature-head"><div><h3>Signature du demandeur <em>*</em></h3><p>Signez avec le doigt, un stylet ou la souris.</p></div><button type="button" id="clear-signature">Effacer</button></div>
         <div class="signature-canvas-wrap"><canvas id="signature-pad" aria-label="Zone de signature manuscrite"></canvas><span class="signature-placeholder" id="signature-placeholder">Signez ici</span></div>
-        <input type="hidden" name="signature_data" id="signature-data"><div class="signature-foot"><span>Signature électronique</span><span id="signature-status">En attente</span></div>
+        <input type="hidden" name="signature_data" id="signature-data">
+        <div class="signature-foot"><span>Signature électronique avec votre accord</span><span id="signature-status">En attente de signature</span></div>
       </div>
-      <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
-      {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">Protection anti-robot renforcée disponible après configuration des clés CAPTCHA du PUNA.</p>{% endif %}
+      {% if turnstile_site_key %}
+      <div class="puna-captcha-note"><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div>Vérification de sécurité : confirmez que vous n’êtes pas un robot.</div>
+      {% else %}
+      <p class="puna-captcha-note">La vérification anti-robot n’est pas configurée. La soumission sera refusée tant que le service de sécurité ne sera pas activé.</p>
+      {% endif %}
+    </section>
+
+    <div class="puna-submit-area">
+      <p>Les champs marqués d’un astérisque sont obligatoires. Votre demande sera transmise au Secrétariat pour examen. La soumission ne vaut pas admission automatique.</p>
+      <button class="btn-gold" id="submit-membership" type="submit">Transmettre ma demande <span>→</span></button>
     </div>
-    <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
   </form>
 </section>
-<script src="{{ url_for('static', filename='membership-premium.js') }}" defer></script>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script>
+(() => {
+  const form=document.getElementById('puna-membership-form');
+  if(!form)return;
+  const geoUrl="{{ url_for('static', filename='data/rdc-administrative.json') }}";
+  const province=document.getElementById('province'), capital=document.getElementById('capital');
+  const district=document.getElementById('district'), territory=document.getElementById('territory'), commune=document.getElementById('commune');
+  const districtWrap=document.getElementById('district-wrap'), territoryWrap=document.getElementById('territory-wrap');
+  const communeWrap=document.getElementById('commune-wrap');
+  let geo=null;
+  const fill=(select,items,placeholder)=>{select.replaceChildren(new Option(placeholder,''));(items||[]).forEach(item=>select.add(new Option(item,item)));};
+  const provinceRecord=()=>geo?.provinces?.find(p=>p.name===province.value);
+  function updateProvince(){
+    const p=provinceRecord(),kin=province.value==='Kinshasa';
+    capital.value=p?.capital||'';
+    districtWrap.hidden=!kin; territoryWrap.hidden=kin; communeWrap.hidden=false;
+    district.required=kin; territory.required=!kin; commune.required=true;
+    fill(district,kin?Object.keys(geo?.kinshasa?.districts||{}):[],'Choisir un district');
+    fill(territory,!kin?(p?.territories||[]).map(t=>t.name):[],'Choisir un territoire');
+    fill(commune,[],'Choisir une commune ou subdivision');
+    if(kin)updateDistrict();
+  }
+  function updateDistrict(){
+    const kin=province.value==='Kinshasa';
+    fill(commune,kin?(geo?.kinshasa?.districts?.[district.value]||[]):[],'Choisir une commune');
+  }
+  function updateTerritory(){
+    const t=provinceRecord()?.territories?.find(x=>x.name===territory.value);
+    fill(commune,t?.subdivisions||[],'Choisir une commune ou subdivision');
+  }
+  fetch(geoUrl,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('geo');return r.json();}).then(data=>{
+    geo=data;
+    const savedProvince=province.value,savedDistrict="{{ data.get('district','') }}",savedTerritory="{{ data.get('territory','') }}",savedCommune="{{ data.get('commune','') }}";
+    if(savedProvince){updateProvince();if(savedProvince==='Kinshasa'){district.value=savedDistrict;updateDistrict();}else{territory.value=savedTerritory;updateTerritory();}commune.value=savedCommune;}
+    province.addEventListener('change',updateProvince);district.addEventListener('change',updateDistrict);territory.addEventListener('change',updateTerritory);
+  }).catch(()=>{province.disabled=true;alert('Le référentiel géographique ne peut pas être chargé. Rechargez la page avec une connexion disponible.');});
+
+  const gallery=document.getElementById('photo-gallery'),camera=document.getElementById('photo-camera'),upload=document.getElementById('member-photo');
+  const preview=document.getElementById('photo-preview'),zoom=document.getElementById('photo-zoom'),crop=document.createElement('canvas');
+  crop.width=700;crop.height=700;let image=null,objectUrl=null;
+  function choose(file){
+    if(!file)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){alert('Formats acceptés : JPG, PNG ou WEBP.');return;}
+    if(file.size>10*1024*1024){alert('La photo ne peut pas dépasser 10 Mo.');return;}
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    objectUrl=URL.createObjectURL(file);image=new Image();
+    image.onload=()=>{zoom.disabled=false;zoom.value='1';drawCrop();};
+    image.onerror=()=>alert('Impossible de lire cette photo.');image.src=objectUrl;
+  }
+  function drawCrop(){
+    if(!image)return;
+    const w=image.naturalWidth,h=image.naturalHeight,scale=Math.max(700/w,700/h)*Number(zoom.value||1),sw=700/scale,sh=700/scale;
+    const ctx=crop.getContext('2d');ctx.clearRect(0,0,700,700);
+    ctx.drawImage(image,(w-sw)/2,(h-sh)/2,sw,sh,0,0,700,700);
+    preview.replaceChildren(Object.assign(document.createElement('img'),{src:crop.toDataURL('image/jpeg',.9),alt:'Aperçu du portrait recadré'}));
+  }
+  gallery.addEventListener('change',()=>choose(gallery.files[0]));camera.addEventListener('change',()=>choose(camera.files[0]));zoom.addEventListener('input',drawCrop);
+  const canvas=document.getElementById('signature-pad'),ctx=canvas.getContext('2d'),hidden=document.getElementById('signature-data');
+  const placeholder=document.getElementById('signature-placeholder'),status=document.getElementById('signature-status');
+  let drawing=false,signed=false,last=null;
+  function resize(){const r=canvas.getBoundingClientRect(),ratio=Math.max(devicePixelRatio||1,1),old=signed?canvas.toDataURL():null;canvas.width=r.width*ratio;canvas.height=r.height*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.lineWidth=2.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#173b85';if(old){const img=new Image();img.onload=()=>ctx.drawImage(img,0,0,r.width,r.height);img.src=old;}}
+  const point=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+  canvas.addEventListener('pointerdown',e=>{e.preventDefault();drawing=true;last=point(e);canvas.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(last.x+.1,last.y+.1);ctx.stroke();signed=true;placeholder.hidden=true;status.textContent='Signature saisie';});
+  canvas.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=point(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false;last=null;}));
+  document.getElementById('clear-signature').addEventListener('click',()=>{ctx.clearRect(0,0,canvas.width,canvas.height);signed=false;hidden.value='';placeholder.hidden=false;status.textContent='En attente de signature';});
+  function fileFromBlob(blob){const dt=new DataTransfer();dt.items.add(new File([blob],'portrait-puna.jpg',{type:'image/jpeg'}));upload.files=dt.files;}
+  form.addEventListener('submit',e=>{
+    if(!signed){e.preventDefault();alert('Veuillez apposer votre signature.');return;}
+    if(!image){e.preventDefault();alert('Veuillez importer ou prendre une photo.');return;}
+    if(!form.querySelector('[name="education_levels"]:checked')){e.preventDefault();alert('Sélectionnez au moins un niveau d’études.');return;}
+    if(!form.querySelector('[name="cf-turnstile-response"]')?.value){e.preventDefault();alert('Veuillez effectuer la vérification anti-robot.');return;}
+    e.preventDefault();hidden.value=canvas.toDataURL('image/png');
+    crop.toBlob(blob=>{if(!blob){alert('Le recadrage de la photo a échoué.');return;}fileFromBlob(blob);form.submit();},'image/jpeg',.88);
+  });
+  resize();window.addEventListener('resize',resize);
+})();
+</script>
 <script src="{{ url_for('static', filename='offline-membership.js') }}" defer></script>
 {% endblock %}
