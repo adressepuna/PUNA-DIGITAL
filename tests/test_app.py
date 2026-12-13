@@ -186,3 +186,46 @@ def test_member_can_update_safe_profile_and_photo_and_presence():
         assert member.photo_data == png
         account = db.session.get(MemberAccount, account_id)
         assert account.last_seen_at is not None
+
+
+def test_dashboard_has_live_kpis_and_chart(monkeypatch):
+    import re
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
+    client = app.test_client()
+    page = client.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    client.post("/connexion", data={"username":"test-admin","password":"Test-Password-123!","csrf_token":token})
+    response = client.get("/gestion")
+    assert response.status_code == 200
+    assert b"membershipChart" in response.data
+    assert b"Indicateurs de gestion" in response.data
+
+
+def test_management_modules_are_operational_and_role_limited():
+    import re, secrets
+    from app import db, OrganizationalUnit
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-admin"
+        sess["admin_role"] = "super_admin"
+    page = client.get("/structures")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    label = "Structure test " + secrets.token_hex(4)
+    response = client.post("/structures", data={
+        "csrf_token": token, "name": label, "level": "province",
+        "province": "Kinshasa", "location": "Kinshasa"
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        assert OrganizationalUnit.query.filter_by(name=label).first() is not None
+    for path in ["/responsables", "/activites", "/actualites", "/documents", "/finances", "/administration"]:
+        assert client.get(path).status_code == 200
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "finances"
+    assert client.get("/finances").status_code == 200
+    assert client.get("/structures").status_code == 403
