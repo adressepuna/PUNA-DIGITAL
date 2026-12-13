@@ -5,3 +5,59 @@
 .puna-membership{max-width:1120px}.membership-heading{padding:16px 0 8px}.membership-heading h1{font:800 clamp(30px,4vw,44px) Manrope;color:#132d67;margin:18px 0 12px}.membership-steps{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 8px}.membership-steps span{padding:9px 14px;border:1px solid #dce4f4;border-radius:30px;color:#6c7b9e;font-size:11px;font-weight:700}.membership-steps span.active{background:#132f72;color:white;border-color:#132f72}.premium-form{padding:clamp(18px,3vw,34px);background:linear-gradient(145deg,#fff,#f7f9ff);box-shadow:0 18px 55px rgba(18,45,103,.08)}.form-step{padding:8px 0 28px;margin-bottom:25px;border-bottom:1px solid #e4eaf5}.step-title{display:flex;gap:15px;align-items:flex-start;margin-bottom:22px}.step-title>span{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#132f72;color:#fff;font-weight:800}.step-title h2{margin:0 0 5px;color:#132d67;font:800 20px Manrope}.step-title p{margin:0;color:#7886a5;font-size:12px;line-height:1.6}.premium-form label em,.payment-method-heading em{color:#d53a3a;font-style:normal}.premium-form label small{font-size:10px;line-height:1.5;color:#8794ad;font-weight:400}.premium-form input:focus-visible,.premium-form select:focus-visible,.premium-form button:focus-visible{outline:3px solid #c8d5ff;outline-offset:2px}.premium-form input:invalid:not(:placeholder-shown){border-color:#d77b7b}.payment-reference-field{max-width:520px}.payment-reference-field input{text-transform:uppercase;letter-spacing:1.3px;font-weight:700}.payment-method-heading{font-size:12px;font-weight:800;color:#233c79;margin:24px 0 12px}.payment-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.payment-method{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;padding:14px;border:1px solid #dce4f2;border-radius:11px;background:#fff;cursor:pointer;transition:border-color .18s,box-shadow .18s}.payment-method:has(input:checked){border-color:#173b85;box-shadow:0 0 0 2px #173b8515;background:#f7f9ff}.payment-method>input{width:17px;height:17px;flex:0 0 17px;accent-color:#173b85}.method-symbol{width:36px;height:36px;display:grid;place-items:center;flex:0 0 36px;border-radius:10px;background:#fff5c9;color:#173b85;font:800 15px Manrope}.payment-method b,.payment-method small{display:block}.payment-method b{font-size:12px;color:#20396e}.payment-method small{margin-top:4px;font-size:10px;color:#8591a8;font-weight:400}.payment-disclaimer{padding:16px 18px;margin:8px 0 22px;background:#fff9e9;border:1px solid #ead9a6;border-left:4px solid #d9b348;border-radius:9px}.payment-disclaimer b{font-size:11px;color:#795f20}.payment-disclaimer p{font-size:11px;line-height:1.7;color:#796d4f;margin:6px 0 0}.form-submit-row{display:flex;justify-content:space-between;align-items:center;gap:20px}.form-submit-row p{max-width:460px;color:#7785a2;font-size:11px;line-height:1.6}.form-submit-row .btn-gold{white-space:normal;cursor:pointer}.form-alert[role=alert]{border-left:4px solid #bd4646}.public-form button{font-family:inherit}.public-form input[type=checkbox],.public-form input[type=radio]{accent-color:#173b85}
 @media(max-width:760px){.payment-method-grid{grid-template-columns:1fr}.premium-form{padding:18px}.form-submit-row{align-items:stretch;flex-direction:column}.form-submit-row .btn-gold{width:100%;justify-content:center}.membership-steps span{font-size:10px}.step-title h2{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.payment-method{transition:none}}
+
+
+/* Formulaire électronique PUNA — identité visuelle premium */
+.puna-electronic{max-width:1120px;margin:0 auto;padding:clamp(28px,5vw,64px) 18px}
+.puna-form-brand{text-align:center;max-width:760px;margin:0 auto 32px}
+.puna-form-brand img{display:block;width:104px;height:104px;object-fit:contain;margin:0 auto 16px;background:#fff;border-radius:50%;padding:5px;border:3px solid #f0d34a;box-shadow:0 10px 30px #0b2b761c}
+.puna-form-overline{font-size:10px;font-weight:800;letter-spacing:2.2px;color:#153b91}
+.puna-form-brand h1{font:800 clamp(27px,4vw,39px)/1.2 Manrope, sans-serif;color:#102d78;margin:9px 0}
+.puna-form-brand p{font-size:12px;color:#7b879b;margin:0}
+.puna-electronic-form{max-width:960px;margin:0 auto;display:grid;gap:18px}
+.puna-form-section{background:#fff;border:1px solid #e5eaf3;border-radius:17px;padding:clamp(18px,3vw,30px);box-shadow:0 12px 36px #102d780a;min-width:0}
+.puna-form-section-title{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.puna-form-section-title>span{width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#102f8e;color:#ffe35a;display:grid;place-items:center;font:800 13px Manrope}
+.puna-form-section-title h2{font:800 18px Manrope;color:#132f78;margin:0 0 5px}
+.puna-form-section-title p{font-size:11px;color:#8792a5;margin:0;line-height:1.5}
+.puna-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;align-items:start}
+.puna-form-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.puna-form-fields>label{display:flex;flex-direction:column;gap:7px;min-width:0;color:#263b67;font-size:11px;font-weight:700}
+.puna-form-fields input,.puna-form-fields select{width:100%;min-width:0;height:46px;border:1px solid #dce3ef;border-radius:9px;background:#fbfcff;padding:0 12px;color:#1a2d56;font:500 12px 'DM Sans',sans-serif;outline:0}
+.puna-form-fields input:focus,.puna-form-fields select:focus{border-color:#2449b6;box-shadow:0 0 0 3px #2449b615;background:#fff}
+.puna-form-fields input[readonly]{background:#f1f4fa;color:#61708d}
+.puna-form-fields em,.puna-signature-head em,.puna-education em{color:#c62b37;font-style:normal}
+.puna-address-full{grid-column:1/-1}
+.puna-photo-card{background:#f6f8fc;border:1px solid #e3e9f3;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.puna-photo-preview{width:100%;aspect-ratio:1/1.08;border-radius:9px;background:#e8edf6;border:1px dashed #aebbd0;display:grid;place-items:center;overflow:hidden;color:#7a89a4;text-align:center;font:800 12px Manrope;letter-spacing:1px}
+.puna-photo-preview img{width:100%;height:100%;object-fit:cover}
+.puna-photo-action{position:relative;overflow:hidden;display:grid;place-items:center;min-height:43px;border-radius:8px;background:#102f8e;color:#fff;font-size:11px;font-weight:700;cursor:pointer;text-align:center;padding:8px}
+.puna-photo-action input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.puna-photo-zoom{display:grid;gap:7px;color:#34466c;font-size:10px;font-weight:700}
+.puna-photo-zoom input{width:100%;accent-color:#173b91}
+.puna-photo-card small{font-size:9px;line-height:1.6;color:#7c899e}
+.puna-data-note,.puna-captcha-note{font-size:10px;line-height:1.6;color:#6e7d98;background:#f5f7fb;border-radius:8px;padding:10px 12px;margin:14px 0 0}
+.puna-education{grid-column:1/-1;border:1px solid #e0e6f0;border-radius:10px;padding:13px;min-width:0}
+.puna-education legend{font-size:11px;font-weight:700;color:#263b67;padding:0 5px}
+.puna-check-grid{display:flex;flex-wrap:wrap;gap:9px}
+.puna-check-grid label{display:flex;align-items:center;gap:7px;border:1px solid #e3e8f1;border-radius:8px;padding:9px 11px;font-size:10px;color:#405274}
+.puna-check-grid input,.puna-consent input{accent-color:#153b91}
+.puna-declaration{padding:16px;border-left:3px solid #e4c849;background:#f8f9fc;color:#34466b;font-size:12px;line-height:1.8;border-radius:7px}
+.puna-consent{display:flex;align-items:flex-start;gap:10px;margin:17px 0;color:#445574;font-size:11px;line-height:1.7}
+.puna-consent input{margin-top:3px;flex:0 0 auto}
+.puna-signature-panel{border:1px solid #e0e6f0;border-radius:12px;padding:15px}
+.puna-signature-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.puna-signature-head h3{font:800 13px Manrope;color:#193779;margin:0 0 4px}
+.puna-signature-head p{font-size:10px;color:#8490a5;margin:0}
+.puna-signature-head button{border:1px solid #dce3ef;background:#fff;border-radius:7px;padding:8px 13px;color:#3e5278;font-size:10px;font-weight:700}
+.signature-canvas-wrap{position:relative;height:145px;border:1px dashed #aab8ce;border-radius:8px;background:linear-gradient(#fff,#fbfcff);overflow:hidden;touch-action:none}
+.signature-canvas-wrap canvas{width:100%;height:100%;display:block;touch-action:none}
+.signature-placeholder{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#a5afc0;font-size:12px;pointer-events:none}
+.signature-foot{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:#8490a5;font-size:9px}
+.puna-submit-area{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:8px 2px 20px}
+.puna-submit-area p{max-width:520px;color:#8490a5;font-size:10px;line-height:1.7}
+.puna-submit-area .btn-gold{min-height:48px;border-radius:9px;padding:0 22px;white-space:nowrap}
+.puna-honeypot{display:none!important}
+.puna-captcha-note{margin-top:14px}
+@media(max-width:720px){.puna-form-layout{grid-template-columns:1fr}.puna-photo-card{width:min(100%,260px);margin:0 auto}.puna-form-fields{grid-template-columns:1fr}.puna-address-full,.puna-education{grid-column:auto}.puna-submit-area{align-items:stretch;flex-direction:column}.puna-submit-area .btn-gold{width:100%;justify-content:center}.puna-form-brand img{width:88px;height:88px}.puna-form-section{padding:17px}.puna-form-section-title h2{font-size:16px}}
+@media(max-width:390px){.puna-electronic{padding-left:12px;padding-right:12px}.puna-form-section-title>span{width:34px;height:34px;flex-basis:34px}.puna-signature-head{align-items:flex-start}.puna-check-grid{display:grid;grid-template-columns:1fr 1fr}}

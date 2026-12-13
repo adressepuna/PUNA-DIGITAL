@@ -1,7 +1,8 @@
-import os, secrets, base64, re, smtplib
+import os, secrets, base64, re, smtplib, json, urllib.parse, urllib.request
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
+from PIL import Image, ImageOps
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file
@@ -26,7 +27,7 @@ if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("
 app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=12*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -1102,19 +1103,63 @@ def membership_service_worker():
     return response
 
 
+
+
+def _verify_turnstile(token):
+    secret=os.environ.get("TURNSTILE_SECRET_KEY","").strip()
+    if not secret:
+        return True
+    if not token:
+        return False
+    payload=urllib.parse.urlencode({"secret":secret,"response":token,"remoteip":request.remote_addr or ""}).encode()
+    req=urllib.request.Request("https://challenges.cloudflare.com/turnstile/v0/siteverify",data=payload,headers={"Content-Type":"application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req,timeout=5) as response:
+            result=json.loads(response.read().decode("utf-8"))
+        return bool(result.get("success"))
+    except Exception:
+        app.logger.warning("Vérification CAPTCHA indisponible pour une demande d'adhésion.")
+        return False
+
+
 @app.route("/adhesion", methods=["GET","POST"])
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","federation")
+        if request.form.get("website_url","").strip(): errors.append("La demande n’a pas pu être vérifiée.")
+        if not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()): errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
+        if data.get("province") == "Kinshasa":
+            if not data.get("district") or not data.get("commune"): errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
+        elif not data.get("territory"):
+            errors.append("Sélectionnez le territoire de votre province.")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        try:
+            with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
+                geo=json.load(geo_file)
+            province_ref=next((p for p in geo["provinces"] if p["name"]==data["province"]),None)
+            if not province_ref:
+                errors.append("La province sélectionnée n’est pas reconnue.")
+            elif data["province"]=="Kinshasa":
+                valid_communes=geo["kinshasa"]["districts"].get(data["district"],[])
+                if data["commune"] not in valid_communes:
+                    errors.append("Le district et la commune sélectionnés ne correspondent pas.")
+            else:
+                territory_ref=next((t for t in province_ref["territories"] if t["name"]==data["territory"]),None)
+                if not territory_ref:
+                    errors.append("Le territoire sélectionné ne correspond pas à la province.")
+                elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
+                    errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
+        except (OSError,ValueError,KeyError):
+            app.logger.exception("Référentiel administratif PUNA indisponible.")
+            errors.append("Le référentiel administratif est momentanément indisponible.")
         requested_category=request.form.get("category","effectif").strip().lower()
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
@@ -1152,21 +1197,33 @@ def adhesion():
             errors.append("La photo d’identité est obligatoire.")
         else:
             photo_type=photo.mimetype or ""
-            photo_bytes=photo.read(2_000_001)
-            if photo_type not in {"image/jpeg","image/png","image/webp"} or not photo_bytes or len(photo_bytes)>2_000_000:
-                errors.append("La photo doit être une image JPG, PNG ou WEBP de 2 Mo maximum.")
-            elif not photo_bytes.startswith((b"\xff\xd8\xff",b"\x89PNG\r\n\x1a\n",b"RIFF")):
-                errors.append("Le fichier photo transmis n’est pas une image valide.")
+            photo_bytes=photo.read(10*1024*1024+1)
+            if photo_type not in {"image/jpeg","image/png","image/webp"} or not photo_bytes or len(photo_bytes)>10*1024*1024:
+                errors.append("La photo doit être une image JPG, PNG ou WEBP de 10 Mo maximum.")
+            else:
+                try:
+                    image=Image.open(BytesIO(photo_bytes))
+                    if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>30_000_000:
+                        raise ValueError("Format ou dimensions non autorisés")
+                    image=ImageOps.exif_transpose(image).convert("RGB")
+                    image.thumbnail((900,900),Image.Resampling.LANCZOS)
+                    optimized=BytesIO()
+                    image.save(optimized,format="JPEG",quality=86,optimize=True)
+                    photo_bytes=optimized.getvalue()
+                    photo_type="image/jpeg"
+                except Exception:
+                    photo_bytes=None
+                    errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
             for error in errors: flash(error,"error")
-            return render_template("adhesion.html",data=data,selected_education=education),400
+            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
           email=data["email"] or "", phone=data["phone"],
-          province=data["province"], city=data["territory"], category=requested_category, nationality=data["nationality"], consent=True,
+          province=data["province"], city=data["commune"] or data["territory"] or data["capital"], category=requested_category, nationality=data["nationality"], consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
-          civil_status=data["civil_status"], territory=data["territory"], physical_address=data["physical_address"],
+          civil_status=data["civil_status"], territory=(("District "+data["district"]+" · Commune "+data["commune"]) if data["province"]=="Kinshasa" else data["territory"]), physical_address=data["physical_address"],
           education_levels=", ".join(education), federation=data["federation"],
           engagement_quality=data["engagement_quality"], signature_data=signature,
           photo_data=photo_bytes, photo_mimetype=photo_type
@@ -1174,7 +1231,7 @@ def adhesion():
         db.session.add(application); db.session.commit()
         email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
-    return render_template("adhesion.html",data=data,selected_education=[])
+    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
 
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
