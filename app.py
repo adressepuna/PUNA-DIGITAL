@@ -1,39 +1,73 @@
-import os, secrets
+import os, secrets, base64, re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import inspect, text
+from sqlalchemy.dialects.postgresql import BYTEA
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-only-change-this-secret"
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=2*1024*1024)
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024)
 CSRFProtect(app)
 db = SQLAlchemy(app)
 
 class MembershipApplication(db.Model):
     id=db.Column(db.Integer, primary_key=True)
     reference=db.Column(db.String(24), unique=True, nullable=False, index=True)
-    first_name=db.Column(db.String(100), nullable=False); last_name=db.Column(db.String(120), nullable=False)
-    email=db.Column(db.String(180), nullable=False, index=True); phone=db.Column(db.String(40), nullable=False, index=True)
-    province=db.Column(db.String(100), nullable=False); city=db.Column(db.String(100), nullable=False)
-    category=db.Column(db.String(30), nullable=False); consent=db.Column(db.Boolean, nullable=False)
+    first_name=db.Column(db.String(100), nullable=False)
+    last_name=db.Column(db.String(120), nullable=False)
+    email=db.Column(db.String(180), nullable=False, index=True)
+    phone=db.Column(db.String(40), nullable=False, index=True)
+    province=db.Column(db.String(100), nullable=False)
+    city=db.Column(db.String(100), nullable=False)
+    category=db.Column(db.String(30), nullable=False, default="effectif")
+    consent=db.Column(db.Boolean, nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+    post_nom=db.Column(db.String(120))
+    birth_place=db.Column(db.String(160))
+    birth_date=db.Column(db.String(20))
+    civil_status=db.Column(db.String(40))
+    territory=db.Column(db.String(120))
+    physical_address=db.Column(db.String(255))
+    education_levels=db.Column(db.String(255))
+    federation=db.Column(db.String(160))
+    engagement_quality=db.Column(db.String(160))
+    signature_data=db.Column(db.Text)
+    photo_data=db.Column(db.LargeBinary)
+    photo_mimetype=db.Column(db.String(80))
 
 class ContributionRequest(db.Model):
     id=db.Column(db.Integer, primary_key=True)
     reference=db.Column(db.String(24), unique=True, nullable=False, index=True)
     member_reference=db.Column(db.String(24), nullable=False, index=True)
-    amount=db.Column(db.Numeric(12,2), nullable=False); currency=db.Column(db.String(3), nullable=False)
-    method=db.Column(db.String(32), nullable=False); payer_phone=db.Column(db.String(40), nullable=False)
+    amount=db.Column(db.Numeric(12,2), nullable=False)
+    currency=db.Column(db.String(3), nullable=False)
+    method=db.Column(db.String(32), nullable=False)
+    payer_phone=db.Column(db.String(40), nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     provider_transaction=db.Column(db.String(120))
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
 
-with app.app_context(): db.create_all()
+with app.app_context():
+    db.create_all()
+    # Additive migration for databases created by earlier PUNA DIGITAL versions.
+    existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
+    additions={
+      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)",
+      "civil_status":"VARCHAR(40)", "territory":"VARCHAR(120)", "physical_address":"VARCHAR(255)",
+      "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
+      "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
+      "photo_mimetype":"VARCHAR(80)"
+    }
+    with db.engine.begin() as conn:
+        for name, kind in additions.items():
+            if name not in existing:
+                conn.execute(text(f'ALTER TABLE membership_application ADD COLUMN "{name}" {kind}'))
 
 @app.route("/")
 def public_home(): return render_template("public.html")
@@ -42,16 +76,51 @@ def public_home(): return render_template("public.html")
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("first_name","last_name","email","phone","province","city","category")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
-        if not all(data.values()) or request.form.get("consent")!="yes" or data["category"] not in {"effectif","sympathisant","honneur"}:
-            flash("Complétez les champs obligatoires et confirmez votre consentement.","error")
-            return render_template("adhesion.html",data=data),400
+        education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
+        signature=request.form.get("signature_data","").strip()
+        photo=request.files.get("photo")
+        errors=[]
+        required=("last_name","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","federation")
+        if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
+        if not education: errors.append("Sélectionnez au moins un niveau d’études.")
+        if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
+        if not signature.startswith("data:image/png;base64,"): errors.append("La signature manuscrite électronique est obligatoire.")
+        try:
+            signature_bytes=base64.b64decode(signature.split(",",1)[1],validate=True)
+            if len(signature_bytes)>300_000: errors.append("La signature dépasse la taille autorisée.")
+        except Exception:
+            signature_bytes=b""
+            errors.append("La signature électronique est invalide.")
+        photo_bytes=None; photo_type=None
+        if not photo or not photo.filename:
+            errors.append("La photo d’identité est obligatoire.")
+        else:
+            photo_type=photo.mimetype or ""
+            photo_bytes=photo.read(2_000_001)
+            if photo_type not in {"image/jpeg","image/png","image/webp"} or not photo_bytes or len(photo_bytes)>2_000_000:
+                errors.append("La photo doit être une image JPG, PNG ou WEBP de 2 Mo maximum.")
+            elif not photo_bytes.startswith((b"\xff\xd8\xff",b"\x89PNG\r\n\x1a\n",b"RIFF")):
+                errors.append("Le fichier photo transmis n’est pas une image valide.")
+        if errors:
+            for error in errors: flash(error,"error")
+            return render_template("adhesion.html",data=data,selected_education=education),400
         ref="PUNA-"+secrets.token_hex(5).upper()
-        db.session.add(MembershipApplication(reference=ref,**data,consent=True))
-        db.session.commit()
+        application=MembershipApplication(
+          reference=ref, first_name=data["first_name"], last_name=data["last_name"],
+          email=data["email"] or "non-renseigne@puna.local", phone=data["phone"],
+          province=data["province"], city=data["territory"], category="effectif", consent=True,
+          post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
+          civil_status=data["civil_status"], territory=data["territory"], physical_address=data["physical_address"],
+          education_levels=", ".join(education), federation=data["federation"],
+          engagement_quality=data["engagement_quality"], signature_data=signature,
+          photo_data=photo_bytes, photo_mimetype=photo_type
+        )
+        db.session.add(application); db.session.commit()
         return render_template("adhesion_confirmation.html",reference=ref)
-    return render_template("adhesion.html",data=data)
+    return render_template("adhesion.html",data=data,selected_education=[])
 
 @app.route("/cotisation", methods=["GET","POST"])
 def cotisation():
