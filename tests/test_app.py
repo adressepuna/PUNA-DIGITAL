@@ -422,3 +422,51 @@ def test_admin_role_is_refreshed_from_database_on_each_request():
     response = client.get("/finances")
     assert response.status_code == 302
     assert "/connexion" in response.headers["Location"]
+
+
+def test_read_only_and_finance_roles_cannot_edit_or_archive_records():
+    import re, secrets
+    from app import db, OrganizationalUnit
+    name = "Audit permissions " + secrets.token_hex(4)
+    with app.app_context():
+        item = OrganizationalUnit(name=name, level="province", province="Kinshasa")
+        db.session.add(item)
+        db.session.commit()
+        item_id = item.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-lecture"
+        sess["admin_role"] = "lecture"
+
+    page = client.get("/structures")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    edit = client.post(f"/gestion/structures/{item_id}/modifier", data={
+        "csrf_token": token, "name": "Modification interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert edit.status_code == 403
+    archive = client.post(f"/gestion/structures/{item_id}/archiver", data={
+        "csrf_token": token
+    })
+    assert archive.status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "finances"
+    page = client.get("/finances")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    edit = client.post(f"/gestion/structures/{item_id}/modifier", data={
+        "csrf_token": token, "name": "Modification interdite",
+        "level": "province", "province": "Kinshasa"
+    })
+    assert edit.status_code == 403
+    archive = client.post(f"/gestion/structures/{item_id}/archiver", data={
+        "csrf_token": token
+    })
+    assert archive.status_code == 403
+
+    with app.app_context():
+        item = db.session.get(OrganizationalUnit, item_id)
+        assert item.name == name
+        assert item.active is True
