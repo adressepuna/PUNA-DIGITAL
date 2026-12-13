@@ -625,3 +625,39 @@ def test_electronic_membership_form_simplified_and_matete_geography(monkeypatch)
         assert member.territory == "District Mont-Amba · Commune Matete"
         assert member.federation in (None, "")
         assert member.education_levels in (None, "")
+
+
+def test_membership_blank_exports_and_filled_export_routes(monkeypatch):
+    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+    client = app.test_client()
+
+    blank_pdf = client.get("/adhesion/fiche-vierge.pdf")
+    assert blank_pdf.status_code == 200
+    assert blank_pdf.mimetype == "application/pdf"
+    assert "PUNA-Fiche-Vierge.pdf" in blank_pdf.headers.get("Content-Disposition", "")
+
+    blank_png = client.get("/adhesion/fiche-vierge.png")
+    assert blank_png.status_code == 200
+    assert blank_png.mimetype == "image/png"
+
+    page = client.get("/adhesion")
+    assert page.status_code == 200
+    assert b"Adresse e-mail" in page.data
+    assert b"required" in page.data
+    assert b"ma fiche remplie en PDF" in page.data
+    assert b"ma fiche remplie en image" in page.data
+
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    fields = {
+        "csrf_token": token, "last_name": "Test", "first_name": "Export",
+        "email": "export@example.org", "province": "Kinshasa", "category": "effectif"
+    }
+    filled_pdf = client.post("/adhesion/export/pdf", data=fields)
+    assert filled_pdf.status_code == 200
+    assert filled_pdf.mimetype == "application/pdf"
+
+    filled_png = client.post("/adhesion/export/png", data=fields)
+    assert filled_png.status_code == 200
+    assert filled_png.mimetype == "image/png"
