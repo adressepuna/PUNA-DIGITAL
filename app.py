@@ -1108,7 +1108,8 @@ def membership_service_worker():
 def _verify_turnstile(token):
     secret=os.environ.get("TURNSTILE_SECRET_KEY","").strip()
     if not secret:
-        return True
+        # En local/hors-ligne, le formulaire reste testable; en production, CAPTCHA obligatoire.
+        return not bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("PORT"))
     if not token:
         return False
     payload=urllib.parse.urlencode({"secret":secret,"response":token,"remoteip":request.remote_addr or ""}).encode()
