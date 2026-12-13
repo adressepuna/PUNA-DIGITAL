@@ -108,7 +108,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     assert response.status_code == 302
     response = client.get("/espace-membre")
     assert response.status_code == 200
-    assert b"Mon identifiant" in response.data
+    assert b"Mon compte" in response.data
     assert b"Test" in response.data
 
     with app.app_context():
