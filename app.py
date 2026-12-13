@@ -16,7 +16,7 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import BYTEA
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as ReportLabImage
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
@@ -32,13 +32,26 @@ csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
 
-def _pdf_document(title, rows):
+def _pdf_document(title, rows, photo_bytes=None, signature_bytes=None):
     def pdf_text(value):
         return escape(str(value or "—")).replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
     buffer = BytesIO()
     styles = getSampleStyleSheet()
     story = [Paragraph(pdf_text("PARTI DE L’UNITÉ NATIONALE"), styles["Title"]),
              Paragraph(pdf_text(title), styles["Heading2"]), Spacer(1, 18)]
+    for label, raw in (("Photo d’identité", photo_bytes), ("Signature électronique", signature_bytes)):
+        if raw:
+            try:
+                picture = Image.open(BytesIO(raw)).convert("RGB")
+                picture.thumbnail((150, 180), Image.Resampling.LANCZOS)
+                image_buffer = BytesIO()
+                picture.save(image_buffer, format="PNG")
+                image_buffer.seek(0)
+                story.extend([Paragraph(pdf_text(label), styles["Heading3"]),
+                              ReportLabImage(image_buffer, width=picture.width * .65, height=picture.height * .65),
+                              Spacer(1, 10)])
+            except Exception:
+                app.logger.warning("Une image de la fiche exportée n’a pas pu être intégrée.")
     safe_rows = [[Paragraph(pdf_text(k), styles["BodyText"]),
                   Paragraph(pdf_text(v), styles["BodyText"])] for k, v in rows]
     table = Table(safe_rows, colWidths=[145, 350])
@@ -1142,7 +1155,7 @@ def _membership_export_rows(data):
     return [(label, data.get(key, "").strip() or "—") for label, key in fields]
 
 
-def _membership_export_png(rows, photo_bytes=None):
+def _membership_export_png(rows, photo_bytes=None, signature_bytes=None):
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 24)
         bold = ImageFont.truetype("DejaVuSans-Bold.ttf", 25)
@@ -1150,7 +1163,7 @@ def _membership_export_png(rows, photo_bytes=None):
     except OSError:
         font = bold = small = ImageFont.load_default()
     width, row_height, margin = 1400, 66, 70
-    image = Image.new("RGB", (width, 430 + len(rows) * row_height), "white")
+    image = Image.new("RGB", (width, 650 + len(rows) * row_height), "white")
     draw = ImageDraw.Draw(image)
     navy, gold, pale = "#102b67", "#b28b36", "#eef2f7"
     draw.rounded_rectangle((35, 35, width-35, image.height-35), radius=24, outline=navy, width=4)
@@ -1170,6 +1183,14 @@ def _membership_export_png(rows, photo_bytes=None):
         draw.text((margin+18, y+15), str(label)[:35], fill=navy, font=small)
         draw.text((650, y+13), str(value)[:48], fill="#1f2937", font=font)
         y += row_height
+    if signature_bytes:
+        try:
+            signature = Image.open(BytesIO(signature_bytes)).convert("RGBA")
+            signature.thumbnail((440, 150), Image.Resampling.LANCZOS)
+            image.paste(signature, (margin, y+18), signature)
+            draw.text((margin, y+175), "Signature du candidat", fill=navy, font=small)
+        except Exception:
+            pass
     draw.text((margin, image.height-90), "Document généré par PUNA DIGITAL · À conserver par le candidat", fill=navy, font=small)
     output = BytesIO()
     image.save(output, format="PNG", optimize=True)
@@ -1206,10 +1227,19 @@ def adhesion_export_filled(format):
     photo_bytes = photo.read(10*1024*1024+1) if photo and photo.filename else None
     if photo_bytes and len(photo_bytes) > 10*1024*1024:
         abort(400)
+    signature_bytes = b""
+    signature_data = request.form.get("signature_data", "")
+    if signature_data.startswith("data:image/png;base64,"):
+        try:
+            signature_bytes = base64.b64decode(signature_data.split(",",1)[1], validate=True)
+            if len(signature_bytes) > 300_000:
+                signature_bytes = b""
+        except Exception:
+            signature_bytes = b""
     if format == "pdf":
-        pdf = _pdf_document("FICHE D’ADHÉSION RENSEIGNÉE - BROUILLON", rows)
+        pdf = _pdf_document("FICHE D’ADHÉSION RENSEIGNÉE - BROUILLON", rows, photo_bytes, signature_bytes)
         return send_file(BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name="PUNA-Fiche-Remplie.pdf")
-    output = _membership_export_png(rows, photo_bytes)
+    output = _membership_export_png(rows, photo_bytes, signature_bytes)
     return send_file(output, mimetype="image/png", as_attachment=True, download_name="PUNA-Fiche-Remplie.png")
 
 @app.route("/adhesion", methods=["GET","POST"])
