@@ -1,0 +1,23 @@
+{% extends "base_public.html" %}
+{% block title %}Mon espace membre · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="public-section form-page" style="max-width:1120px;margin:auto;padding-top:48px">
+  <div class="section-kicker">ESPACE PERSONNEL SÉCURISÉ</div>
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center"><div><h1>Bonjour {{ member.first_name }},</h1><p class="form-intro">Bienvenue dans votre espace membre PUNA.</p></div><form method="post" action="{{ url_for('member_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet" type="submit">Déconnexion</button></form></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:28px 0">
+    <article class="resource-card"><div class="resource-icon">01</div><h3>Mon identifiant</h3><p><strong>{{ account.username }}</strong></p><span class="resource-status">Membre validé</span></article>
+    <article class="resource-card"><div class="resource-icon">02</div><h3>Mon statut</h3><p>Adhésion validée</p><span class="resource-status">{{ member.member_number or member.reference }}</span></article>
+    <article class="resource-card"><div class="resource-icon">03</div><h3>Mes accès</h3><p>Les rubriques visibles sont déterminées par vos autorisations personnelles.</p><a class="text-link" href="{{ url_for('member_change_password') }}">Changer mon mot de passe →</a></article>
+  </div>
+  {% if permissions and permissions.can_view_profile %}
+  <section class="form-step" style="margin:20px 0"><div class="step-title"><span>01</span><div><h2>Ma fiche de membre</h2><p>Informations liées à votre propre adhésion.</p></div></div><div class="form-grid"><p><b>Nom :</b> {{ member.last_name }}</p><p><b>Post-nom :</b> {{ member.post_nom or '—' }}</p><p><b>Prénom :</b> {{ member.first_name }}</p><p><b>Date de naissance :</b> {{ member.birth_date or '—' }}</p><p><b>Province :</b> {{ member.province }}</p><p><b>Territoire / ville :</b> {{ member.territory or member.city }}</p><p><b>Téléphone :</b> {{ member.phone }}</p><p><b>E-mail :</b> {{ member.email or '—' }}</p><p><b>Fédération :</b> {{ member.federation or '—' }}</p><p><b>Numéro membre :</b> {{ member.member_number or '—' }}</p></div></section>
+  {% endif %}
+  {% if permissions and permissions.can_view_contributions %}
+  <section class="form-step" style="margin:20px 0"><div class="step-title"><span>02</span><div><h2>Mes cotisations</h2><p>Historique des demandes associées à votre référence. Une demande n’est pas une preuve de paiement.</p></div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Référence</th><th>Date</th><th>Montant</th><th>Canal</th><th>État</th></tr></thead><tbody>{% for item in contributions %}<tr><td>{{ item.reference }}</td><td>{{ item.created_at.strftime('%d/%m/%Y') if item.created_at else '—' }}</td><td>{{ item.amount }} {{ item.currency }}</td><td>{{ item.method }}</td><td>{{ item.status }}</td></tr>{% else %}<tr><td colspan="5">Aucune demande de cotisation enregistrée.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% endif %}
+  {% if permissions and permissions.can_view_publications %}
+  <section class="form-step" style="margin:20px 0"><div class="step-title"><span>03</span><div><h2>Publications réservées aux membres</h2><p>Informations publiées par les services habilités.</p></div></div><div style="display:grid;gap:14px">{% for item in publications %}<article class="resource-card"><span class="resource-status">{{ item.category }} · {{ item.published_at.strftime('%d/%m/%Y') }}</span><h3>{{ item.title }}</h3><p>{{ item.content }}</p></article>{% else %}<p>Aucune publication n’est disponible pour le moment.</p>{% endfor %}</div></section>
+  {% endif %}
+  {% if not (permissions and (permissions.can_view_profile or permissions.can_view_contributions or permissions.can_view_publications)) %}<div class="form-alert">Aucune rubrique n’est actuellement autorisée pour votre compte. Contactez le secrétariat.</div>{% endif %}
+</section>
+{% endblock %}
