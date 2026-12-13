@@ -291,7 +291,7 @@ def update_member_profile():
     territory = request.form.get("territory", "").strip()[:120]
     physical_address = request.form.get("physical_address", "").strip()[:255]
     education = request.form.get("education_levels", "").strip()[:255]
-    if email and not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+    if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         flash("L’adresse e-mail n’est pas valide.", "error")
         return redirect(url_for("member_portal") + "#mon-profil")
     if not phone or not city:
@@ -320,8 +320,8 @@ def update_member_photo():
     data = photo.read(2_000_001)
     mimetype = photo.mimetype or ""
     signatures = {
-        "image/jpeg": data.startswith(b"\\xff\\xd8\\xff"),
-        "image/png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg": data.startswith(b"\xff\xd8\xff"),
+        "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
         "image/webp": len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP",
     }
     if not data or len(data) > 2_000_000 or not signatures.get(mimetype, False):
