@@ -43,6 +43,9 @@ class MembershipApplication(db.Model):
     signature_data=db.Column(db.Text)
     photo_data=db.Column(db.LargeBinary)
     photo_mimetype=db.Column(db.String(80))
+    member_number=db.Column(db.String(32), unique=True, index=True)
+    reviewed_at=db.Column(db.DateTime(timezone=True))
+    review_note=db.Column(db.String(500))
 
 class ContributionRequest(db.Model):
     id=db.Column(db.Integer, primary_key=True)
@@ -65,7 +68,8 @@ with app.app_context():
       "civil_status":"VARCHAR(40)", "territory":"VARCHAR(120)", "physical_address":"VARCHAR(255)",
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
-      "photo_mimetype":"VARCHAR(80)"
+      "photo_mimetype":"VARCHAR(80)", "member_number":"VARCHAR(32)",
+      "reviewed_at":"TIMESTAMP WITH TIME ZONE", "review_note":"VARCHAR(500)"
     }
     with db.engine.begin() as conn:
         for name, kind in additions.items():
@@ -169,6 +173,48 @@ def adhesion():
         db.session.add(application); db.session.commit()
         return render_template("adhesion_confirmation.html",reference=ref)
     return render_template("adhesion.html",data=data,selected_education=[])
+
+@app.route("/suivi", methods=["GET","POST"])
+def suivi_demande():
+    application=None
+    if request.method=="POST":
+        reference=request.form.get("reference","").strip().upper()
+        phone=request.form.get("phone","").strip()
+        if reference and phone:
+            application=MembershipApplication.query.filter_by(reference=reference,phone=phone).first()
+        if not application:
+            flash("Aucun dossier correspondant. Vérifiez la référence et le numéro de téléphone utilisés lors de la demande.","error")
+    return render_template("tracking.html",application=application)
+
+@app.route("/membres", methods=["GET","POST"])
+@admin_required
+def gestion_membres():
+    if request.method=="POST":
+        ref=request.form.get("reference","").strip().upper()
+        action=request.form.get("action","")
+        member=MembershipApplication.query.filter_by(reference=ref).first_or_404()
+        if action=="approve":
+            member.status="approved"
+            if not member.member_number:
+                member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
+            member.review_note=""
+            flash(f"Adhésion validée. Numéro de membre : {member.member_number}","success")
+        elif action=="reject":
+            note=request.form.get("review_note","").strip()[:500]
+            if not note:
+                flash("Ajoutez un motif avant de rejeter le dossier.","error")
+                return redirect(url_for("gestion_membres"))
+            member.status="rejected"
+            member.review_note=note
+            flash("Décision enregistrée.","success")
+        else:
+            flash("Action non reconnue.","error")
+            return redirect(url_for("gestion_membres"))
+        member.reviewed_at=datetime.now(timezone.utc)
+        db.session.commit()
+        return redirect(url_for("gestion_membres"))
+    applications=MembershipApplication.query.order_by(MembershipApplication.created_at.desc()).limit(300).all()
+    return render_template("members_admin.html",applications=applications)
 
 @app.route("/cotisation", methods=["GET","POST"])
 def cotisation():
