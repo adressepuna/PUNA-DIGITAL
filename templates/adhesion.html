@@ -25,7 +25,7 @@
           <label>Territoire / Commune <em>*</em><input name="territory" required maxlength="120" value="{{ data.get('territory','') }}"></label>
           <label class="full-field">Adresse physique complète <em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Commune, quartier, avenue, numéro"></label>
           <label>Téléphone <em>*</em><input type="tel" name="phone" required maxlength="40" value="{{ data.get('phone','') }}" placeholder="+243..." autocomplete="tel"></label>
-          <label>Adresse e-mail<input type="email" name="email" maxlength="180" value="{{ data.get('email','') }}" autocomplete="email"></label>
+          <label>Adresse e-mail *<input type="email" name="email" maxlength="180" required value="{{ data.get('email','') }}" autocomplete="email"></label>
         </div>
         <aside class="photo-upload">
           <div class="photo-frame" id="photo-preview"><span>PHOTO<br>IDENTITÉ</span></div>
