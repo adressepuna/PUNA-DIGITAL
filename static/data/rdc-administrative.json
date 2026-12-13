@@ -1,0 +1,386 @@
+{
+  "source": "Open Admin Data — DR Congo Administrative Divisions, CC-BY-4.0 (https://github.com/open-admin-data/dr-congo-administrative-divisions); chefs-lieux cross-checked against RDC planning ministry table (https://plan.gouv.cd/doc/QUIBB%20RDC_0.pdf).",
+  "provinces": [
+    {
+      "name": "Kinshasa",
+      "capital": "Kinshasa",
+      "territories": [
+        "Kinshasa"
+      ]
+    },
+    {
+      "name": "Kongo-Central",
+      "capital": "Matadi",
+      "territories": [
+        "Matadi",
+        "Boma",
+        "Moanda",
+        "Lukula",
+        "Tshela",
+        "Seke-Banza",
+        "Luozi",
+        "Songololo",
+        "Mbanza-Ngungu",
+        "Kasangulu",
+        "Madimba",
+        "Kimvula"
+      ]
+    },
+    {
+      "name": "Kwango",
+      "capital": "Kenge",
+      "territories": [
+        "Kenge",
+        "Feshi",
+        "Kahemba",
+        "Kasongo-Lunda",
+        "Popokabaka"
+      ]
+    },
+    {
+      "name": "Kwilu",
+      "capital": "Bandundu",
+      "territories": [
+        "Bandundu",
+        "Bagata",
+        "Kikwit",
+        "Bulungu",
+        "Idiofa",
+        "Gungu",
+        "Masi-Manimba"
+      ]
+    },
+    {
+      "name": "Maï-Ndombe",
+      "capital": "Inongo",
+      "territories": [
+        "Inongo",
+        "Kiri",
+        "Oshwe",
+        "Kutu",
+        "Kwamouth",
+        "Bolobo",
+        "Yumbi",
+        "Mushie"
+      ]
+    },
+    {
+      "name": "Equateur",
+      "capital": "Mbandaka",
+      "territories": [
+        "Mbandaka",
+        "Bikoro",
+        "Lukolela",
+        "Bomongo",
+        "Makanza",
+        "Basankusu",
+        "Bolomba",
+        "Ingende"
+      ]
+    },
+    {
+      "name": "Sud-Ubangi",
+      "capital": "Gemena",
+      "territories": [
+        "Gemena",
+        "Budjala",
+        "Kungu",
+        "Libenge",
+        "Zongo"
+      ]
+    },
+    {
+      "name": "Nord-Ubangi",
+      "capital": "Gbadolite",
+      "territories": [
+        "Gbadolite",
+        "Mobayi-Mbongo",
+        "Yakoma",
+        "Businga",
+        "Bosobolo"
+      ]
+    },
+    {
+      "name": "Mongala",
+      "capital": "Lisala",
+      "territories": [
+        "Lisala",
+        "Bumba",
+        "Bongandanga"
+      ]
+    },
+    {
+      "name": "Tshuapa",
+      "capital": "Boende",
+      "territories": [
+        "Boende",
+        "Befale",
+        "Djolu",
+        "Ikela",
+        "Bokungu",
+        "Monkoto"
+      ]
+    },
+    {
+      "name": "Tshopo",
+      "capital": "Kisangani",
+      "territories": [
+        "Kisangani",
+        "Ubundu",
+        "Opala",
+        "Isangi",
+        "Yahuma",
+        "Basoko",
+        "Banalia",
+        "Bafwasende"
+      ]
+    },
+    {
+      "name": "Bas-Uele",
+      "capital": "Buta",
+      "territories": [
+        "Buta",
+        "Aketi",
+        "Bondo",
+        "Ango",
+        "Poko",
+        "Bambesa"
+      ]
+    },
+    {
+      "name": "Haut-Uele",
+      "capital": "Isiro",
+      "territories": [
+        "Rungu",
+        "Niangara",
+        "Dungu",
+        "Faradje",
+        "Watsa",
+        "Wamba"
+      ]
+    },
+    {
+      "name": "Ituri",
+      "capital": "Bunia",
+      "territories": [
+        "Irumu",
+        "Mambasa",
+        "Djugu",
+        "Mahagi",
+        "Aru"
+      ]
+    },
+    {
+      "name": "Nord-Kivu",
+      "capital": "Goma",
+      "territories": [
+        "Goma",
+        "Nyiragongo",
+        "Masisi",
+        "Walikale",
+        "Lubero",
+        "Oïcha",
+        "Beni",
+        "Butembo",
+        "Rutshuru"
+      ]
+    },
+    {
+      "name": "Sud-Kivu",
+      "capital": "Bukavu",
+      "territories": [
+        "Bukavu",
+        "Kabare",
+        "Shabunda",
+        "Kalehe",
+        "Idjwi",
+        "Walungu",
+        "Uvira",
+        "Fizi",
+        "Mwenga"
+      ]
+    },
+    {
+      "name": "Maniema",
+      "capital": "Kindu",
+      "territories": [
+        "Kindu",
+        "Kailo",
+        "Punia",
+        "Lubutu",
+        "Pangi",
+        "Kabambare",
+        "Kasongo",
+        "Kibombo"
+      ]
+    },
+    {
+      "name": "Haut-Katanga",
+      "capital": "Lubumbashi",
+      "territories": [
+        "Lubumbashi",
+        "Kipushi",
+        "Sakania",
+        "Kambove",
+        "Likasi",
+        "Kasenga",
+        "Mitwaba",
+        "Pweto"
+      ]
+    },
+    {
+      "name": "Lualaba",
+      "capital": "Kolwezi",
+      "territories": [
+        "Mutshatsha",
+        "Lubudi",
+        "Dilolo",
+        "Sandoa",
+        "Kapanga"
+      ]
+    },
+    {
+      "name": "Haut-Lomami",
+      "capital": "Kamina",
+      "territories": [
+        "Kamina",
+        "Kaniama",
+        "Kabongo",
+        "Malemba-Nkulu",
+        "Bukama"
+      ]
+    },
+    {
+      "name": "Tanganyika",
+      "capital": "Kalemie",
+      "territories": [
+        "Kalemie",
+        "Moba",
+        "Manono",
+        "Kabalo",
+        "Kongolo",
+        "Nyunzu"
+      ]
+    },
+    {
+      "name": "Lomami",
+      "capital": "Kabinda",
+      "territories": [
+        "Kabinda",
+        "Mwene-Ditu",
+        "Luilu",
+        "Kamiji",
+        "Ngandajika",
+        "Lubao"
+      ]
+    },
+    {
+      "name": "Kasaï-Oriental",
+      "capital": "Mbuji-Mayi",
+      "territories": [
+        "Mbuji-Mayi",
+        "Tshilenge",
+        "Miabi",
+        "Kabeya-Kamwanga",
+        "Lupatapata",
+        "Katanda"
+      ]
+    },
+    {
+      "name": "Sankuru",
+      "capital": "Lusambo",
+      "territories": [
+        "Lusambo",
+        "Lodja",
+        "Kole",
+        "Lomela",
+        "Katako-Kombe",
+        "Lubefu"
+      ]
+    },
+    {
+      "name": "Kasaï-Central",
+      "capital": "Kananga",
+      "territories": [
+        "Kananga",
+        "Dibaya",
+        "Luiza",
+        "Kazumba",
+        "Demba",
+        "Dimbelenge"
+      ]
+    },
+    {
+      "name": "Kasaï",
+      "capital": "Luebo",
+      "territories": [
+        "Kamonia",
+        "Luebo",
+        "Ilebo",
+        "Mweka",
+        "Dekese"
+      ]
+    }
+  ],
+  "kinshasa": {
+    "districts": {
+      "Funa": [
+        "Bandalungwa",
+        "Barumbu",
+        "Bumbu",
+        "Kalamu",
+        "Kasa-Vubu",
+        "Kinshasa",
+        "Lingwala",
+        "Makala",
+        "Ngiri-Ngiri"
+      ],
+      "Lukunga": [
+        "Gombe",
+        "Kintambo",
+        "Ngaliema",
+        "Mont-Ngafula",
+        "Selembao"
+      ],
+      "Mont-Amba": [
+        "Kisenso",
+        "Lemba",
+        "Limete",
+        "Ngaba"
+      ],
+      "Tshangu": [
+        "Kimbanseke",
+        "Masina",
+        "Ndjili",
+        "Nsele",
+        "Maluku"
+      ]
+    },
+    "communes": [
+      "Bandalungwa",
+      "Barumbu",
+      "Bumbu",
+      "Gombe",
+      "Kalamu",
+      "Kasa-Vubu",
+      "Kimbanseke",
+      "Kinshasa",
+      "Kintambo",
+      "Kisenso",
+      "Lemba",
+      "Limete",
+      "Lingwala",
+      "Makala",
+      "Maluku",
+      "Masina",
+      "Matete",
+      "Mont-Ngafula",
+      "Ndjili",
+      "Ngaba",
+      "Ngaliema",
+      "Ngiri-Ngiri",
+      "Nsele",
+      "Selembao"
+    ]
+  }
+}
