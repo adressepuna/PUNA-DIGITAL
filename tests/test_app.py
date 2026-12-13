@@ -168,7 +168,7 @@ def test_member_can_update_safe_profile_and_photo_and_presence():
         assert member.last_name == "Membre"
 
     # A minimal valid PNG signature is sufficient for the server-side format check.
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
+    png = b"\x89PNG\r\n\x1a\n" + b"test-image"
     response = client.post("/espace-membre/photo", data={
         "csrf_token": token,
         "photo": (io.BytesIO(png), "profile.png", "image/png")
