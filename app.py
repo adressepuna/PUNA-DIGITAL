@@ -1388,6 +1388,70 @@ def toggle_admin_user(user_id):
     flash("Statut du compte mis à jour.","success")
     return redirect(url_for("administration_module"))
 
+@app.route("/gestion/<entity>/<int:item_id>/modifier",methods=["POST"])
+@admin_required
+def edit_module_record(entity,item_id):
+    models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
+    role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
+    if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    item=db.session.get(models[entity],item_id) or abort(404)
+    form=request.form
+    if entity=="structures":
+        name=form.get("name","").strip(); level=form.get("level","").strip()
+        parent_id=form.get("parent_id",type=int) or None
+        if not name or level not in {"national","province","federation","section","cellule"} or parent_id==item.id:
+            flash("Vérifiez le nom, le niveau et le rattachement de la structure.","error")
+            return redirect(url_for("structures_module"))
+        item.name=name; item.level=level; item.province=form.get("province","").strip()[:100]
+        item.location=form.get("location","").strip()[:180]; item.description=form.get("description","").strip()[:2000]; item.parent_id=parent_id
+    elif entity=="responsables":
+        name=form.get("full_name","").strip(); title=form.get("title","").strip()
+        if not name or not title: flash("Nom et fonction obligatoires.","error"); return redirect(url_for("responsables_module"))
+        item.full_name=name; item.title=title; item.unit_id=form.get("unit_id",type=int) or None
+        item.portrait_url=form.get("portrait_url","").strip()[:500]; item.biography=form.get("biography","").strip()[:4000]
+        item.start_date=form.get("start_date","").strip()[:20]; item.end_date=form.get("end_date","").strip()[:20]
+    elif entity=="activites":
+        try: starts=datetime.fromisoformat(form.get("starts_at",""))
+        except (ValueError,TypeError): starts=None
+        try: ends=datetime.fromisoformat(form.get("ends_at","")) if form.get("ends_at") else None
+        except (ValueError,TypeError): ends=None
+        title=form.get("title","").strip(); description=form.get("description","").strip()
+        if not title or not description or starts is None: flash("Titre, description et date valides obligatoires.","error"); return redirect(url_for("activites_module"))
+        item.title=title; item.category=form.get("category","Activité")[:60]; item.description=description[:5000]
+        item.location=form.get("location","").strip()[:180]; item.starts_at=starts; item.ends_at=ends
+    elif entity=="actualites":
+        title=form.get("title","").strip(); summary=form.get("summary","").strip(); content=form.get("content","").strip()
+        if not title or not summary or not content: flash("Titre, résumé et contenu obligatoires.","error"); return redirect(url_for("actualites_module"))
+        publish=form.get("is_published")=="yes"
+        item.title=title; item.summary=summary[:500]; item.content=content[:20000]
+        item.category=form.get("category","Actualité")[:60]; item.image_url=form.get("image_url","").strip()[:500]
+        item.is_published=publish; item.published_at=(item.published_at or datetime.now(timezone.utc)) if publish else None
+    elif entity=="documents":
+        title=form.get("title","").strip(); category=form.get("category","").strip()
+        if not title or not category: flash("Titre et catégorie obligatoires.","error"); return redirect(url_for("documents_module"))
+        item.title=title; item.category=category[:80]; item.description=form.get("description","").strip()[:500]
+        item.is_public=form.get("is_public")=="yes"
+    _audit("modification",entity,item.id,getattr(item,"title",getattr(item,"name",getattr(item,"full_name",""))))
+    db.session.commit()
+    flash("Modification enregistrée.","success")
+    return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
+
+@app.route("/gestion/<entity>/<int:item_id>/archiver",methods=["POST"])
+@admin_required
+def archive_module_record(entity,item_id):
+    models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
+    role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
+    if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    item=db.session.get(models[entity],item_id) or abort(404)
+    if entity in {"structures","responsables"}: item.active=False
+    elif entity=="activites": item.status="cancelled"
+    elif entity=="actualites": item.is_published=False
+    elif entity=="documents": item.is_public=False
+    _audit("archivage",entity,item.id)
+    db.session.commit()
+    flash("Élément archivé ou retiré de la publication.","success")
+    return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
+
 @app.route("/<section>",methods=["GET"])
 @admin_required
 def section(section):
