@@ -77,7 +77,7 @@ def _send_member_email(recipient, subject, message, attachment_name, attachment_
 
 def _send_membership_document(member, title, subject, filename):
     pdf = _pdf_document(title, [
-        ("Référence", member.reference), ("Numéro membre", member.member_number or "En attente"),
+        ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
         ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
         ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
@@ -371,7 +371,7 @@ with app.app_context():
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
     additions={
-      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)", "nationality":"VARCHAR(80)",
+      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)", "nationality":"VARCHAR(80) DEFAULT 'Congolaise'",
       "civil_status":"VARCHAR(40)", "territory":"VARCHAR(120)", "physical_address":"VARCHAR(255)",
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
