@@ -530,7 +530,16 @@ def gestion_membres():
         db.session.commit()
         return redirect(url_for("gestion_membres"))
     applications=MembershipApplication.query.order_by(MembershipApplication.created_at.desc()).limit(300).all()
-    return render_template("members_admin.html",applications=applications)
+    references=[item.reference for item in applications]
+    accounts=MemberAccount.query.filter(MemberAccount.member_reference.in_(references)).all() if references else []
+    now=datetime.now(timezone.utc)
+    presence_by_reference={}
+    for account in accounts:
+        seen=account.last_seen_at
+        if seen and seen.tzinfo is None:
+            seen=seen.replace(tzinfo=timezone.utc)
+        presence_by_reference[account.member_reference]=bool(seen and (now-seen).total_seconds() <= 120)
+    return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference)
 
 @app.route("/cotisation", methods=["GET","POST"])
 def cotisation():
