@@ -7,7 +7,8 @@ Plateforme institutionnelle et administrative du Parti de l’Unité Nationale (
 2. `python -m venv .venv` puis activer l’environnement.
 3. `pip install -r requirements.txt`.
 4. Définir `SECRET_KEY` dans l’environnement.
-5. `python app.py`, puis ouvrir `http://127.0.0.1:5000`.
+5. Configurer `ADMIN_USERNAME` et `ADMIN_PASSWORD_HASH` (voir Sécurité).
+6. `python app.py`, puis ouvrir `http://127.0.0.1:5000`.
 
 La base utilise SQLite par défaut en local. Pour PostgreSQL, définir `DATABASE_URL` avec l’URL fournie par l’hébergeur. Le schéma initial est créé au démarrage ; prévoir des migrations versionnées avant une exploitation durable.
 
@@ -31,3 +32,11 @@ Adresse institutionnelle prévue : `punamail@gmail.com` (boîte à créer et adm
 
 ## Tests
 `pytest -q`
+
+
+### Connexion administrateur
+- Page de connexion : /connexion. Les pages /gestion et tous les modules internes redirigent vers la connexion sans session valide.
+- Déconnexion par formulaire POST protégé CSRF (/deconnexion). Les cookies sont HttpOnly et SameSite=Lax ; activer COOKIE_SECURE=1 uniquement avec HTTPS.
+- Aucun compte ou mot de passe par défaut n’est livré. Définir ADMIN_USERNAME et ADMIN_PASSWORD_HASH dans les variables secrètes de l’hébergeur. Générer le hash localement avec : python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('VOTRE_MOT_DE_PASSE_LONG'))" puis copier uniquement le hash dans ADMIN_PASSWORD_HASH. Ne jamais publier le mot de passe ou le hash dans Git.
+- La connexion est désactivée tant que ces variables ne sont pas configurées. Prévoir une limitation des tentatives côté infrastructure avant exposition publique.
+- Cette version gère un seul compte administrateur configuré par environnement ; multi-comptes, rôles fins, récupération sécurisée et journal d’audit restent à développer.
