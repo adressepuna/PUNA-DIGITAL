@@ -1,6 +1,8 @@
-import os, secrets, base64, re
+import os, secrets, base64, re, smtplib
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
+from email.message import EmailMessage
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
 from functools import wraps
 from urllib.parse import urlparse
@@ -9,6 +11,10 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
 from sqlalchemy.dialects.postgresql import BYTEA
+from reportlab.lib.pagesizes import A4
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 app = Flask(__name__)
 secret_key = os.environ.get("SECRET_KEY", "").strip()
@@ -20,6 +26,74 @@ if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql:/
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 CSRFProtect(app)
 db = SQLAlchemy(app)
+
+
+def _pdf_document(title, rows):
+    buffer = BytesIO()
+    styles = getSampleStyleSheet()
+    story = [Paragraph("PARTI DE L’UNITÉ NATIONALE", styles["Title"]),
+             Paragraph(title, styles["Heading2"]), Spacer(1, 18)]
+    safe_rows = [[Paragraph(str(k).replace("&", "&amp;"), styles["BodyText"]),
+                  Paragraph(str(v or "—").replace("&", "&amp;"), styles["BodyText"])] for k, v in rows]
+    table = Table(safe_rows, colWidths=[145, 350])
+    table.setStyle(TableStyle([("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eef2f7")),
+        ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#cbd5e1")),("VALIGN",(0,0),(-1,-1),"TOP"),
+        ("PADDING",(0,0),(-1,-1),8)]))
+    story.extend([table, Spacer(1, 18), Paragraph("Document généré automatiquement par PUNA DIGITAL.", styles["Italic"])])
+    SimpleDocTemplate(buffer, pagesize=A4).build(story)
+    return buffer.getvalue()
+
+
+def _send_member_email(recipient, subject, message, attachment_name, attachment_bytes):
+    recipient = (recipient or "").strip()
+    if not recipient or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", recipient):
+        app.logger.warning("E-mail membre non envoyé: adresse absente ou invalide.")
+        return False
+    host = os.environ.get("SMTP_HOST", "").strip()
+    username = os.environ.get("SMTP_USER", "").strip()
+    password = os.environ.get("SMTP_PASSWORD", "")
+    sender = os.environ.get("SMTP_FROM", username).strip()
+    if not all((host, username, password, sender)):
+        app.logger.warning("E-mail non envoyé: configuration SMTP incomplète.")
+        return False
+    try:
+        mail = EmailMessage()
+        mail["Subject"], mail["From"], mail["To"] = subject, sender, recipient
+        mail.set_content(message)
+        mail.add_attachment(attachment_bytes, maintype="application", subtype="pdf", filename=attachment_name)
+        with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=20) as server:
+            server.starttls()
+            server.login(username, password)
+            server.send_message(mail)
+        return True
+    except Exception:
+        app.logger.exception("Échec d'envoi du courriel membre.")
+        return False
+
+
+def _send_membership_document(member, title, subject, filename):
+    pdf = _pdf_document(title, [
+        ("Référence", member.reference), ("Numéro membre", member.member_number or "En attente"),
+        ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
+        ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
+        ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
+        ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
+        ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
+    return _send_member_email(member.email, subject,
+        f"Bonjour {member.first_name},\\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
+        filename, pdf)
+
+
+def _send_contribution_receipt(contribution, member):
+    pdf = _pdf_document("REÇU DE COTISATION - PAIEMENT CONFIRMÉ", [
+        ("Référence reçu", contribution.reference), ("Référence membre", member.reference),
+        ("Membre", f"{member.last_name} {member.first_name}"),
+        ("Montant payé", f"{contribution.amount} {contribution.currency}"),
+        ("Canal", contribution.method), ("Transaction", contribution.provider_transaction or "Validation administrative"),
+        ("Statut", "PAIEMENT CONFIRMÉ"), ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
+    return _send_member_email(member.email, "PUNA DIGITAL - Reçu de cotisation confirmé",
+        f"Bonjour {member.first_name},\\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
+        f"Recu-{contribution.reference}.pdf", pdf)
 
 @app.after_request
 def add_security_headers(response):
@@ -479,7 +553,18 @@ def manage_contributions():
                 f"La demande {contribution.reference} est maintenant {labels[new_status]}.",
                 "cotisation", "/espace-membre#cotisations")
             db.session.commit()
-            flash("Statut de cotisation mis à jour et notification créée.", "success")
+            if new_status == "confirmed":
+                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
+                if member:
+                    _send_contribution_receipt(contribution, member)
+            elif new_status == "rejected":
+                member = MembershipApplication.query.filter_by(reference=contribution.member_reference).first()
+                if member:
+                    _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
+                        f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
+                        f"Statut-{contribution.reference}.pdf",
+                        _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
+            flash("Statut de cotisation mis à jour. L’envoi du courriel dépend de la configuration SMTP.", "success")
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     return render_template("contributions_admin.html", contributions=contributions)
@@ -544,7 +629,8 @@ def adhesion():
           photo_data=photo_bytes, photo_mimetype=photo_type
         )
         db.session.add(application); db.session.commit()
-        return render_template("adhesion_confirmation.html",reference=ref)
+        email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
+        return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
     return render_template("adhesion.html",data=data,selected_education=[])
 
 @app.route("/membres/<reference>/carte")
@@ -596,6 +682,14 @@ def gestion_membres():
             return redirect(url_for("gestion_membres"))
         member.reviewed_at=datetime.now(timezone.utc)
         db.session.commit()
+        if action == "approve":
+            _send_membership_document(member, "FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
+                "PUNA DIGITAL - Votre adhésion est validée", f"Validation-adhesion-{member.member_number}.pdf")
+        elif action == "reject":
+            _send_member_email(member.email, "PUNA DIGITAL - Décision sur votre demande d’adhésion",
+                f"Bonjour {member.first_name},\\nVotre demande n’a pas été retenue. Motif : {member.review_note or 'Veuillez contacter le secrétariat.'}",
+                f"Decision-{member.reference}.pdf",
+                _pdf_document("DÉCISION SUR LA DEMANDE D’ADHÉSION", [("Référence",member.reference),("Nom",f"{member.last_name} {member.first_name}"),("Décision","Rejetée"),("Motif",member.review_note)]))
         return redirect(url_for("gestion_membres"))
     applications=MembershipApplication.query.order_by(MembershipApplication.created_at.desc()).limit(300).all()
     references=[item.reference for item in applications]
