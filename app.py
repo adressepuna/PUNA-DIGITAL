@@ -618,7 +618,7 @@ def manage_tariffs():
                 if amount <= 0 or amount > Decimal("999999999"):
                     flash("Chaque montant doit être un nombre positif valide.", "error")
                     return render_template("tariffs_admin.html", tariffs=_tariff_settings()), 400
-                updates[key] = str(amount.normalize())
+                updates[key] = format(amount.normalize(), "f")
             elif currency not in {"USD", "CDF"}:
                 flash("Devise non autorisée. Choisissez USD ou CDF.", "error")
                 return render_template("tariffs_admin.html", tariffs=_tariff_settings()), 400
