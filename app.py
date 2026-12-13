@@ -1216,7 +1216,10 @@ def adhesion():
                     errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
             for error in errors: flash(error,"error")
-            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
+            geo_path=os.path.join(app.root_path,"static","data","rdc-administrative.json")
+            with open(geo_path,encoding="utf-8") as geo_file:
+                province_options=json.load(geo_file).get("provinces",[])
+            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),provinces=province_options),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
@@ -1231,7 +1234,14 @@ def adhesion():
         db.session.add(application); db.session.commit()
         email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
-    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
+    geo_path=os.path.join(app.root_path,"static","data","rdc-administrative.json")
+    try:
+        with open(geo_path,encoding="utf-8") as geo_file:
+            province_options=json.load(geo_file).get("provinces",[])
+    except (OSError,ValueError):
+        app.logger.exception("Référentiel administratif PUNA indisponible au chargement du formulaire.")
+        province_options=[]
+    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),provinces=province_options)
 
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
