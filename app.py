@@ -387,8 +387,26 @@ def admin_required(view):
     def wrapped(*args, **kwargs):
         if not session.get("admin_authenticated"):
             return redirect(url_for("admin_login", next=request.path))
+        account_id=session.get("admin_user_id")
+        if account_id:
+            account=db.session.get(AdminUser,account_id)
+            if not account or not account.active:
+                session.clear()
+                flash("Ce compte administrateur est désactivé. Contactez le responsable technique.","error")
+                return redirect(url_for("admin_login"))
         return view(*args, **kwargs)
     return wrapped
+
+def role_required(*roles):
+    def decorator(view):
+        @wraps(view)
+        @admin_required
+        def wrapped(*args, **kwargs):
+            if session.get("admin_role","super_admin") not in roles:
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
 
 def _member_account_for(member, create=False):
     account = MemberAccount.query.filter_by(member_reference=member.reference).first()
@@ -706,7 +724,7 @@ def mark_member_notification_read(notification_id):
 
 
 @app.route("/finances/cotisations", methods=["GET", "POST"])
-@admin_required
+@role_required("super_admin","finances","lecture")
 def manage_contributions():
     if request.method == "POST":
         contribution = db.session.get(ContributionRequest, request.form.get("contribution_id", type=int))
@@ -739,7 +757,7 @@ def manage_contributions():
     return render_template("contributions_admin.html", contributions=contributions)
 
 @app.route("/parametres/tarifs", methods=["GET", "POST"])
-@admin_required
+@role_required("super_admin","finances")
 def manage_tariffs():
     if request.method == "POST":
         updates = {}
@@ -850,7 +868,7 @@ def _campaign_send_batch(campaign, batch_size=10):
 
 
 @app.route("/campagnes-mail", methods=["GET", "POST"])
-@admin_required
+@role_required("super_admin","communication","secretariat")
 def manage_email_campaigns():
     if request.method == "POST":
         title = request.form.get("title", "").strip()[:160]
@@ -876,7 +894,7 @@ def manage_email_campaigns():
 
 
 @app.route("/campagnes-mail/<int:campaign_id>")
-@admin_required
+@role_required("super_admin","communication","secretariat")
 def email_campaign_detail(campaign_id):
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     recipients = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id).order_by(
@@ -887,7 +905,7 @@ def email_campaign_detail(campaign_id):
 
 
 @app.route("/campagnes-mail/<int:campaign_id>/test", methods=["POST"])
-@admin_required
+@role_required("super_admin","communication","secretariat")
 def email_campaign_test(campaign_id):
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     address = request.form.get("test_email", "").strip().lower()
@@ -908,7 +926,7 @@ def email_campaign_test(campaign_id):
 
 
 @app.route("/campagnes-mail/<int:campaign_id>/envoyer", methods=["POST"])
-@admin_required
+@role_required("super_admin","communication","secretariat")
 def email_campaign_send(campaign_id):
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     if not _smtp_is_configured():
@@ -1088,7 +1106,7 @@ def suivi_demande():
     return render_template("tracking.html",application=application)
 
 @app.route("/membres", methods=["GET","POST"])
-@admin_required
+@role_required("super_admin","secretariat","organisation","lecture")
 def gestion_membres():
     if request.method=="POST":
         ref=request.form.get("reference","").strip().upper()
@@ -1303,6 +1321,13 @@ def download_party_document(document_id):
     item=db.session.get(PartyDocument,document_id) or abort(404)
     from flask import Response
     return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff"})
+
+@app.route("/documents/public/<int:document_id>/telecharger")
+def download_public_document(document_id):
+    item=db.session.get(PartyDocument,document_id) or abort(404)
+    if not item.is_public: abort(404)
+    from flask import Response
+    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'inline; filename="{item.filename}"',"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
 
 @app.route("/finances",methods=["GET","POST"])
 @admin_required
