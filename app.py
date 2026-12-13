@@ -1141,6 +1141,25 @@ def adhesion():
         elif not data.get("territory"):
             errors.append("Sélectionnez le territoire de votre province.")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        try:
+            with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
+                geo=json.load(geo_file)
+            province_ref=next((p for p in geo["provinces"] if p["name"]==data["province"]),None)
+            if not province_ref:
+                errors.append("La province sélectionnée n’est pas reconnue.")
+            elif data["province"]=="Kinshasa":
+                valid_communes=geo["kinshasa"]["districts"].get(data["district"],[])
+                if data["commune"] not in valid_communes:
+                    errors.append("Le district et la commune sélectionnés ne correspondent pas.")
+            else:
+                territory_ref=next((t for t in province_ref["territories"] if t["name"]==data["territory"]),None)
+                if not territory_ref:
+                    errors.append("Le territoire sélectionné ne correspond pas à la province.")
+                elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
+                    errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
+        except (OSError,ValueError,KeyError):
+            app.logger.exception("Référentiel administratif PUNA indisponible.")
+            errors.append("Le référentiel administratif est momentanément indisponible.")
         requested_category=request.form.get("category","effectif").strip().lower()
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
