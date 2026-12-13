@@ -291,6 +291,8 @@ class PartyOfficial(db.Model):
     title=db.Column(db.String(160),nullable=False)
     unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"))
     portrait_url=db.Column(db.String(500))
+    portrait_data=db.Column(db.LargeBinary)
+    portrait_mimetype=db.Column(db.String(80))
     biography=db.Column(db.Text)
     start_date=db.Column(db.String(20))
     end_date=db.Column(db.String(20))
@@ -371,6 +373,12 @@ with app.app_context():
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
+    official_columns={c["name"] for c in inspect(db.engine).get_columns("party_official")}
+    with db.engine.begin() as conn:
+        if "portrait_data" not in official_columns:
+            conn.execute(text('ALTER TABLE party_official ADD COLUMN portrait_data BYTEA' if db.engine.dialect.name=="postgresql" else 'ALTER TABLE party_official ADD COLUMN portrait_data BLOB'))
+        if "portrait_mimetype" not in official_columns:
+            conn.execute(text('ALTER TABLE party_official ADD COLUMN portrait_mimetype VARCHAR(80)'))
     existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
     additions={
       "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)", "nationality":"VARCHAR(80) DEFAULT 'Congolaise'",
@@ -1340,6 +1348,13 @@ def structures_module():
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.level,OrganizationalUnit.name).all()
     return render_template("module.html",module="structures",title="Structures",description="Organisation nationale et territoriale. Les rattachements suivent les textes validés du parti.",units=units)
 
+@app.route("/responsables/<int:official_id>/portrait")
+def official_portrait(official_id):
+    official=db.session.get(PartyOfficial,official_id) or abort(404)
+    if not official.portrait_data:
+        abort(404)
+    return send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=3600)
+
 @app.route("/responsables",methods=["GET","POST"])
 @admin_required
 def responsables_module():
@@ -1348,11 +1363,22 @@ def responsables_module():
         name=request.form.get("full_name","").strip(); title=request.form.get("title","").strip()
         if not name or not title: flash("Le nom et la fonction sont obligatoires.","error")
         else:
+            portrait=request.files.get("portrait")
+            portrait_bytes=None
+            portrait_mime=None
+            if portrait and portrait.filename:
+                portrait_bytes=portrait.read(2*1024*1024+1)
+                signatures={"image/jpeg":portrait_bytes.startswith(b"\\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
+                portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
+                if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
+                    flash("Portrait refusé : utilisez un fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
+                    return redirect(url_for("responsables_module"))
             item=PartyOfficial(full_name=name,title=title,unit_id=request.form.get("unit_id",type=int) or None,
-                portrait_url=request.form.get("portrait_url","").strip()[:500],biography=request.form.get("biography","").strip()[:4000],
+                portrait_url="",portrait_data=portrait_bytes,portrait_mimetype=portrait_mime,
+                biography=request.form.get("biography","").strip()[:4000],
                 start_date=request.form.get("start_date","").strip()[:20],end_date=request.form.get("end_date","").strip()[:20])
             db.session.add(item); db.session.flush(); _audit("création","responsable",item.id,name); db.session.commit()
-            flash("Responsable enregistré.","success")
+            flash("Responsable enregistré avec son portrait importé." if portrait_bytes else "Responsable enregistré sans portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.name).all()
@@ -1515,7 +1541,16 @@ def edit_module_record(entity,item_id):
         name=form.get("full_name","").strip(); title=form.get("title","").strip()
         if not name or not title: flash("Nom et fonction obligatoires.","error"); return redirect(url_for("responsables_module"))
         item.full_name=name; item.title=title; item.unit_id=form.get("unit_id",type=int) or None
-        item.portrait_url=form.get("portrait_url","").strip()[:500]; item.biography=form.get("biography","").strip()[:4000]
+        portrait=request.files.get("portrait")
+        if portrait and portrait.filename:
+            portrait_bytes=portrait.read(2*1024*1024+1)
+            signatures={"image/jpeg":portrait_bytes.startswith(b"\\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
+            portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
+            if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
+                flash("Portrait refusé : fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
+                return redirect(url_for("responsables_module"))
+            item.portrait_data=portrait_bytes; item.portrait_mimetype=portrait_mime
+        item.portrait_url=""; item.biography=form.get("biography","").strip()[:4000]
         item.start_date=form.get("start_date","").strip()[:20]; item.end_date=form.get("end_date","").strip()[:20]
     elif entity=="activites":
         try: starts=datetime.fromisoformat(form.get("starts_at",""))
