@@ -549,7 +549,7 @@ def test_cotisation_keeps_gateway_disabled_without_provider_secrets(monkeypatch)
         "currency":"USD", "method":"mpesa", "payer_phone":"+243900000000"
     })
     assert response.status_code == 200
-    assert b"Prestataire" not in response.data or b"n'est pas" in response.data or b"n’est pas" in response.data
+    assert "Aucun débit n’a été effectué".encode("utf-8") in response.data
     with app.app_context():
         contribution = ContributionRequest.query.filter_by(member_reference=reference).first()
         assert contribution is not None
