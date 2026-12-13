@@ -1,0 +1,82 @@
+/* PUNA DIGITAL — responsive mobile refinement */
+:root{--puna-navy:#10264d;--puna-blue:#173b85;--puna-gold:#f1d000;--puna-muted:#65728a}
+html{scroll-behavior:smooth;scroll-padding-top:100px}
+body.public-body{font-size:16px;line-height:1.65;color:#24334e;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.public-body p{font-size:16px;line-height:1.75}
+.public-header{position:sticky;top:0;z-index:1000;min-height:82px;padding:12px clamp(16px,4vw,54px);gap:20px;background:rgba(255,255,255,.97);backdrop-filter:blur(14px);box-shadow:0 4px 22px rgba(16,38,77,.07)}
+.public-brand{flex-shrink:0;gap:12px;text-decoration:none}
+.public-brand b{font-size:clamp(20px,2vw,25px);letter-spacing:.13em}
+.public-brand span{font-size:11px;letter-spacing:.14em;line-height:1.5}
+.public-logo-image{width:58px;height:58px;object-fit:contain;border-radius:50%}
+.public-nav{display:flex;align-items:center;justify-content:center;gap:clamp(12px,1.8vw,26px)}
+.public-nav a{font-size:14px;font-weight:700;line-height:1.4;color:#24334e;text-decoration:none;padding:12px 2px;white-space:nowrap}
+.public-nav a:hover,.public-nav a:focus-visible{color:var(--puna-blue);text-decoration:underline;text-underline-offset:6px}
+.header-cta{font-size:14px;font-weight:800;padding:13px 17px;white-space:nowrap}
+.mobile-menu-toggle{display:none}
+.public-footer{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:34px;align-items:start;padding:48px clamp(20px,5vw,70px);background:#10213b;color:#e9eef8}
+.footer-brand{display:flex}
+.footer-brand b{color:#fff}.footer-brand span{color:#d6c99a}
+.footer-column h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#f2d44b;margin:0 0 14px}
+.footer-column a,.footer-column p,.public-footer>p,.public-footer>a{display:block;color:#c4cede;font-size:14px;line-height:1.8;margin:5px 0;text-decoration:none}
+.footer-column a:hover,.public-footer a:hover{color:#fff;text-decoration:underline}
+.footer-bottom{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.15);padding-top:18px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.footer-bottom p{font-size:12px;color:#aebbd0;margin:0}
+.public-section{width:min(100% - 40px,1160px);margin-inline:auto}
+.form-page{padding-top:clamp(34px,6vw,76px);padding-bottom:clamp(40px,6vw,80px)}
+.membership-heading h1{font-size:clamp(30px,5vw,48px);line-height:1.16;max-width:780px}
+.form-intro{font-size:clamp(16px,2vw,19px);line-height:1.75;max-width:780px}
+.premium-form{border:1px solid #e0e6f0;border-radius:24px}
+.premium-form label{font-size:15px;line-height:1.5;font-weight:700;color:#273b62;gap:8px}
+.premium-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.premium-form select,.premium-form textarea{min-height:52px;padding:13px 15px;font:500 16px 'DM Sans',sans-serif;border:1px solid #d5deed;border-radius:12px;background:#fff;color:#172b50;width:100%;max-width:100%}
+.premium-form input::placeholder,.premium-form textarea::placeholder{font-size:15px;color:#8792a6}
+.step-title h2{font-size:clamp(20px,3vw,25px);line-height:1.3}
+.step-title p{font-size:15px;line-height:1.65}
+.membership-steps span{font-size:13px;padding:10px 15px}
+.photo-upload small,.signature-heading p,.signature-foot,.signature-dates span,.signature-dates strong,.visa-note span{font-size:13px;line-height:1.6}
+.signature-canvas-wrap{min-height:170px}
+.form-submit-row p{font-size:13px;line-height:1.7}
+.form-submit-row .btn-gold{min-height:56px;padding:15px 22px;font-size:16px;font-weight:800}
+@media(max-width:1000px){
+ .public-header{display:flex;flex-wrap:wrap;justify-content:space-between;min-height:76px}
+ .mobile-menu-toggle{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;width:48px;height:48px;border:1px solid #dce3ef;border-radius:12px;background:#fff;cursor:pointer;z-index:1002}
+ .mobile-menu-toggle span{display:block;width:22px;height:2px;background:#142d61;border-radius:2px;transition:transform .2s,opacity .2s}
+ .mobile-menu-toggle[aria-expanded=true] span:first-child{transform:translateY(7px) rotate(45deg)}
+ .mobile-menu-toggle[aria-expanded=true] span:nth-child(2){opacity:0}
+ .mobile-menu-toggle[aria-expanded=true] span:last-child{transform:translateY(-7px) rotate(-45deg)}
+ .public-nav{display:none;position:absolute;top:100%;left:0;right:0;max-height:calc(100dvh - 90px);overflow-y:auto;background:#fff;padding:12px 20px 22px;box-shadow:0 18px 28px rgba(16,38,77,.14);border-top:1px solid #edf0f5;align-items:stretch;gap:0}
+ .public-nav.open{display:flex;flex-direction:column}
+ .public-nav a{display:flex;align-items:center;min-height:50px;padding:13px 8px;border-bottom:1px solid #edf0f5;font-size:16px;white-space:normal}
+ .header-cta{order:3;width:100%;text-align:center;margin:0 0 2px;padding:12px 15px}
+}
+@media(max-width:760px){
+ body.public-body{font-size:16px}
+ .public-brand{gap:9px}.public-logo-image{width:48px;height:48px}
+ .public-brand b{font-size:20px}.public-brand span{font-size:9px;letter-spacing:.1em}
+ .public-header{padding:10px 16px;gap:10px}
+ .public-section{width:calc(100% - 32px)}
+ .public-footer{grid-template-columns:1fr;gap:25px;padding:36px 22px}
+ .footer-bottom{grid-column:auto;display:block}
+ .footer-bottom p{margin:7px 0}
+ .form-page{padding-top:30px}
+ .membership-heading h1{font-size:32px}
+ .form-intro{font-size:16px}
+ .premium-form{padding:20px 16px;border-radius:18px}
+ .form-grid{grid-template-columns:1fr!important;gap:17px}
+ .form-grid label{min-width:0}
+ .form-grid input,.form-grid select{width:100%;min-width:0}
+ .photo-upload{gap:12px;flex-wrap:wrap}
+ .photo-upload small{max-width:calc(100% - 110px);font-size:12px}
+ .membership-steps{gap:8px}
+ .membership-steps span{font-size:12px;padding:9px 12px}
+ .step-title{gap:12px}
+ .step-title>span{width:42px;height:42px;flex-basis:42px}
+ .step-title h2{font-size:21px}
+ .step-title p{font-size:14px}
+ .premium-form label{font-size:15px}
+ .premium-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.premium-form select{font-size:16px;min-height:52px}
+ .signature-canvas-wrap{min-height:160px}
+ .form-submit-row{gap:14px}
+ .form-submit-row p{font-size:13px}
+ .form-submit-row .btn-gold{font-size:15px;min-height:58px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
