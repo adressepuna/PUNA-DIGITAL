@@ -100,6 +100,33 @@ class MemberPublication(db.Model):
     is_published = db.Column(db.Boolean, nullable=False, default=False)
 
 
+class MemberNotification(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey("member_account.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    message = db.Column(db.String(500), nullable=False)
+    category = db.Column(db.String(40), nullable=False, default="information")
+    target_url = db.Column(db.String(255), nullable=False, default="/espace-membre")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    read_at = db.Column(db.DateTime(timezone=True))
+
+
+def _notify_member(member_reference, title, message, category="information", target_url="/espace-membre"):
+    account = MemberAccount.query.filter_by(member_reference=member_reference, active=True).first()
+    if account:
+        db.session.add(MemberNotification(account_id=account.id, title=title[:180], message=message[:500],
+            category=category[:40], target_url=target_url[:255]))
+
+
+def _notify_members_with_publication_access(title):
+    accounts = (db.session.query(MemberAccount)
+        .join(MemberPermission, MemberPermission.account_id == MemberAccount.id)
+        .filter(MemberAccount.active.is_(True), MemberPermission.can_view_publications.is_(True)).all())
+    for account in accounts:
+        db.session.add(MemberNotification(account_id=account.id, title="Nouvelle publication du PUNA",
+            message=title[:500], category="publication", target_url="/espace-membre#publications"))
+
+
 with app.app_context():
     db.create_all()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
@@ -368,7 +395,9 @@ def member_portal():
     photo_available = bool(member.photo_data and member.photo_mimetype in {"image/jpeg", "image/png", "image/webp"})
     contributions = ContributionRequest.query.filter_by(member_reference=member.reference).order_by(ContributionRequest.created_at.desc()).all() if permissions and permissions.can_view_contributions else []
     publications = MemberPublication.query.filter_by(is_published=True).order_by(MemberPublication.published_at.desc()).all() if permissions and permissions.can_view_publications else []
-    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications, photo_available=photo_available)
+    notifications = MemberNotification.query.filter_by(account_id=account.id).order_by(MemberNotification.created_at.desc()).limit(50).all()
+    unread_notifications = MemberNotification.query.filter_by(account_id=account.id, read_at=None).count()
+    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications, photo_available=photo_available, notifications=notifications, unread_notifications=unread_notifications)
 
 
 @app.route("/membres/<reference>/autorisations", methods=["GET", "POST"])
@@ -397,6 +426,8 @@ def manage_member_publications():
             if not publication:
                 abort(404)
             publication.is_published = not publication.is_published
+            if publication.is_published:
+                _notify_members_with_publication_access(publication.title)
             db.session.commit()
             flash("Statut de publication mis à jour.", "success")
             return redirect(url_for("manage_member_publications"))
@@ -409,12 +440,49 @@ def manage_member_publications():
             publication = MemberPublication(title=title[:180], content=content, category=category,
                                             is_published=request.form.get("is_published") == "on")
             db.session.add(publication)
+            db.session.flush()
+            if publication.is_published:
+                _notify_members_with_publication_access(publication.title)
             db.session.commit()
             flash("Publication enregistrée.", "success")
             return redirect(url_for("manage_member_publications"))
     publications = MemberPublication.query.order_by(MemberPublication.published_at.desc()).all()
     return render_template("member_publications_admin.html", publications=publications)
 
+
+
+@app.route("/espace-membre/notifications/<int:notification_id>/lue", methods=["POST"])
+@member_required
+def mark_member_notification_read(notification_id):
+    account = _current_member_account()
+    notification = MemberNotification.query.filter_by(id=notification_id, account_id=account.id).first_or_404()
+    if notification.read_at is None:
+        notification.read_at = datetime.now(timezone.utc)
+        db.session.commit()
+    return redirect(notification.target_url if notification.target_url.startswith("/espace-membre") else url_for("member_portal"))
+
+
+@app.route("/finances/cotisations", methods=["GET", "POST"])
+@admin_required
+def manage_contributions():
+    if request.method == "POST":
+        contribution = db.session.get(ContributionRequest, request.form.get("contribution_id", type=int))
+        if not contribution:
+            abort(404)
+        new_status = request.form.get("status", "").strip().lower()
+        if new_status not in {"pending", "confirmed", "rejected"}:
+            abort(400)
+        if contribution.status != new_status:
+            contribution.status = new_status
+            labels = {"pending": "en attente", "confirmed": "confirmée", "rejected": "rejetée"}
+            _notify_member(contribution.member_reference, "Mise à jour de votre cotisation",
+                f"La demande {contribution.reference} est maintenant {labels[new_status]}.",
+                "cotisation", "/espace-membre#cotisations")
+            db.session.commit()
+            flash("Statut de cotisation mis à jour et notification créée.", "success")
+        return redirect(url_for("manage_contributions"))
+    contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
+    return render_template("contributions_admin.html", contributions=contributions)
 
 @app.route("/health")
 def healthcheck():

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Suivi des cotisations · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="section-head"><div><div class="eyebrow">GESTION FINANCIÈRE</div><h1>Suivi des cotisations</h1><p>Confirmez uniquement les paiements effectivement vérifiés.</p></div><a class="btn-quiet" href="/finances">← Finances</a></section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Référence</th><th>Membre</th><th>Montant</th><th>Canal</th><th>État</th><th>Action</th></tr></thead><tbody>
+{% for item in contributions %}<tr><td>{{ item.reference }}</td><td>{{ item.member_reference }}</td><td>{{ item.amount }} {{ item.currency }}</td><td>{{ item.method }}</td><td>{{ item.status }}</td><td><form method="post" style="display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="contribution_id" value="{{ item.id }}"><select name="status"><option value="pending" {{ 'selected' if item.status == 'pending' else '' }}>En attente</option><option value="confirmed" {{ 'selected' if item.status == 'confirmed' else '' }}>Confirmée</option><option value="rejected" {{ 'selected' if item.status == 'rejected' else '' }}>Rejetée</option></select><button class="review-approve" type="submit">Enregistrer</button></form></td></tr>{% else %}<tr><td colspan="6">Aucune demande de cotisation.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
