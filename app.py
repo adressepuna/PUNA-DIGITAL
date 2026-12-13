@@ -1294,22 +1294,35 @@ def gestion_membres():
 def cotisation():
     if request.method=="POST":
         member_ref=request.form.get("member_reference","").strip().upper()
-        currency=request.form.get("currency",""); method=request.form.get("method","")
+        currency=request.form.get("currency","").upper()
+        method=request.form.get("method","").strip()
         phone=request.form.get("payer_phone","").strip()
-        try: amount=Decimal(request.form.get("amount","0")).quantize(Decimal("0.01"))
+        try: amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
         except (InvalidOperation,TypeError): amount=Decimal("0")
-        if not member_ref or len(phone)>40 or not phone or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
+        if (not member_ref or len(phone)>40 or not phone or not amount.is_finite()
+            or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"}
+            or method not in {"mpesa","airtel_money","orange_money","bank","card"}):
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
-            return render_template("cotisation.html"),400
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+        if method=="card" and currency!="USD":
+            flash("Le paiement par carte bancaire est disponible uniquement en USD.","error")
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+        if method in {"mpesa","airtel_money","orange_money"}:
+            digits="".join(ch for ch in phone if ch.isdigit())
+            if not phone.startswith("+243") or len(digits) not in (12,13):
+                flash("Pour Mobile Money, indiquez un numéro congolais au format +243…","error")
+                return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
         member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
         if not member:
             flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
-            return render_template("cotisation.html"),400
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
         ref="PAY-"+secrets.token_hex(5).upper()
-        db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,currency=currency,method=method,payer_phone=phone))
+        db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,
+            currency=currency,method=method,payer_phone=phone))
         db.session.commit()
-        return render_template("cotisation_confirmation.html",reference=ref)
-    return render_template("cotisation.html")
+        return render_template("cotisation_confirmation.html",reference=ref,method=method,
+            malipo_enabled=_malipo_enabled())
+    return render_template("cotisation.html",malipo_enabled=_malipo_enabled())
 
 @app.route("/gestion")
 @admin_required
