@@ -386,3 +386,39 @@ def test_state_changing_admin_forms_require_csrf_token():
         "name": "Sans jeton CSRF", "level": "province"
     })
     assert response.status_code == 400
+
+def test_admin_role_is_refreshed_from_database_on_each_request():
+    import secrets
+    from werkzeug.security import generate_password_hash
+    from app import db, AdminUser
+    username = "role-refresh-" + secrets.token_hex(4)
+    with app.app_context():
+        user = AdminUser(
+            username=username,
+            password_hash=generate_password_hash("Strong-Test-Password-2026!"),
+            role="finances", active=True
+        )
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_user_id"] = user_id
+        sess["admin_username"] = username
+        sess["admin_role"] = "super_admin"
+
+    # The session's stale super-admin role must not grant access.
+    assert client.get("/administration").status_code == 403
+    assert client.get("/finances").status_code == 200
+
+    with app.app_context():
+        user = db.session.get(AdminUser, user_id)
+        user.active = False
+        db.session.commit()
+
+    # Deactivation in the database revokes the already-open session.
+    response = client.get("/finances")
+    assert response.status_code == 302
+    assert "/connexion" in response.headers["Location"]
