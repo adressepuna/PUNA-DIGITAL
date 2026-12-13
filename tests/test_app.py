@@ -291,3 +291,61 @@ def test_dashboard_shows_rejected_and_pending_contribution_kpis(monkeypatch):
     assert response.status_code == 200
     assert "Demandes rejetées".encode() in response.data
     assert "Cotisations à vérifier".encode() in response.data
+
+
+def test_finance_role_can_confirm_contribution_once_with_transaction_reference():
+    import re, secrets
+    from app import db, MembershipApplication, ContributionRequest, FinanceEntry
+    suffix = secrets.token_hex(5).upper()
+    member_ref = "PUNA-" + suffix
+    payment_ref = "PAY-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=member_ref, first_name="Test", last_name="Cotisation",
+            email="", phone="+243000000001", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number="PUNA-M-" + suffix
+        )
+        db.session.add(member)
+        db.session.add(ContributionRequest(
+            reference=payment_ref, member_reference=member_ref,
+            amount=12500, currency="CDF", method="mpesa",
+            payer_phone="+243000000001", status="pending"
+        ))
+        db.session.commit()
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-finances"
+        sess["admin_role"] = "finances"
+    page = client.get("/finances/cotisations")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/finances/cotisations", data={
+        "csrf_token": token, "reference": payment_ref,
+        "provider_transaction": "TX-" + suffix
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        contribution = ContributionRequest.query.filter_by(reference=payment_ref).first()
+        assert contribution.status == "confirmed"
+        assert contribution.provider_transaction == "TX-" + suffix
+        assert FinanceEntry.query.filter_by(reference="COTISATION-" + payment_ref).count() == 1
+
+    response = client.post("/finances/cotisations", data={
+        "csrf_token": token, "reference": payment_ref,
+        "provider_transaction": "TX-" + suffix
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        assert FinanceEntry.query.filter_by(reference="COTISATION-" + payment_ref).count() == 1
+
+
+def test_non_finance_admin_cannot_confirm_contributions():
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-secretariat"
+        sess["admin_role"] = "secretariat"
+    assert client.get("/finances/cotisations").status_code == 403
