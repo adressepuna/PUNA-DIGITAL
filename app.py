@@ -825,6 +825,7 @@ def manage_tariffs():
                 db.session.add(ApplicationSetting(key=key, value=value))
             else:
                 setting.value = value
+        _audit("modification tarification","tarification",None,"Mise à jour de la grille tarifaire")
         db.session.commit()
         flash("La grille tarifaire a été enregistrée.", "success")
         return redirect(url_for("manage_tariffs"))
@@ -1246,6 +1247,8 @@ def gestion_membres():
             flash("Action non reconnue.","error")
             return redirect(url_for("gestion_membres"))
         member.reviewed_at=datetime.now(timezone.utc)
+        _audit("validation adhésion" if action=="approve" else "rejet adhésion","adhésion",member.id,
+               f"{member.reference} · statut {member.status}")
         db.session.commit()
         if action == "approve":
             _send_membership_document(member, "FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
@@ -1319,6 +1322,17 @@ def dashboard():
         finance_summary[currency]={
           "income":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar() or 0),
           "expense":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar() or 0)}
+    # Même matrice d'habilitations pour les indicateurs et les modules du tableau de bord.
+    stat_sections={"Candidatures reçues":"membres","Adhésions validées":"membres","Dossiers en attente":"membres",
+        "Demandes rejetées":"membres","Cotisations à vérifier":"finances","Structures enregistrées":"structures",
+        "Responsables":"responsables","Activités planifiées":"activites","Actualités publiées":"actualites",
+        "Documents institutionnels":"documents"}
+    stats=[item for item in stats if _module_access(stat_sections.get(item["label"],""))]
+    modules=[item for item in modules if _module_access(item[3])]
+    if not _module_access("finances"): finance_summary={}
+    if not _module_access("membres"): month_counts=[0 for _ in month_counts]
+    if session.get("admin_role","super_admin")=="super_admin":
+        modules.append(("clipboard-list","Journal d’audit","Traçabilité des accès et opérations","audit"))
     return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,finance_summary=finance_summary)
 
 def _audit(action,entity,entity_id=None,detail=""):
@@ -1601,6 +1615,33 @@ def archive_module_record(entity,item_id):
     db.session.commit()
     flash("Élément archivé ou retiré de la publication.","success")
     return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
+
+
+@app.route("/audit",methods=["GET"])
+@role_required("super_admin")
+def audit_center():
+    page=max(request.args.get("page",1,type=int),1)
+    per_page=40
+    q=(request.args.get("q") or "").strip()[:120]
+    action=(request.args.get("action") or "").strip()[:80]
+    entity=(request.args.get("entity") or "").strip()[:80]
+    query=AuditLog.query
+    if q:
+        like="%"+q+"%"
+        query=query.filter(db.or_(AuditLog.actor.ilike(like),AuditLog.action.ilike(like),
+            AuditLog.entity.ilike(like),AuditLog.entity_id.ilike(like),AuditLog.detail.ilike(like)))
+    if action: query=query.filter_by(action=action)
+    if entity: query=query.filter_by(entity=entity)
+    total=query.count()
+    rows=query.order_by(AuditLog.created_at.desc(),AuditLog.id.desc()).offset((page-1)*per_page).limit(per_page).all()
+    actions=[r[0] for r in db.session.query(AuditLog.action).distinct().order_by(AuditLog.action).all()]
+    entities=[r[0] for r in db.session.query(AuditLog.entity).distinct().order_by(AuditLog.entity).all()]
+    stats={"total":AuditLog.query.count(),
+        "actors":db.session.query(db.func.count(db.distinct(AuditLog.actor))).scalar() or 0,
+        "today":AuditLog.query.filter(db.func.date(AuditLog.created_at)==date.today()).count(),
+        "visible":total}
+    return render_template("audit_center.html",rows=rows,stats=stats,q=q,selected_action=action,
+        selected_entity=entity,actions=actions,entities=entities,page=page,per_page=per_page,total=total)
 
 @app.route("/<section>",methods=["GET"])
 @admin_required
