@@ -1,1 +1,38 @@
-{% extends "base_public.html" %}{% block title %}Cotisation · PUNA{% endblock %}{% block content %}<section class="public-section form-page"><div class="section-kicker">ESPACE MEMBRE</div><h1>Demande de paiement d’une cotisation</h1><p class="form-intro">Réservé aux membres dont l’adhésion est validée. Le paiement reste en attente tant qu’un prestataire officiel ne confirme pas la transaction.</p>{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}<form method="post" class="public-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-grid"><label>Référence membre *<input name="member_reference" required placeholder="PUNA-XXXXXXXXXX"></label><label>Montant *<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Devise *<select name="currency"><option value="USD">USD</option><option value="CDF">CDF</option></select></label><label>Moyen de paiement *<select name="method" required><option value="">Choisir</option><option value="mpesa">M-Pesa</option><option value="airtel_money">Airtel Money</option><option value="orange_money">Orange Money</option><option value="bank">Virement bancaire</option><option value="card">Carte bancaire</option></select></label><label class="full-field">Téléphone du payeur *<input type="tel" name="payer_phone" required placeholder="+243..."></label></div><button class="btn-gold" type="submit">Enregistrer la demande <span>→</span></button></form><div class="form-alert">Les passerelles Mobile Money et carte bancaire ne sont pas encore raccordées. Ce formulaire ne déclenche aucun débit et ne constitue pas une preuve de paiement.</div></section>{% endblock %}
+{% extends "base_public.html" %}
+{% block title %}Cotisation en ligne · PUNA{% endblock %}
+{% block content %}
+<section class="public-section form-page puna-membership payment-page">
+  <div class="membership-heading">
+    <div class="section-kicker">ESPACE MEMBRE · CONTRIBUTIONS</div>
+    <h1>Votre cotisation, en toute simplicité.</h1>
+    <p class="form-intro">Enregistrez une demande de cotisation en utilisant votre référence PUNA. La transaction ne sera considérée comme payée qu’après confirmation par le canal officiel.</p>
+    <div class="membership-steps"><span class="active">01 Identification</span><span>02 Paiement</span><span>03 Confirmation</span></div>
+  </div>
+  {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+  <form method="post" class="public-form premium-form" id="puna-payment-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="form-step">
+      <div class="step-title"><span>01</span><div><h2>Identification du membre</h2><p>La cotisation est réservée aux membres dont l’adhésion a été validée.</p></div></div>
+      <label class="payment-reference-field">Référence d’adhésion <em>*</em><input name="member_reference" required maxlength="24" pattern="PUNA-[A-Fa-f0-9]{10}" placeholder="PUNA-XXXXXXXXXX" autocomplete="off" autocapitalize="characters"><small>Utilisez la référence reçue après l’enregistrement de votre fiche d’adhésion.</small></label>
+    </section>
+    <section class="form-step">
+      <div class="step-title"><span>02</span><div><h2>Détails de la cotisation</h2><p>Indiquez le montant et le moyen de paiement souhaité.</p></div></div>
+      <div class="form-grid">
+        <label>Montant de la cotisation <em>*</em><input name="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required placeholder="Ex. 1.00"></label>
+        <label>Devise <em>*</em><select name="currency" required><option value="USD">Dollar américain (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>
+        <label class="full-field">Téléphone du payeur <em>*</em><input type="tel" name="payer_phone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+243 000 000 000"><small>Ce numéro sert à identifier le payeur. Aucun débit automatique n’est effectué.</small></label>
+      </div>
+      <div class="payment-method-heading">Canal de paiement souhaité <em>*</em></div>
+      <div class="payment-method-grid">
+        <label class="payment-method"><input type="radio" name="method" value="mpesa" required><span class="method-symbol">M</span><span><b>M-Pesa</b><small>Demande enregistrée uniquement</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>Demande enregistrée uniquement</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="orange_money"><span class="method-symbol">O</span><span><b>Orange Money</b><small>Demande enregistrée uniquement</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="bank"><span class="method-symbol">B</span><span><b>Virement bancaire</b><small>Coordonnées à confirmer</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Service non connecté</small></span></label>
+      </div>
+    </section>
+    <div class="payment-disclaimer"><b>Information importante</b><p>Les passerelles M-Pesa, Airtel Money, Orange Money, banque et carte bancaire ne sont pas encore connectées. Cette demande n’effectue aucun débit et ne constitue pas une preuve de paiement.</p></div>
+    <div class="form-submit-row"><p>Vérifiez les informations avant l’envoi. Votre demande restera en attente de vérification par le service financier.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
+  </form>
+</section>
+{% endblock %}
