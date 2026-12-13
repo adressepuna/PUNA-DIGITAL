@@ -1,26 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Tableau de bord · PUNA DIGITAL{% endblock %}
 {% block content %}
-<section class="welcome">
-  <div>
-    <div class="eyebrow">PLATEFORME INSTITUTIONNELLE</div>
-    <h1>Bienvenue dans <em>PUNA DIGITAL</em></h1>
-    <p>Un espace centralisé pour l’administration, l’organisation et le suivi des activités du Parti de l’Unité Nationale.</p>
-    <div class="welcome-actions"><a class="btn-primary" href="/structures">Explorer les modules <span>→</span></a><a class="btn-quiet" href="/documents">Voir les documents</a></div>
-  </div>
-  <div class="welcome-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="monogram">PUNA<span>UNIS POUR AGIR</span></div><div class="art-chip">RDC · NATIONAL</div></div>
+<section class="welcome"><div><div class="eyebrow">PLATEFORME INSTITUTIONNELLE · RDC</div><h1>Bienvenue dans <em>PUNA DIGITAL</em></h1><p>Le centre de pilotage administratif et organisationnel du Parti de l’Unité Nationale. Suivez les activités, les structures, les adhésions et les ressources depuis un espace unique.</p><div class="welcome-actions"><a class="btn-primary" href="/structures">Gérer les structures <span>→</span></a><a class="btn-quiet" href="/membres">Examiner les adhésions</a></div></div><div class="welcome-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="monogram">PUNA<span>PAIX · AMOUR · TRAVAIL</span></div><div class="art-chip">RDC · NATIONAL</div></div></section>
+<section class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Indicateurs de gestion</h2></div><span class="muted">Chiffres issus des enregistrements de la plateforme</span></section>
+<div class="stats">{% for s in stats %}<article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>{% endfor %}</div>
+<section class="dashboard-grid">
+<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">ÉVOLUTION</span><h2>Demandes d’adhésion</h2></div><span class="chart-subtitle">6 derniers mois</span></div><div class="chart-canvas"><canvas id="membershipChart" aria-label="Évolution des demandes d’adhésion"></canvas></div></div>
+<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">TRÉSORERIE</span><h2>Recettes & dépenses</h2></div><span class="chart-subtitle">Par devise</span></div><div class="finance-mini">{% for currency,values in finance_summary.items() %}<div class="finance-mini-row"><b>{{ currency }}</b><span>Recettes <strong>{{ '%.2f'|format(values.income) }}</strong></span><span>Dépenses <strong>{{ '%.2f'|format(values.expense) }}</strong></span></div>{% endfor %}</div><p class="chart-footnote">Synthèse des opérations enregistrées. Les demandes de paiement non confirmées ne sont pas comptabilisées comme recettes.</p></div>
 </section>
-<section class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Indicateurs de la plateforme</h2></div><span class="muted">Données enregistrées dans la plateforme</span></section>
-<div class="stats">
-{% for s in stats %}
-  <article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>
-{% endfor %}
-</div>
 <section class="section-head modules-head"><div><div class="eyebrow">ESPACE DE TRAVAIL</div><h2>Modules de gestion</h2></div></section>
-<div class="module-grid">
-{% for icon, name, desc, slug in modules %}
-  <a class="module-card" href="/{{ slug }}"><div class="module-icon">{{ icon[:2]|upper }}</div><div class="module-title">{{ name }}</div><p>{{ desc }}</p><div class="module-link">Ouvrir le module <span>↗</span></div></a>
-{% endfor %}
-</div>
-<div class="notice"><div class="notice-icon">i</div><div><b>Configuration officielle en cours</b><p>Les statuts, le règlement intérieur, l’organigramme et les autres documents officiels seront intégrés avant l’activation des fonctionnalités métier.</p></div></div>
+<div class="module-grid">{% for icon,name,desc,slug in modules %}<a class="module-card" href="/{{ slug }}"><div class="module-icon">{{ icon[:2]|upper }}</div><div class="module-title">{{ name }}</div><p>{{ desc }}</p><div class="module-link">Ouvrir le module <span>↗</span></div></a>{% endfor %}</div>
+<section class="dashboard-grid dashboard-lower"><div class="panel"><div class="panel-heading"><div><span class="eyebrow">AGENDA</span><h2>Prochaines activités</h2></div><a href="/activites">Voir tout →</a></div>{% for e in upcoming_events %}<div class="dashboard-list-row"><div class="date-tile"><b>{{ e.starts_at.strftime('%d') }}</b><span>{{ e.starts_at.strftime('%b')|upper }}</span></div><div><b>{{ e.title }}</b><small>{{ e.location or 'Lieu à préciser' }} · {{ e.starts_at.strftime('%H:%M') }}</small></div></div>{% else %}<p class="muted">Aucune activité planifiée.</p>{% endfor %}</div>
+<div class="panel"><div class="panel-heading"><div><span class="eyebrow">COMMUNICATION</span><h2>Publications récentes</h2></div><a href="/actualites">Voir tout →</a></div>{% for n in recent_news %}<div class="dashboard-news-row"><b>{{ n.title }}</b><small>{{ n.category }} · {{ n.created_at.strftime('%d/%m/%Y') }} · {{ 'Publié' if n.is_published else 'Brouillon' }}</small></div>{% else %}<p class="muted">Aucune publication enregistrée.</p>{% endfor %}</div></section>
+<div class="notice"><div class="notice-icon">i</div><div><b>Référence institutionnelle obligatoire</b><p>Les structures, fonctions, décisions, montants et règles de gestion doivent être saisis à partir des documents et décisions officiels validés du PUNA. Les données de démonstration ne doivent pas être confondues avec des données institutionnelles réelles.</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(()=>{const el=document.getElementById('membershipChart');if(!el||!window.Chart)return;new Chart(el,{type:'line',data:{labels:{{ month_labels|tojson }},datasets:[{label:'Demandes reçues',data:{{ month_counts|tojson }},borderColor:'#234b9e',backgroundColor:'rgba(35,75,158,.12)',fill:true,tension:.35,borderWidth:3,pointRadius:4,pointBackgroundColor:'#d7b447'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#edf1f7'}},x:{grid:{display:false}}}}});})();
+</script>
 {% endblock %}
