@@ -505,3 +505,53 @@ def test_audit_center_is_searchable_and_super_admin_only(monkeypatch):
         "password":"Finance-Role-Test-2026!","csrf_token":token})
     assert login.status_code == 302
     assert finance.get("/audit").status_code == 403
+
+
+def test_malipo_webhook_signature_is_fresh_and_csrf_exempt(monkeypatch):
+    import hashlib, hmac
+    from datetime import datetime, timezone
+    from app import _malipo_webhook_valid
+    secret = "test-malipo-webhook-secret"
+    monkeypatch.setenv("MALIPO_WEBHOOK_SECRET", secret)
+    raw = b'{"id":"evt_test","type":"charge.succeeded"}'
+    timestamp = datetime.now(timezone.utc).isoformat()
+    signature = hmac.new(secret.encode(), timestamp.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    assert _malipo_webhook_valid(raw, timestamp, signature)
+    assert not _malipo_webhook_valid(raw, timestamp, "sha256=invalid")
+    stale = "2000-01-01T00:00:00+00:00"
+    stale_signature = hmac.new(secret.encode(), stale.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    assert not _malipo_webhook_valid(raw, stale, stale_signature)
+    # The provider cannot send a browser CSRF token; invalid signatures must be rejected by
+    # the webhook verifier itself, rather than by the ordinary form-token middleware.
+    response = app.test_client().post("/webhooks/malipo", data=raw, content_type="application/json")
+    assert response.status_code == 400
+    assert response.json["error"] == "invalid_signature"
+
+
+def test_cotisation_keeps_gateway_disabled_without_provider_secrets(monkeypatch):
+    import re, secrets
+    from app import db, MembershipApplication, ContributionRequest, GatewayTransaction
+    monkeypatch.delenv("MALIPO_API_KEY", raising=False)
+    monkeypatch.delenv("MALIPO_WEBHOOK_SECRET", raising=False)
+    reference = "PUNA-" + secrets.token_hex(5).upper()
+    with app.app_context():
+        member = MembershipApplication(reference=reference, first_name="Essai", last_name="Membre",
+            email="essai@example.org", phone="+243900000000", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True, status="approved")
+        db.session.add(member)
+        db.session.commit()
+    client = app.test_client()
+    page = client.get("/cotisation")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/cotisation", data={
+        "csrf_token":token, "member_reference":reference, "amount":"10.00",
+        "currency":"USD", "method":"mpesa", "payer_phone":"+243900000000"
+    })
+    assert response.status_code == 200
+    assert b"Prestataire" not in response.data or b"n'est pas" in response.data or b"n’est pas" in response.data
+    with app.app_context():
+        contribution = ContributionRequest.query.filter_by(member_reference=reference).first()
+        assert contribution is not None
+        assert contribution.status == "pending"
+        assert GatewayTransaction.query.filter_by(contribution_id=contribution.id).first() is None
