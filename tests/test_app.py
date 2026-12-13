@@ -240,7 +240,8 @@ def test_membership_categories_and_effective_member_eligibility():
     assert b'member founder' not in page.data.lower()
 
 
-def test_member_card_qr_verification_requires_valid_signature(client):
+def test_member_card_qr_verification_requires_valid_signature():
+    client = app.test_client()
     from app import _member_qr_serializer
     token = _member_qr_serializer().dumps({"reference": "NOT-A-REAL-REFERENCE", "number": "PUNA-M-2099-000001"})
     response = client.get(f"/verification-carte/{token}")
