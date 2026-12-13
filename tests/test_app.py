@@ -496,7 +496,7 @@ def test_audit_center_is_searchable_and_super_admin_only(monkeypatch):
     response = admin.get("/audit?q=" + marker)
     assert response.status_code == 200
     assert marker.encode() in response.data
-    assert b"Journal d’audit" in admin.get("/gestion").data
+    assert "Journal d’audit".encode("utf-8") in admin.get("/gestion").data
 
     finance = app.test_client()
     page = finance.get("/connexion")
