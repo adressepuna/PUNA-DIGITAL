@@ -48,3 +48,22 @@ Les coordonnées de contact et les comptes sociaux doivent être confirmés par 
 - En environnement Railway, SECRET_KEY est obligatoire ; l’application refuse de démarrer si elle est absente. Le point /health permet à Railway de vérifier que le service répond. Générer le hash localement avec : python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('VOTRE_MOT_DE_PASSE_LONG'))" puis copier uniquement le hash dans ADMIN_PASSWORD_HASH. Ne jamais publier le mot de passe ou le hash dans Git.
 - La connexion est désactivée tant que ces variables ne sont pas configurées. Prévoir une limitation des tentatives côté infrastructure avant exposition publique.
 - Cette version gère un seul compte administrateur configuré par environnement ; multi-comptes, rôles fins, récupération sécurisée et journal d’audit restent à développer.
+
+
+## Modules administratifs ajoutés dans la refonte
+
+- **Structures** : création et répertoire des unités nationales, provinciales, fédérations, sections et cellules, avec rattachement hiérarchique.
+- **Responsabilités & représentation** : enregistrement des titulaires, fonction, rattachement, portrait et dates de mandat.
+- **Activités** : planification des réunions et événements avec date, lieu et description.
+- **Actualités** : rédaction de publications, brouillons et publication sur l'accueil public.
+- **Documents** : dépôt de fichiers PDF, Word et images, classement par catégorie et choix de visibilité publique.
+- **Finances** : registre des recettes et dépenses en CDF/USD, synthèse séparée par devise et accès au suivi des demandes de cotisation. Les entrées comptables ne confirment pas les paiements opérateurs.
+- **Administration** : comptes secondaires avec rôles Secrétariat, Organisation, Communication, Finances et Lecture seule ; journal d'audit des principales opérations.
+- **Tableau de bord** : indicateurs réels, courbe des demandes d'adhésion, synthèse de trésorerie, agenda et publications récentes.
+- **Accueil public** : affichage dynamique des actualités, événements et documents publiés depuis l'administration ; navigation latérale sur mobile et section Responsabilités & Représentation.
+
+## Précautions de mise en production
+
+Les nouveaux modules créent leurs tables automatiquement au démarrage (db.create_all). Les documents officiels du parti doivent être déposés par un administrateur habilité avant d'être présentés comme références. Les liens Facebook/YouTube officiels doivent être confirmés avant intégration d'un flux social ou d'un lecteur externe. Les passerelles de paiement restent à connecter et à tester avec les opérateurs ; aucun paiement n'est réputé encaissé par la seule création d'une demande ou d'une ligne de trésorerie.
+
+Les comptes secondaires ne remplacent pas un dispositif complet d'authentification forte. Prévoir sauvegardes PostgreSQL, migrations versionnées, politique de conservation des données, revue de sécurité et tests sur environnement de préproduction avant ouverture générale.
