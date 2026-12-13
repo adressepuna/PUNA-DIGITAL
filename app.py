@@ -1364,11 +1364,19 @@ def dashboard():
         "Documents institutionnels":"documents"}
     stats=[item for item in stats if _module_access(stat_sections.get(item["label"],""))]
     modules=[item for item in modules if _module_access(item[3])]
+    can_view_members=_module_access("membres")
+    can_view_activities=_module_access("activites")
+    can_view_news=_module_access("actualites")
     if not _module_access("finances"): finance_summary={}
-    if not _module_access("membres"): month_counts=[0 for _ in month_counts]
+    if not can_view_members: month_labels=[]; month_counts=[]
+    if not can_view_activities: upcoming_events=[]
+    if not can_view_news: recent_news=[]
     if session.get("admin_role","super_admin")=="super_admin":
         modules.append(("clipboard-list","Journal d’audit","Traçabilité des accès et opérations","audit"))
-    return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,finance_summary=finance_summary)
+    return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,
+        month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,
+        finance_summary=finance_summary,can_view_members=can_view_members,
+        can_view_activities=can_view_activities,can_view_news=can_view_news)
 
 def _audit(action,entity,entity_id=None,detail=""):
     db.session.add(AuditLog(actor=session.get("admin_username","admin"),action=action,entity=entity,entity_id=str(entity_id or ""),detail=(detail or "")[:500]))
