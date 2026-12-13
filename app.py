@@ -1411,7 +1411,12 @@ def gestion_membres():
                 else:
                     flash(f"Adhésion validée. Identifiant : {account.username} · Code provisoire à transmettre de manière confidentielle : {temporary_password}. Il devra être changé à la première connexion.", "success")
             else:
-                flash(f"Adhésion validée. Le compte membre existait déjà : {account.username}. Aucun nouveau mot de passe n’a été créé.", "success")
+                base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+                login_url = base_url + url_for("member_login") if base_url else url_for("member_login", _external=True)
+                sent = _send_member_email(member.email, "Bienvenue au PUNA - Votre adhésion est confirmée",
+                    f"Bonjour {member.first_name},\n\nBienvenue au Parti de l’Unité Nationale ! Votre adhésion est confirmée. Votre espace membre existe déjà.\n\nAdresse de l’application : {login_url}\nAdresse e-mail enregistrée : {member.email}\nIdentifiant membre : {account.username}\n\nUtilisez votre mot de passe personnel déjà défini. Pour toute difficulté d’accès, contactez le Secrétariat général.\n\nNous vous souhaitons la bienvenue dans la famille PUNA.\nLe Secrétariat général.",
+                    None, None)
+                flash("Adhésion validée. Un message de bienvenue a été envoyé." if sent else "Adhésion validée. L’e-mail de bienvenue n’a pas pu être transmis ; vérifiez la configuration SMTP.", "success")
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
