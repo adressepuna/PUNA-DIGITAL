@@ -1392,6 +1392,13 @@ def _malipo_is_sandbox():
     return os.environ.get("MALIPO_API_KEY","").strip().startswith("sk_test_")
 
 
+def _malipo_amount_minor(amount,currency):
+    currency=(currency or "").upper()
+    if currency=="CDF": return int(amount*Decimal("100"))
+    if currency=="USD": return int(amount)
+    raise ValueError("Devise Malipo non prise en charge.")
+
+
 def _malipo_api_request(method,path,payload=None,idempotency_key=None):
     import json
     from urllib.request import Request,urlopen
@@ -1501,9 +1508,7 @@ def malipo_start(reference):
     gateway=GatewayTransaction.query.filter_by(contribution_id=contribution.id).first()
     if gateway and gateway.provider_charge_id:
         return redirect(url_for("malipo_status",token=gateway.public_token))
-    # Malipo attend un montant entier en unités mineures pour CDF (1000 = 10,00 CDF)
-    # et un montant en USD comme valeur monétaire entière pour les charges documentées.
-    amount_minor=int(contribution.amount*Decimal("100")) if contribution.currency=="CDF" else int(contribution.amount)
+    amount_minor=_malipo_amount_minor(contribution.amount,contribution.currency)
     if gateway is None:
         gateway=GatewayTransaction(contribution_id=contribution.id,public_token=secrets.token_urlsafe(32),
             idempotency_key=str(uuid.uuid4()),network="CARD" if contribution.method=="card" else networks[contribution.method],
