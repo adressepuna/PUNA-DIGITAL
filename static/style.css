@@ -53,3 +53,24 @@
 @media(max-width:800px){.login-page{padding:18px}.login-shell{grid-template-columns:1fr;max-width:540px;min-height:0}.login-visual{min-height:250px;padding:25px 28px}.login-brand img{width:48px;height:48px}.login-visual-copy{margin:32px 0 20px}.login-visual-copy h1{font-size:32px;margin:12px 0}.login-visual-copy p{font-size:11px;max-width:440px}.login-seal{font-size:8px}.login-visual-foot{margin-top:20px}.login-panel{padding:36px 30px 18px}.login-panel-inner{max-width:430px}}
 @media(max-width:430px){.login-page{padding:0;background:#fff}.login-shell{border:0;border-radius:0;box-shadow:none;min-height:100vh}.login-visual{min-height:210px;padding:20px 22px}.login-brand img{width:42px;height:42px}.login-brand b{font-size:16px}.login-visual-copy{margin:25px 0 12px}.login-visual-copy h1{font-size:27px}.login-visual-copy p{font-size:10px;line-height:1.7}.login-seal{font-size:7px}.login-visual-foot{font-size:7px}.login-panel{padding:34px 24px 16px}.login-panel h2{font-size:30px}.login-lock{width:43px;height:43px;margin-bottom:17px}.login-footer{padding-top:17px}}
 @media(prefers-reduced-motion:reduce){.login-submit,.login-input-wrap{transition:none}}
+
+
+/* Phase 1 - lisibilité mobile, formulaires et cartes PUNA */
+.puna-membership{width:min(1180px,100%);margin:0 auto;padding:clamp(28px,5vw,70px) clamp(16px,4vw,42px)}
+.puna-membership .membership-heading{max-width:820px;margin:0 auto 28px}
+.puna-membership .premium-form{max-width:980px;margin:0 auto}
+.puna-membership .form-step{min-width:0}
+.puna-membership .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.puna-membership input,.puna-membership select,.puna-membership textarea{max-width:100%;min-width:0}
+.puna-membership .identity-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,230px);gap:22px;align-items:start}
+.puna-membership .signature-canvas-wrap{width:100%;min-width:0;touch-action:none}
+.puna-membership .signature-canvas-wrap canvas{width:100%;max-width:100%;touch-action:none}
+.puna-id-card-back{width:min(100%,480px);min-height:290px;margin:22px auto 0;padding:22px 25px;border-radius:16px;color:#fff;background:linear-gradient(145deg,#092d91,#061d63);border:3px solid #e4c86f;box-shadow:0 16px 36px #092d9926;display:flex;flex-direction:column;justify-content:space-between}
+.puna-id-card-back header{display:flex;flex-direction:column;gap:5px;border-bottom:1px solid #ffffff40;padding-bottom:14px}
+.puna-id-card-back header strong{font:800 14px Manrope;letter-spacing:1px}.puna-id-card-back header small{font-size:9px;letter-spacing:2px;color:#ffed00}
+.card-back-content{padding:20px 0;display:grid;gap:18px}.card-back-content b{font-size:9px;letter-spacing:1.5px;color:#ffed00}.card-back-content p{font-size:11px;line-height:1.8;color:#e0e8ff}
+.card-signatures{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card-signatures span{padding-top:24px;border-top:1px solid #ffffff90;font-size:9px;text-align:center;color:#fff}
+.puna-id-card-back footer{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #ffffff40;padding-top:12px;font-size:8px;color:#e0e8ff}
+@media(max-width:700px){.puna-membership{padding:28px 15px}.puna-membership .identity-layout,.puna-membership .form-grid{grid-template-columns:minmax(0,1fr)}.puna-membership .photo-upload{width:100%;max-width:300px;margin:0 auto}.puna-membership .form-submit-row{display:flex;flex-direction:column;align-items:stretch}.puna-membership .form-submit-row button{width:100%;justify-content:center}.puna-membership .signature-heading{align-items:flex-start;gap:10px;flex-wrap:wrap}.puna-membership .membership-steps{display:grid;grid-template-columns:1fr;gap:8px}.puna-id-card,.puna-id-card-back{width:100%;max-width:480px}.puna-id-card-back{min-height:270px;padding:18px}.card-signatures{gap:10px}}
+@media(max-width:390px){.puna-membership h1{font-size:27px}.puna-membership .step-title h2{font-size:18px}.puna-id-card-back footer{flex-direction:column}}
+@media print{.card-page-toolbar,.card-print-note,.sidebar,.topbar,footer:not(.puna-id-card footer):not(.puna-id-card-back footer){display:none!important}.member-card-page{padding:0!important}.puna-id-card,.puna-id-card-back{box-shadow:none;break-inside:avoid;page-break-inside:avoid;margin:0 auto 8mm;width:85.6mm;height:54mm;min-height:54mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}.puna-id-card-back{height:54mm}.puna-id-card header strong{font-size:9px}.puna-id-card header small{font-size:6px}}
