@@ -1,46 +1,91 @@
-from flask import Flask, render_template
+import os, secrets
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from flask import Flask, flash, redirect, render_template, request, url_for
+from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-only-change-this-secret"
+url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
+if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=2*1024*1024)
+db = SQLAlchemy(app)
 
-# Prototype V1: all displayed figures and records are fictitious demo data.
+class MembershipApplication(db.Model):
+    id=db.Column(db.Integer, primary_key=True)
+    reference=db.Column(db.String(24), unique=True, nullable=False, index=True)
+    first_name=db.Column(db.String(100), nullable=False); last_name=db.Column(db.String(120), nullable=False)
+    email=db.Column(db.String(180), nullable=False, index=True); phone=db.Column(db.String(40), nullable=False, index=True)
+    province=db.Column(db.String(100), nullable=False); city=db.Column(db.String(100), nullable=False)
+    category=db.Column(db.String(30), nullable=False); consent=db.Column(db.Boolean, nullable=False)
+    status=db.Column(db.String(24), nullable=False, default="pending")
+    created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+
+class ContributionRequest(db.Model):
+    id=db.Column(db.Integer, primary_key=True)
+    reference=db.Column(db.String(24), unique=True, nullable=False, index=True)
+    member_reference=db.Column(db.String(24), nullable=False, index=True)
+    amount=db.Column(db.Numeric(12,2), nullable=False); currency=db.Column(db.String(3), nullable=False)
+    method=db.Column(db.String(32), nullable=False); payer_phone=db.Column(db.String(40), nullable=False)
+    status=db.Column(db.String(24), nullable=False, default="pending")
+    provider_transaction=db.Column(db.String(120))
+    created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+
+with app.app_context(): db.create_all()
+
 @app.route("/")
-def public_home():
-    return render_template("public.html")
+def public_home(): return render_template("public.html")
+
+@app.route("/adhesion", methods=["GET","POST"])
+def adhesion():
+    data={}
+    if request.method=="POST":
+        keys=("first_name","last_name","email","phone","province","city","category")
+        data={k:request.form.get(k,"").strip() for k in keys}
+        if not all(data.values()) or request.form.get("consent")!="yes" or data["category"] not in {"effectif","sympathisant","honneur"}:
+            flash("Complétez les champs obligatoires et confirmez votre consentement.","error")
+            return render_template("adhesion.html",data=data),400
+        ref="PUNA-"+secrets.token_hex(5).upper()
+        db.session.add(MembershipApplication(reference=ref,**data,consent=True))
+        db.session.commit()
+        return render_template("adhesion_confirmation.html",reference=ref)
+    return render_template("adhesion.html",data=data)
+
+@app.route("/cotisation", methods=["GET","POST"])
+def cotisation():
+    if request.method=="POST":
+        member_ref=request.form.get("member_reference","").strip().upper()
+        currency=request.form.get("currency",""); method=request.form.get("method","")
+        phone=request.form.get("payer_phone","").strip()
+        try: amount=Decimal(request.form.get("amount","0")).quantize(Decimal("0.01"))
+        except (InvalidOperation,TypeError): amount=Decimal("0")
+        if not member_ref or not phone or amount<=0 or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
+            flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
+            return render_template("cotisation.html"),400
+        member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
+        if not member:
+            flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
+            return render_template("cotisation.html"),400
+        ref="PAY-"+secrets.token_hex(5).upper()
+        db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,currency=currency,method=method,payer_phone=phone))
+        db.session.commit()
+        return render_template("cotisation_confirmation.html",reference=ref)
+    return render_template("cotisation.html")
 
 @app.route("/gestion")
 def dashboard():
-    stats = [
-        {"label": "Structures configurables", "value": "—", "note": "À importer depuis l’organigramme"},
-        {"label": "Membres enregistrés", "value": "0", "note": "Aucune donnée réelle en démonstration"},
-        {"label": "Activités planifiées", "value": "0", "note": "Espace prêt à être activé"},
-        {"label": "Documents officiels", "value": "7", "note": "Documents attendus / à intégrer"},
-    ]
-    modules = [
-        ("account-tree", "Structures", "Organisation nationale et provinciale", "structures"),
-        ("users", "Membres", "Dossiers, statut et cartes de membre", "membres"),
-        ("landmark", "Responsables", "Fonctions et mandats officiels", "responsables"),
-        ("calendar-days", "Activités", "Réunions, événements et calendrier", "activites"),
-        ("newspaper", "Actualités", "Communiqués et publications", "actualites"),
-        ("folder-open", "Documents", "Statuts, règlements et archives", "documents"),
-        ("wallet", "Finances", "Suivi administratif des recettes et dépenses", "finances"),
-        ("shield-check", "Administration", "Comptes, rôles et journal d’audit", "administration"),
-    ]
-    return render_template("dashboard.html", stats=stats, modules=modules)
+    stats=[
+      {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
+      {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Validation par service habilité"},
+      {"label":"Demandes de cotisation","value":str(ContributionRequest.query.count()),"note":"Aucune confirmation automatique"},
+      {"label":"Documents officiels","value":"7","note":"Documents attendus / à intégrer"}]
+    modules=[("account-tree","Structures","Organisation nationale et provinciale","structures"),("users","Membres","Dossiers, statut et cartes de membre","membres"),("landmark","Responsables","Fonctions et mandats officiels","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Suivi administratif des recettes et dépenses","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
+    return render_template("dashboard.html",stats=stats,modules=modules)
 
 @app.route("/<section>")
 def section(section):
-    titles = {
-        "structures": ("Structures", "Gestion des structures selon l’organigramme officiel."),
-        "membres": ("Membres", "Espace préparé. Les champs et règles d’adhésion seront définis à partir des documents officiels."),
-        "responsables": ("Responsables", "Les fonctions et mandats seront configurés après réception de l’organigramme."),
-        "activites": ("Activités", "Calendrier et suivi des activités du parti."),
-        "actualites": ("Actualités", "Publication et archivage des communications institutionnelles."),
-        "documents": ("Documents", "Référentiel documentaire sécurisé du PUNA."),
-        "finances": ("Finances", "Suivi administratif et financier avec accès strictement autorisé."),
-        "administration": ("Administration", "Gestion des comptes, permissions et journaux d’audit."),
-    }
-    title, description = titles.get(section, ("Module", "Module en préparation."))
-    return render_template("module.html", title=title, description=description, active=section)
+    titles={"structures":("Structures","Gestion des structures selon l’organigramme officiel."),"membres":("Membres","Les demandes en ligne sont reçues ; leur validation reste réservée aux agents habilités."),"responsables":("Responsables","Fonctions et mandats à configurer après validation de l’organigramme."),"activites":("Activités","Calendrier et suivi des activités du parti."),"actualites":("Actualités","Publications institutionnelles."),"documents":("Documents","Référentiel documentaire du PUNA."),"finances":("Finances","Les demandes de cotisation restent en attente jusqu’à confirmation réelle du paiement."),"administration":("Administration","Authentification et permissions à sécuriser avant toute gestion réelle.")}
+    title,description=titles.get(section,("Module","Module en préparation."))
+    return render_template("module.html",title=title,description=description,active=section)
 
-if __name__ == "__main__":
-    app.run(debug=True)
+if __name__=="__main__": app.run(debug=os.environ.get("FLASK_DEBUG")=="1")
