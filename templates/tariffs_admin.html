@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Tarification · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="section-kicker">CONFIGURATION FINANCIÈRE</div>
+  <h1>Tarification des membres</h1>
+  <p>Modifiez les prix des cartes et les cotisations. Les modifications sont enregistrées dans la base de données.</p>
+</section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}
+<div class="form-alert {{ category }}">{{ message }}</div>
+{% endfor %}{% endwith %}
+<form method="post" class="panel premium-form" style="max-width:980px;padding:24px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Prix des cartes de membre</h2>
+  <p>Ces montants concernent l'achat de la carte, indépendamment des cotisations.</p>
+  <div class="form-grid">
+    {% for key,label in [('simple','Membre simple'),('vip','Membre VIP'),('honorary','Membre d’honneur')] %}
+    <div class="full-field" style="display:grid;grid-template-columns:1fr 150px 120px;gap:12px;align-items:end;margin-bottom:14px">
+      <label>{{ label }}<input type="number" min="0.01" step="0.01" required name="card_{{ key }}_amount" value="{{ tariffs['card_' ~ key ~ '_amount'] }}"></label>
+      <label>Devise<select name="card_{{ key }}_currency"><option value="USD" {% if tariffs['card_' ~ key ~ '_currency']=='USD' %}selected{% endif %}>USD</option><option value="CDF" {% if tariffs['card_' ~ key ~ '_currency']=='CDF' %}selected{% endif %}>CDF</option></select></label>
+    </div>
+    {% endfor %}
+  </div>
+  <hr>
+  <h2>Cotisations des membres</h2>
+  <p>Les cotisations sont distinctes des frais d'achat de la carte.</p>
+  <div class="form-grid">
+    {% for key,label in [('simple','Membre simple'),('vip','Membre VIP'),('honorary','Membre d’honneur')] %}
+    <div class="full-field" style="display:grid;grid-template-columns:1fr 150px 120px;gap:12px;align-items:end;margin-bottom:14px">
+      <label>{{ label }}<input type="number" min="0.01" step="0.01" required name="dues_{{ key }}_amount" value="{{ tariffs['dues_' ~ key ~ '_amount'] }}"></label>
+      <label>Devise<select name="dues_{{ key }}_currency"><option value="USD" {% if tariffs['dues_' ~ key ~ '_currency']=='USD' %}selected{% endif %}>USD</option><option value="CDF" {% if tariffs['dues_' ~ key ~ '_currency']=='CDF' %}selected{% endif %}>CDF</option></select></label>
+    </div>
+    {% endfor %}
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-top:20px"><button class="btn-gold" type="submit">Enregistrer les tarifs →</button></div>
+</form>
+{% endblock %}
