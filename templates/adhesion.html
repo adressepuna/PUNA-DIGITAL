@@ -20,6 +20,7 @@
           <label>Prénom <em>*</em><input name="first_name" required maxlength="100" value="{{ data.get('first_name','') }}" autocomplete="given-name"></label>
           <label>Lieu de naissance <em>*</em><input name="birth_place" required maxlength="160" value="{{ data.get('birth_place','') }}"></label>
           <label>Date de naissance <em>*</em><input type="date" name="birth_date" required value="{{ data.get('birth_date','') }}"></label>
+          <label>Nationalité <em>*</em><select name="nationality" required><option value="">Sélectionner</option>{% for x in ['Congolaise','Autre'] %}<option value="{{ x }}" {% if data.get('nationality','Congolaise')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
           <label>État civil <em>*</em><select name="civil_status" required><option value="">Sélectionner</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
           <label>Province <em>*</em><input name="province" required maxlength="100" value="{{ data.get('province','') }}"></label>
           <label>Territoire / Commune <em>*</em><input name="territory" required maxlength="120" value="{{ data.get('territory','') }}"></label>
@@ -41,8 +42,9 @@
     </section>
     <section class="form-step">
       <div class="step-title"><span>03</span><div><h2>Déclaration et engagement</h2><p>Relisez la déclaration avant de signer votre demande.</p></div></div>
-      <div class="declaration-text">Je déclare que les renseignements fournis ci-dessus sont exacts et je m’engage à respecter les idéaux et les Statuts du Parti de l’Unité Nationale (PUNA), en qualité de :</div>
-      <label class="federation-field">Qualité / engagement souhaité<input name="engagement_quality" maxlength="160" value="{{ data.get('engagement_quality','') }}" placeholder="À préciser, le cas échéant"></label>
+      <div class="declaration-text">Je déclare que les renseignements fournis ci-dessus sont exacts et je m’engage à respecter les idéaux, les Statuts et le Règlement intérieur du Parti de l’Unité Nationale (PUNA).</div>
+      <label class="federation-field">Catégorie sollicitée <em>*</em><select name="category" required><option value="effectif" {% if data.get('category','effectif')=='effectif' %}selected{% endif %}>Membre effectif</option><option value="sympathisant" {% if data.get('category')=='sympathisant' %}selected{% endif %}>Membre sympathisant</option></select><small>Les qualités de membre fondateur et de membre d’honneur sont attribuées par les organes compétents, conformément aux textes du PUNA.</small></label>
+      <label class="federation-field">Précision sur l’engagement<input name="engagement_quality" maxlength="160" value="{{ data.get('engagement_quality','') }}" placeholder="Facultatif"></label>
       <label class="consent-line"><input type="checkbox" name="consent" value="yes" required> Je confirme l’exactitude des renseignements et autorise le PUNA à les utiliser pour l’instruction et le suivi administratif de ma demande, avec accès réservé aux services habilités.</label>
       <div class="signature-panel">
         <div class="signature-heading"><div><h3>Signature du candidat <em>*</em></h3><p>Signez avec votre doigt, un stylet ou la souris dans l’espace ci-dessous.</p></div><button type="button" class="signature-clear" id="clear-signature">Effacer</button></div>
