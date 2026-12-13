@@ -1040,6 +1040,7 @@ def adhesion():
     if request.method=="POST":
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
+        data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
