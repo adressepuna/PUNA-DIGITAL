@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
+  <script defer src="{{ url_for('static', filename='admin-navigation.js') }}"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -22,8 +23,9 @@
       <div><strong>PUNA</strong><span>DIGITAL</span></div>
     </div>
     <div class="side-caption">ESPACE DE GESTION</div>
+    <button class="admin-menu-toggle" type="button" aria-controls="admin-navigation" aria-expanded="false" aria-label="Ouvrir le menu"><span></span><span></span><span></span><b>Menu</b></button>
     {% set role = session.get('admin_role','super_admin') %}
-    <nav aria-label="Navigation principale">
+    <nav id="admin-navigation" aria-label="Navigation principale">
       <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> Tableau de bord</a>
       {% if role in ['super_admin','secretariat','organisation','lecture'] %}<div class="side-caption nav-caption">ORGANISATION</div>
       <a href="/structures"><span>⌘</span> Structures</a>{% endif %}
@@ -43,7 +45,7 @@
   <main class="main">
     <header class="topbar">
       <div class="crumb">PUNA <span>/</span> Espace numérique</div>
-      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button">Déconnexion ↗</button></form></div>
+      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
     </header>
     {% block content %}{% endblock %}
     <footer>© 2026 PUNA – Parti de l’Unité Nationale <span>Plateforme institutionnelle · Environnement sécurisé</span></footer>
