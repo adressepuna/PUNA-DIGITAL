@@ -119,3 +119,70 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     assert response.status_code == 200
     assert b"Ma fiche de membre" not in response.data
     assert b"Test" not in response.data
+
+def test_member_can_update_safe_profile_and_photo_and_presence():
+    import io, re, secrets
+    from app import db, MembershipApplication, MemberAccount, MemberPermission
+    suffix = secrets.token_hex(5).upper()
+    reference = "PUNA-" + suffix
+    member_number = "PUNA-M-PROFILE-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=reference, first_name="Profil", last_name="Membre",
+            email="old@example.org", phone="+243000000000", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number=member_number,
+            photo_data=None, photo_mimetype=None
+        )
+        db.session.add(member)
+        db.session.flush()
+        account = MemberAccount(
+            member_reference=reference, username=member_number,
+            password_hash="unused", must_change_password=False, active=True
+        )
+        db.session.add(account)
+        db.session.flush()
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+        account_id = account.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["member_account_id"] = account_id
+    page = client.get("/espace-membre")
+    assert page.status_code == 200
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+
+    response = client.post("/espace-membre/profil", data={
+        "csrf_token": token, "phone": "+243811111111",
+        "email": "new@example.org", "city": "Limete",
+        "territory": "Kinshasa", "physical_address": "7ème rue",
+        "education_levels": "Universitaire"
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        member = MembershipApplication.query.filter_by(reference=reference).first()
+        assert member.phone == "+243811111111"
+        assert member.email == "new@example.org"
+        assert member.city == "Limete"
+        assert member.last_name == "Membre"
+
+    # A minimal valid PNG signature is sufficient for the server-side format check.
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image"
+    response = client.post("/espace-membre/photo", data={
+        "csrf_token": token,
+        "photo": (io.BytesIO(png), "profile.png", "image/png")
+    }, content_type="multipart/form-data")
+    assert response.status_code == 302
+    response = client.get("/espace-membre/photo")
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+
+    response = client.get("/espace-membre/presence")
+    assert response.status_code == 200
+    assert response.json["status"] == "online"
+    with app.app_context():
+        member = MembershipApplication.query.filter_by(reference=reference).first()
+        assert member.photo_data == png
+        account = db.session.get(MemberAccount, account_id)
+        assert account.last_seen_at is not None
