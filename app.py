@@ -662,7 +662,7 @@ def member_portal():
 
 
 @app.route("/membres/<reference>/autorisations", methods=["GET", "POST"])
-@admin_required
+@role_required("super_admin","secretariat")
 def member_permissions_admin(reference):
     member = MembershipApplication.query.filter_by(reference=reference, status="approved").first_or_404()
     account = _member_account_for(member, create=True)
@@ -678,7 +678,7 @@ def member_permissions_admin(reference):
 
 
 @app.route("/publications-membres", methods=["GET", "POST"])
-@admin_required
+@role_required("super_admin","communication","secretariat")
 def manage_member_publications():
     if request.method == "POST":
         action = request.form.get("action", "create")
@@ -1210,6 +1210,8 @@ def _audit(action,entity,entity_id=None,detail=""):
 
 def _module_access(section):
     role=session.get("admin_role","super_admin")
+    if role=="lecture" and request.method=="POST":
+        return False
     allowed={
       "super_admin":{"*"},
       "secretariat":{"structures","membres","responsables","activites","actualites","documents"},
