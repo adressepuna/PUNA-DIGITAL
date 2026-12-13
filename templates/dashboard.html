@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="welcome">
+  <div>
+    <div class="eyebrow">PLATEFORME INSTITUTIONNELLE</div>
+    <h1>Bienvenue dans <em>PUNA DIGITAL</em></h1>
+    <p>Un espace centralisé pour l’administration, l’organisation et le suivi des activités du Parti de l’Unité Nationale.</p>
+    <div class="welcome-actions"><a class="btn-primary" href="/structures">Explorer les modules <span>→</span></a><a class="btn-quiet" href="/documents">Voir les documents</a></div>
+  </div>
+  <div class="welcome-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="monogram">PUNA<span>UNIS POUR AGIR</span></div><div class="art-chip">RDC · NATIONAL</div></div>
+</section>
+<section class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Indicateurs de la plateforme</h2></div><span class="muted">Données de démonstration</span></section>
+<div class="stats">
+{% for s in stats %}
+  <article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>
+{% endfor %}
+</div>
+<section class="section-head modules-head"><div><div class="eyebrow">ESPACE DE TRAVAIL</div><h2>Modules de gestion</h2></div></section>
+<div class="module-grid">
+{% for icon, name, desc, slug in modules %}
+  <a class="module-card" href="/{{ slug }}"><div class="module-icon">{{ icon[:2]|upper }}</div><div class="module-title">{{ name }}</div><p>{{ desc }}</p><div class="module-link">Ouvrir le module <span>↗</span></div></a>
+{% endfor %}
+</div>
+<div class="notice"><div class="notice-icon">i</div><div><b>Configuration officielle en cours</b><p>Les statuts, le règlement intérieur, l’organigramme et les autres documents officiels seront intégrés avant l’activation des fonctionnalités métier.</p></div></div>
+{% endblock %}
