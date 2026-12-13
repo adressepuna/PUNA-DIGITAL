@@ -1,1 +1,31 @@
-{% extends "base_public.html" %}{% block title %}Demande de paiement reçue · PUNA{% endblock %}{% block content %}<section class="public-section form-page"><div class="section-kicker">DEMANDE ENREGISTRÉE</div><h1>Votre demande est enregistrée.</h1><p>Statut : en attente de traitement et de confirmation par le canal officiel. Aucun paiement n’est confirmé à ce stade.</p><div class="reference-box">Référence : <strong>{{ reference }}</strong></div><a class="btn-gold" href="/">Retour à l’accueil</a></section>{% endblock %}
+{% extends "base_public.html" %}
+{% block title %}Demande de paiement reçue · PUNA{% endblock %}
+{% block content %}
+<section class="public-section form-page puna-membership">
+  <div class="section-kicker">DEMANDE ENREGISTRÉE · SECRÉTARIAT FINANCIER</div>
+  <h1>Votre demande est enregistrée.</h1>
+  <p class="form-intro">Votre demande a été enregistrée sous la référence ci-dessous. La confirmation de paiement n’est acquise qu’après vérification officielle.</p>
+  <div class="reference-box">Référence de paiement : <strong>{{ reference }}</strong></div>
+  {% if malipo_enabled and method in ['mpesa','airtel_money','orange_money','card'] %}
+    <div class="payment-disclaimer"><b>Passerelle de paiement disponible</b><p>Vous allez quitter le site PUNA pour autoriser la transaction auprès du prestataire. PUNA ne collecte ni ne stocke le PIN Mobile Money, le numéro de carte ou le CVV.</p></div>
+    <form method="post" action="{{ url_for('malipo_start',reference=reference) }}" class="public-form premium-form payment-launch-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if method == 'card' %}
+        <div class="payment-method-heading">Choisissez le réseau de votre carte bancaire</div>
+        <div class="payment-method-grid">
+          <label class="payment-method"><input type="radio" name="card_brand" value="visa" required><span class="method-symbol">V</span><span><b>Visa</b><small>Portail sécurisé CyberSource</small></span></label>
+          <label class="payment-method"><input type="radio" name="card_brand" value="mastercard" required><span class="method-symbol">M</span><span><b>Mastercard</b><small>Portail sécurisé CyberSource</small></span></label>
+        </div>
+      {% else %}
+        <p>Canal sélectionné : <strong>{{ {'mpesa':'M-Pesa / Vodacom','airtel_money':'Airtel Money','orange_money':'Orange Money'}.get(method,method) }}</strong>.</p>
+      {% endif %}
+      <button class="btn-gold" type="submit">Continuer vers le paiement sécurisé <span>→</span></button>
+    </form>
+  {% elif method == 'bank' %}
+    <div class="form-alert">Votre demande est en attente de vérification manuelle. Le service financier communiquera les coordonnées bancaires officielles et validera le paiement après contrôle du justificatif.</div>
+  {% else %}
+    <div class="form-alert">La passerelle automatique n’est pas configurée sur ce serveur. Aucun débit n’a été effectué. Contactez le service financier pour les modalités officielles.</div>
+  {% endif %}
+  <a class="btn-quiet" href="/">Retour à l’accueil</a>
+</section>
+{% endblock %}
