@@ -1368,7 +1368,7 @@ def responsables_module():
             portrait_mime=None
             if portrait and portrait.filename:
                 portrait_bytes=portrait.read(2*1024*1024+1)
-                signatures={"image/jpeg":portrait_bytes.startswith(b"\\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
+                signatures={"image/jpeg":portrait_bytes.startswith(b"\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
                 portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
                 if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
                     flash("Portrait refusé : utilisez un fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
@@ -1544,7 +1544,7 @@ def edit_module_record(entity,item_id):
         portrait=request.files.get("portrait")
         if portrait and portrait.filename:
             portrait_bytes=portrait.read(2*1024*1024+1)
-            signatures={"image/jpeg":portrait_bytes.startswith(b"\\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
+            signatures={"image/jpeg":portrait_bytes.startswith(b"\xff\\xd8\\xff"),"image/png":portrait_bytes.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
             portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
             if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
                 flash("Portrait refusé : fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
