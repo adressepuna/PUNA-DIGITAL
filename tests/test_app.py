@@ -30,8 +30,17 @@ def test_admin_login_and_protected_dashboard(monkeypatch):
     assert response.status_code == 200
     assert b"PUNA DIGITAL" in response.data
 
-def test_module_pages_load():
+def test_module_pages_load(monkeypatch):
+    import re
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
     client = app.test_client()
+    page = client.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    client.post("/connexion", data={
+        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
+    })
     for path in ["/structures", "/membres", "/responsables", "/activites",
                  "/actualites", "/documents", "/finances", "/administration"]:
         assert client.get(path).status_code == 200
