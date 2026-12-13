@@ -174,6 +174,15 @@ def adhesion():
         return render_template("adhesion_confirmation.html",reference=ref)
     return render_template("adhesion.html",data=data,selected_education=[])
 
+@app.route("/membres/<reference>/carte")
+@admin_required
+def carte_membre(reference):
+    member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    photo_uri=None
+    if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
+        photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
+    return render_template("member_card.html",member=member,photo_uri=photo_uri)
+
 @app.route("/suivi", methods=["GET","POST"])
 def suivi_demande():
     application=None
