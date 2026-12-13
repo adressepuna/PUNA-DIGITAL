@@ -1256,6 +1256,8 @@ def dashboard():
       {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
       {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Adhésions validées"},
       {"label":"Dossiers en attente","value":str(MembershipApplication.query.filter_by(status="pending").count()),"note":"À examiner par le secrétariat"},
+      {"label":"Demandes rejetées","value":str(MembershipApplication.query.filter_by(status="rejected").count()),"note":"Décisions enregistrées"},
+      {"label":"Cotisations à vérifier","value":str(ContributionRequest.query.filter_by(status="pending").count()),"note":"Paiements en attente de confirmation"},
       {"label":"Structures enregistrées","value":str(OrganizationalUnit.query.count()),"note":"Unités de l’organisation"},
       {"label":"Responsables","value":str(PartyOfficial.query.filter_by(active=True).count()),"note":"Mandats actifs enregistrés"},
       {"label":"Activités planifiées","value":str(PartyEvent.query.count()),"note":"Réunions et événements"},
@@ -1394,9 +1396,12 @@ def documents_module():
 @app.route("/documents/<int:document_id>/telecharger")
 @admin_required
 def download_party_document(document_id):
+    if not _module_access("documents"): abort(403)
     item=db.session.get(PartyDocument,document_id) or abort(404)
+    _audit("téléchargement","document",item.id,item.title)
+    db.session.commit()
     from flask import Response
-    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff"})
+    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff","Cache-Control":"no-store, private"})
 
 @app.route("/documents/public/<int:document_id>/telecharger")
 def download_public_document(document_id):
@@ -1471,8 +1476,7 @@ def toggle_admin_user(user_id):
 @admin_required
 def edit_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
-    role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
-    if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if entity not in models or not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     form=request.form
     if entity=="structures":
