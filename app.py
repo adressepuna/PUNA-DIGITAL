@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from werkzeug.security import check_password_hash, generate_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import BYTEA
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
@@ -63,7 +63,8 @@ def _send_member_email(recipient, subject, message, attachment_name, attachment_
         mail = EmailMessage()
         mail["Subject"], mail["From"], mail["To"] = subject, sender, recipient
         mail.set_content(message)
-        mail.add_attachment(attachment_bytes, maintype="application", subtype="pdf", filename=attachment_name)
+        if attachment_bytes is not None and attachment_name:
+            mail.add_attachment(attachment_bytes, maintype="application", subtype="pdf", filename=attachment_name)
         with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=20) as server:
             server.starttls()
             server.login(username, password)
@@ -212,6 +213,36 @@ class MemberNotification(db.Model):
     target_url = db.Column(db.String(255), nullable=False, default="/espace-membre")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     read_at = db.Column(db.DateTime(timezone=True))
+
+
+
+class EmailCampaign(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    subject = db.Column(db.String(200), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    target_group = db.Column(db.String(24), nullable=False, default="approved")
+    province = db.Column(db.String(100))
+    status = db.Column(db.String(24), nullable=False, default="draft", index=True)
+    total_recipients = db.Column(db.Integer, nullable=False, default=0)
+    sent_count = db.Column(db.Integer, nullable=False, default=0)
+    failed_count = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    sent_at = db.Column(db.DateTime(timezone=True))
+
+
+class EmailCampaignRecipient(db.Model):
+    __table_args__ = (UniqueConstraint("campaign_id", "email", name="uq_campaign_recipient_email"),)
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("email_campaign.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_reference = db.Column(db.String(24), nullable=False)
+    email = db.Column(db.String(180), nullable=False)
+    first_name = db.Column(db.String(100), nullable=False, default="")
+    last_name = db.Column(db.String(120), nullable=False, default="")
+    member_number = db.Column(db.String(32))
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    error_message = db.Column(db.String(300))
+    sent_at = db.Column(db.DateTime(timezone=True))
 
 
 def _notify_member(member_reference, title, message, category="information", target_url="/espace-membre"):
@@ -634,6 +665,220 @@ def manage_tariffs():
         flash("La grille tarifaire a été enregistrée.", "success")
         return redirect(url_for("manage_tariffs"))
     return render_template("tariffs_admin.html", tariffs=_tariff_settings())
+
+
+
+def _campaign_email_valid(address):
+    return bool(address and re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", address.strip()))
+
+
+def _campaign_render(template, recipient):
+    values = {"first_name": recipient.first_name or "", "last_name": recipient.last_name or "",
+              "member_number": recipient.member_number or "", "reference": recipient.member_reference or ""}
+    return re.sub(r"\\{(first_name|last_name|member_number|reference)\\}",
+                  lambda match: values[match.group(1)], template)
+
+
+def _campaign_prepare_recipients(campaign):
+    if campaign.status != "draft":
+        return False
+    query = MembershipApplication.query.filter(
+        MembershipApplication.status == "approved",
+        MembershipApplication.consent.is_(True),
+        MembershipApplication.email.isnot(None), MembershipApplication.email != "")
+    if campaign.province:
+        query = query.filter(MembershipApplication.province == campaign.province)
+    members = query.order_by(MembershipApplication.id.asc()).all()
+    seen = set()
+    for member in members:
+        address = (member.email or "").strip().lower()
+        if not _campaign_email_valid(address) or address in seen:
+            continue
+        seen.add(address)
+        db.session.add(EmailCampaignRecipient(
+            campaign_id=campaign.id, member_reference=member.reference, email=address,
+            first_name=member.first_name or "", last_name=member.last_name or "",
+            member_number=member.member_number, status="pending"))
+    campaign.total_recipients = len(seen)
+    campaign.status = "sending" if seen else "sent"
+    if not seen:
+        campaign.sent_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return True
+
+
+def _campaign_send_batch(campaign, batch_size=20):
+    if campaign.status not in {"sending", "partial"}:
+        return {"sent": 0, "failed": 0, "pending": 0}
+    recipients = (EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending")
+                  .order_by(EmailCampaignRecipient.id.asc()).limit(batch_size).all())
+    sent_now = failed_now = 0
+    for recipient in recipients:
+        subject = _campaign_render(campaign.subject, recipient)[:200]
+        body = _campaign_render(campaign.body, recipient)
+        ok = _send_member_email(recipient.email, subject, body, None, None)
+        if ok:
+            recipient.status = "sent"
+            recipient.sent_at = datetime.now(timezone.utc)
+            recipient.error_message = None
+            sent_now += 1
+        else:
+            recipient.status = "failed"
+            recipient.error_message = "Échec SMTP : vérifier la configuration et les journaux."
+            failed_now += 1
+        db.session.commit()
+    pending = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
+    campaign.sent_count = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="sent").count()
+    campaign.failed_count = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="failed").count()
+    if pending == 0:
+        campaign.status = "sent" if campaign.failed_count == 0 else "partial"
+        campaign.sent_at = datetime.now(timezone.utc)
+    else:
+        campaign.status = "sending"
+    db.session.commit()
+    return {"sent": sent_now, "failed": failed_now, "pending": pending}
+
+
+@app.route("/campagnes-mail", methods=["GET", "POST"])
+@admin_required
+def manage_email_campaigns():
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()[:160]
+        subject = request.form.get("subject", "").strip()[:200]
+        body = request.form.get("body", "").strip()
+        province = request.form.get("province", "").strip()[:100] or None
+        if not title or not subject or not body:
+            flash("Le titre, l’objet et le message sont obligatoires.", "error")
+        elif len(body) > 12000:
+            flash("Le message dépasse la taille autorisée de 12 000 caractères.", "error")
+        else:
+            campaign = EmailCampaign(title=title, subject=subject, body=body, target_group="approved",
+                                     province=province, status="draft")
+            db.session.add(campaign)
+            db.session.commit()
+            flash("Brouillon créé. Aucun e-mail n’a encore été envoyé.", "success")
+            return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
+    campaigns = EmailCampaign.query.order_by(EmailCampaign.created_at.desc()).limit(100).all()
+    provinces = [row[0] for row in db.session.query(MembershipApplication.province).filter(
+        MembershipApplication.province.isnot(None), MembershipApplication.province != ""
+    ).distinct().order_by(MembershipApplication.province).all()]
+    return render_template("email_campaigns.html", campaigns=campaigns, provinces=provinces)
+
+
+@app.route("/campagnes-mail/<int:campaign_id>")
+@admin_required
+def email_campaign_detail(campaign_id):
+    campaign = db.get_or_404(EmailCampaign, campaign_id)
+    recipients = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id).order_by(
+        EmailCampaignRecipient.id.desc()).limit(100).all()
+    pending_count = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
+    return render_template("email_campaign_detail.html", campaign=campaign, recipients=recipients,
+                           pending_count=pending_count)
+
+
+@app.route("/campagnes-mail/<int:campaign_id>/test", methods=["POST"])
+@admin_required
+def email_campaign_test(campaign_id):
+    campaign = db.get_or_404(EmailCampaign, campaign_id)
+    address = request.form.get("test_email", "").strip().lower()
+    if not _campaign_email_valid(address):
+        flash("Saisissez une adresse e-mail valide pour le test.", "error")
+    else:
+        class TestRecipient:
+            first_name, last_name, member_number, member_reference = "Test", "PUNA", "TEST", "TEST"
+        subject = _campaign_render(campaign.subject, TestRecipient())[:200]
+        body = _campaign_render(campaign.body, TestRecipient())
+        if _send_member_email(address, "[TEST] " + subject, body, None, None):
+            flash("E-mail de test envoyé.", "success")
+        else:
+            flash("Échec du test. Vérifiez les variables SMTP Railway.", "error")
+    return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
+
+
+@app.route("/campagnes-mail/<int:campaign_id>/envoyer", methods=["POST"])
+@admin_required
+def email_campaign_send(campaign_id):
+    campaign = db.get_or_404(EmailCampaign, campaign_id)
+    if campaign.status == "draft":
+        if request.form.get("confirm_send") != "yes":
+            flash("Confirmez explicitement l’envoi.", "error")
+            return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
+        _campaign_prepare_recipients(campaign)
+    if campaign.status in {"sending", "partial"}:
+        result = _campaign_send_batch(campaign, 20)
+        flash(f"Lot traité : {result['sent']} envoyé(s), {result['failed']} échec(s), {result['pending']} restant(s).", "success")
+    else:
+        flash("Cette campagne ne peut plus être envoyée dans son état actuel.", "error")
+    return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
+
+
+@app.route("/api/v1/docs")
+def campaign_api_docs():
+    return {
+        "name": "PUNA DIGITAL Email Campaign API", "version": "1.0",
+        "authentication": "Authorization: Bearer <CAMPAIGN_API_KEY>",
+        "base_url": request.url_root.rstrip("/"),
+        "endpoints": [
+            {"method": "POST", "path": "/api/v1/email-campaigns", "description": "Créer un brouillon.",
+             "json": {"title": "Information officielle", "subject": "Bonjour {first_name}",
+                      "body": "Message institutionnel.", "province": "Kinshasa (facultatif)"}},
+            {"method": "POST", "path": "/api/v1/email-campaigns/{id}/send",
+             "description": "Démarrer l’envoi ou traiter le prochain lot de 20 e-mails.", "json": {"confirm": True}},
+            {"method": "GET", "path": "/api/v1/email-campaigns/{id}", "description": "Lire le statut et les compteurs."}
+        ],
+        "placeholders": ["{first_name}", "{last_name}", "{member_number}", "{reference}"],
+        "recipients": "Membres approuvés ayant accepté le traitement de leurs données; adresses dédupliquées.",
+        "batch_size": 20
+    }
+
+
+def _campaign_api_authorized():
+    expected = os.environ.get("CAMPAIGN_API_KEY", "").strip()
+    supplied = request.headers.get("Authorization", "")
+    token = supplied[7:].strip() if supplied.startswith("Bearer ") else ""
+    return bool(expected and token and secrets.compare_digest(expected, token))
+
+
+@app.route("/api/v1/email-campaigns", methods=["POST"])
+def campaign_api_create():
+    if not _campaign_api_authorized():
+        return {"error": "unauthorized", "message": "Clé API absente ou invalide."}, 401
+    data = request.get_json(silent=True) or {}
+    title, subject, body = str(data.get("title", "")).strip()[:160], str(data.get("subject", "")).strip()[:200], str(data.get("body", "")).strip()
+    province = str(data.get("province", "")).strip()[:100] or None
+    if not title or not subject or not body or len(body) > 12000:
+        return {"error": "invalid_request", "message": "title, subject et body sont obligatoires; body limité à 12 000 caractères."}, 400
+    campaign = EmailCampaign(title=title, subject=subject, body=body, province=province, status="draft")
+    db.session.add(campaign)
+    db.session.commit()
+    return {"id": campaign.id, "status": campaign.status,
+            "detail_url": url_for("email_campaign_detail", campaign_id=campaign.id, _external=True)}, 201
+
+
+@app.route("/api/v1/email-campaigns/<int:campaign_id>/send", methods=["POST"])
+def campaign_api_send(campaign_id):
+    if not _campaign_api_authorized():
+        return {"error": "unauthorized", "message": "Clé API absente ou invalide."}, 401
+    campaign = db.get_or_404(EmailCampaign, campaign_id)
+    data = request.get_json(silent=True) or {}
+    if campaign.status == "draft":
+        if data.get("confirm") is not True:
+            return {"error": "confirmation_required", "message": "Envoyez confirm=true pour confirmer explicitement."}, 400
+        _campaign_prepare_recipients(campaign)
+    result = _campaign_send_batch(campaign, 20) if campaign.status in {"sending", "partial"} else {"sent": 0, "failed": 0, "pending": 0}
+    return {"id": campaign.id, "status": campaign.status, "total": campaign.total_recipients,
+            "sent_total": campaign.sent_count, "failed_total": campaign.failed_count, **result}, 200
+
+
+@app.route("/api/v1/email-campaigns/<int:campaign_id>")
+def campaign_api_status(campaign_id):
+    if not _campaign_api_authorized():
+        return {"error": "unauthorized", "message": "Clé API absente ou invalide."}, 401
+    campaign = db.get_or_404(EmailCampaign, campaign_id)
+    pending = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
+    return {"id": campaign.id, "title": campaign.title, "status": campaign.status,
+            "total": campaign.total_recipients, "sent": campaign.sent_count,
+            "failed": campaign.failed_count, "pending": pending}, 200
 
 
 @app.route("/health")
