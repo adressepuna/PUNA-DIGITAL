@@ -9,10 +9,14 @@
  canvas.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=point(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false;last=null;}));
  $('clear-signature').addEventListener('click',()=>{ctx.clearRect(0,0,canvas.width,canvas.height);signed=false;hidden.value='';placeholder.hidden=false;status.textContent='En attente';});
- const photo=$('member-photo'),preview=$('photo-preview'),zoom=$('photo-zoom'),crop=document.createElement('canvas');crop.width=600;crop.height=600;
+ const photo=$('member-photo'),camera=$('camera-photo'),preview=$('photo-preview'),zoom=$('photo-zoom'),crop=document.createElement('canvas');crop.width=600;crop.height=600;
  let source=null,sourceUrl=null;
+ $('choose-photo').addEventListener('click',()=>photo.click());
+ $('take-photo').addEventListener('click',()=>camera.click());
+ function acceptPhoto(file){if(!file)return;if(file.size>10*1024*1024){photo.value='';camera.value='';alert('La photo dépasse la limite de 10 Mo.');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)){photo.value='';camera.value='';alert('Format accepté : JPG, PNG ou WEBP.');return;}const transfer=new DataTransfer();transfer.items.add(file);photo.files=transfer.files;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);source=new Image();source.onload=()=>{zoom.disabled=false;zoom.value='1';drawCrop();};source.onerror=()=>{photo.value='';alert('Impossible de lire cette photo.');};source.src=sourceUrl;}
  function drawCrop(){if(!source)return;const w=source.naturalWidth,h=source.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1),sw=600/scale,sh=600/scale,cx=crop.getContext('2d');cx.clearRect(0,0,600,600);cx.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh,0,0,600,600);const im=document.createElement('img');im.alt='Aperçu de la photo recadrée';im.src=crop.toDataURL('image/jpeg',.88);preview.replaceChildren(im);}
- photo.addEventListener('change',()=>{const f=photo.files[0];if(!f)return;if(f.size>10*1024*1024){photo.value='';alert('La photo dépasse la limite de 10 Mo.');return;}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){photo.value='';alert('Format accepté : JPG, PNG ou WEBP.');return;}if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(f);source=new Image();source.onload=()=>{zoom.disabled=false;zoom.value='1';drawCrop();};source.onerror=()=>{photo.value='';alert('Impossible de lire cette photo.');};source.src=sourceUrl;});
+ photo.addEventListener('change',()=>acceptPhoto(photo.files[0]));
+ camera.addEventListener('change',()=>acceptPhoto(camera.files[0]));
  zoom.addEventListener('input',drawCrop);
  const province=$('province-select'),capital=$('capital-field'),districtWrap=$('district-wrap'),district=$('district-select'),territoryWrap=$('territory-wrap'),territory=$('territory-select'),communeWrap=$('commune-wrap'),commune=$('commune-select');
  let geo=null;
