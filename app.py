@@ -149,6 +149,32 @@ class ContributionRequest(db.Model):
     provider_transaction=db.Column(db.String(120))
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
 
+class ApplicationSetting(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    value = db.Column(db.String(160), nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+TARIFF_DEFAULTS = {
+    "card_simple_amount": "10000", "card_simple_currency": "CDF",
+    "card_vip_amount": "10", "card_vip_currency": "USD",
+    "card_honorary_amount": "100", "card_honorary_currency": "USD",
+    "dues_simple_amount": "1", "dues_simple_currency": "USD",
+    "dues_vip_amount": "10", "dues_vip_currency": "USD",
+    "dues_honorary_amount": "100", "dues_honorary_currency": "USD",
+}
+
+
+def _setting_value(key):
+    setting = ApplicationSetting.query.filter_by(key=key).first()
+    return setting.value if setting else TARIFF_DEFAULTS[key]
+
+
+def _tariff_settings():
+    return {key: _setting_value(key) for key in TARIFF_DEFAULTS}
+
+
 class MemberAccount(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     member_reference = db.Column(db.String(24), unique=True, nullable=False, index=True)
@@ -206,6 +232,10 @@ def _notify_members_with_publication_access(title):
 
 with app.app_context():
     db.create_all()
+    for key, value in TARIFF_DEFAULTS.items():
+        if ApplicationSetting.query.filter_by(key=key).first() is None:
+            db.session.add(ApplicationSetting(key=key, value=value))
+    db.session.commit()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
     account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
     if "last_seen_at" not in account_columns:
@@ -571,6 +601,40 @@ def manage_contributions():
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     return render_template("contributions_admin.html", contributions=contributions)
+
+@app.route("/parametres/tarifs", methods=["GET", "POST"])
+@admin_required
+def manage_tariffs():
+    if request.method == "POST":
+        updates = {}
+        for key in TARIFF_DEFAULTS:
+            raw = request.form.get(key, "").strip().replace(",", ".")
+            currency = request.form.get(key.replace("_amount", "_currency"), "").strip().upper()
+            if key.endswith("_amount"):
+                try:
+                    amount = Decimal(raw)
+                except (InvalidOperation, TypeError):
+                    amount = Decimal("-1")
+                if amount <= 0 or amount > Decimal("999999999"):
+                    flash("Chaque montant doit être un nombre positif valide.", "error")
+                    return render_template("tariffs_admin.html", tariffs=_tariff_settings()), 400
+                updates[key] = str(amount.normalize())
+            elif currency not in {"USD", "CDF"}:
+                flash("Devise non autorisée. Choisissez USD ou CDF.", "error")
+                return render_template("tariffs_admin.html", tariffs=_tariff_settings()), 400
+            else:
+                updates[key] = currency
+        for key, value in updates.items():
+            setting = ApplicationSetting.query.filter_by(key=key).first()
+            if setting is None:
+                db.session.add(ApplicationSetting(key=key, value=value))
+            else:
+                setting.value = value
+        db.session.commit()
+        flash("La grille tarifaire a été enregistrée.", "success")
+        return redirect(url_for("manage_tariffs"))
+    return render_template("tariffs_admin.html", tariffs=_tariff_settings())
+
 
 @app.route("/health")
 def healthcheck():
