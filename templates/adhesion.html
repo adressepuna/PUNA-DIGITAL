@@ -9,6 +9,7 @@
     <p>Formulaire officiel de demande d’adhésion · Secrétariat général</p>
   </header>
   {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+  <div class="puna-download-blank"><strong>Besoin d’une fiche vierge ?</strong><a href="{{ url_for('adhesion_blank_pdf') }}">Télécharger en PDF</a><a href="{{ url_for('adhesion_blank_png') }}">Télécharger en image</a></div>
   <form method="post" enctype="multipart/form-data" class="public-form premium-form puna-electronic-form" id="puna-membership-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="puna-form-section">
@@ -39,7 +40,7 @@
         <label id="commune-wrap" hidden><span id="commune-label-text">Commune / secteur / chefferie</span> <em>*</em><select id="commune-select" name="commune" data-selected="{{ data.get('commune','')|e }}"><option value="">Choisir la commune</option></select></label>
         <label class="puna-address-full">Adresse physique <em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Quartier, avenue, numéro, référence"></label>
         <label>Téléphone <em>*</em><input type="tel" name="phone" required maxlength="40" value="{{ data.get('phone','') }}" placeholder="+243…" autocomplete="tel"></label>
-        <label>E-mail<input type="email" name="email" maxlength="180" value="{{ data.get('email','') }}" autocomplete="email"></label>
+        <label>Adresse e-mail <em>*</em><input type="email" name="email" required maxlength="180" value="{{ data.get('email','') }}" autocomplete="email" placeholder="Votre adresse e-mail pour les notifications"></label>
       </div>
       <p class="puna-data-note">Référentiel administratif embarqué : les listes restent disponibles en mode local, sans Internet.</p>
     </div>
@@ -64,10 +65,14 @@
       <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
       {% if turnstile_site_key %}<p class="puna-captcha-label">Vérifiez que vous n’êtes pas un robot pour sécuriser votre demande.</p><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">La vérification anti-robot doit être configurée par le Secrétariat technique avant toute adhésion en production.</p>{% endif %}
     </div>
+    <div class="puna-export-actions"><p>Vous pouvez conserver une copie de votre fiche avant de la transmettre.</p><button type="submit" formaction="{{ url_for('adhesion_export_filled', format='pdf') }}" formtarget="_blank" class="puna-export-button">Télécharger ma fiche remplie en PDF</button><button type="submit" formaction="{{ url_for('adhesion_export_filled', format='png') }}" formtarget="_blank" class="puna-export-button">Télécharger ma fiche remplie en image</button></div>
     <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
   </form>
 </section>
 <style>
+.puna-download-blank,.puna-export-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 auto 20px;padding:16px;border:1px solid #e1e7f1;border-radius:14px;background:#fbfcff;color:#20396f;font-size:12px}
+.puna-download-blank a,.puna-export-button{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#173b91;font-weight:700;text-decoration:none;cursor:pointer}
+.puna-export-actions{margin-top:20px}.puna-export-actions p{width:100%;margin:0}
 .puna-photo-crop-reset{border:0;background:transparent;color:#2449a1;text-decoration:underline;text-underline-offset:3px;font-size:10px;font-weight:700;cursor:pointer;padding:3px 0;justify-self:start}
 .puna-photo-crop-reset:disabled{opacity:.45;cursor:not-allowed}
 .puna-captcha-label{margin:0 0 9px;color:#30436c;font-size:11px;font-weight:700}
