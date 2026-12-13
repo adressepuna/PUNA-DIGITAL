@@ -1236,7 +1236,7 @@ def cotisation():
         phone=request.form.get("payer_phone","").strip()
         try: amount=Decimal(request.form.get("amount","0")).quantize(Decimal("0.01"))
         except (InvalidOperation,TypeError): amount=Decimal("0")
-        if not member_ref or not phone or amount<=0 or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
+        if not member_ref or len(phone)>40 or not phone or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"} or method not in {"mpesa","airtel_money","orange_money","bank","card"}:
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
             return render_template("cotisation.html"),400
         member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
@@ -1436,6 +1436,46 @@ def finances_module():
         }
     contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
     return render_template("module.html",module="finances",title="Finances & trésorerie",description="Registre des recettes et dépenses, distinct des paiements en attente de confirmation.",entries=entries,totals=totals,contributions=contributions)
+
+@app.route("/finances/cotisations", methods=["GET", "POST"])
+@role_required("super_admin", "finances")
+def gestion_cotisations():
+    if request.method == "POST":
+        reference = request.form.get("reference", "").strip().upper()
+        transaction = request.form.get("provider_transaction", "").strip()[:120]
+        contribution = ContributionRequest.query.filter_by(reference=reference).with_for_update().first_or_404()
+        if contribution.status != "pending":
+            flash("Cette demande a déjà été traitée. Aucune seconde écriture comptable n’a été créée.", "error")
+            return redirect(url_for("gestion_cotisations"))
+        if not transaction:
+            flash("La référence de transaction vérifiée auprès de l’opérateur ou de la banque est obligatoire.", "error")
+            return redirect(url_for("gestion_cotisations"))
+        member = MembershipApplication.query.filter_by(reference=contribution.member_reference, status="approved").first()
+        if not member:
+            flash("Le membre associé est introuvable ou son adhésion n’est plus active. Vérification manuelle requise.", "error")
+            return redirect(url_for("gestion_cotisations"))
+        contribution.status = "confirmed"
+        contribution.provider_transaction = transaction
+        entry = FinanceEntry(
+            entry_type="income",
+            category="Cotisation membre",
+            description=f"Cotisation confirmée pour {member.last_name} {member.first_name}",
+            amount=contribution.amount,
+            currency=contribution.currency,
+            reference=f"COTISATION-{contribution.reference}"
+        )
+        db.session.add(entry)
+        db.session.flush()
+        _audit("confirmation cotisation", "cotisation", contribution.id,
+               f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
+        db.session.commit()
+        receipt_sent = _send_contribution_receipt(contribution, member)
+        flash("Cotisation confirmée et enregistrée en recettes." + (" Reçu envoyé par e-mail." if receipt_sent else " Le reçu n’a pas pu être envoyé par e-mail; la confirmation reste enregistrée."), "success")
+        return redirect(url_for("gestion_cotisations"))
+    contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(300).all()
+    return render_template("module.html", module="contribution_review", title="Vérification des cotisations",
+        description="Confirmez uniquement les paiements dont la transaction a été vérifiée auprès de l’opérateur ou de la banque.",
+        contributions=contributions)
 
 @app.route("/administration",methods=["GET","POST"])
 @admin_required
