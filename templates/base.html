@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PUNA DIGITAL{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div><strong>PUNA</strong><span>DIGITAL</span></div>
+    </div>
+    <div class="side-caption">ESPACE DE GESTION</div>
+    <nav>
+      <a class="{{ 'active' if request.path == '/' else '' }}" href="/"> <span>▦</span> Tableau de bord</a>
+      <div class="side-caption nav-caption">ORGANISATION</div>
+      <a href="/structures"><span>⌘</span> Structures</a>
+      <a href="/membres"><span>♙</span> Membres</a>
+      <a href="/responsables"><span>♧</span> Responsables</a>
+      <div class="side-caption nav-caption">ACTIVITÉS & RESSOURCES</div>
+      <a href="/activites"><span>◷</span> Activités</a>
+      <a href="/actualites"><span>▤</span> Actualités</a>
+      <a href="/documents"><span>▱</span> Documents</a>
+      <a href="/finances"><span>◈</span> Finances</a>
+      <div class="side-caption nav-caption">SYSTÈME</div>
+      <a href="/administration"><span>⚙</span> Administration</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="secure-dot"></div>
+      <div><b>Mode démonstration</b><small>Aucune donnée réelle</small></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">PUNA <span>/</span> Espace numérique</div>
+      <div class="top-actions"><span class="env-tag">VERSION 1.0 · TEST</span><div class="avatar">AD</div></div>
+    </header>
+    {% block content %}{% endblock %}
+    <footer>© 2026 PUNA – Parti de l’Unité Nationale <span>Plateforme institutionnelle · Version de démonstration</span></footer>
+  </main>
+</div>
+</body>
+</html>
