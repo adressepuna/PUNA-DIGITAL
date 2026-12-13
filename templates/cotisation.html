@@ -20,19 +20,36 @@
       <div class="form-grid">
         <label>Montant de la cotisation <em>*</em><input name="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required placeholder="Ex. 1.00"></label>
         <label>Devise <em>*</em><select name="currency" required><option value="USD">Dollar américain (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>
-        <label class="full-field">Téléphone du payeur <em>*</em><input type="tel" name="payer_phone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+243 000 000 000"><small>Ce numéro sert à identifier le payeur. Aucun débit automatique n’est effectué.</small></label>
+        <label class="full-field">Téléphone du payeur <em>*</em><input type="tel" name="payer_phone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+243 000 000 000"><small>Pour Mobile Money, utilisez le numéro associé au compte opérateur. Le débit n’est initié qu’après votre action de confirmation.</small></label>
       </div>
       <div class="payment-method-heading">Canal de paiement souhaité <em>*</em></div>
       <div class="payment-method-grid">
-        <label class="payment-method"><input type="radio" name="method" value="mpesa" required><span class="method-symbol">M</span><span><b>M-Pesa</b><small>Demande enregistrée uniquement</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="mpesa" required><span class="method-symbol">M</span><span><b>M-Pesa</b><small>{% if malipo_enabled %}Paiement via Malipo après confirmation{% else %}Prestataire à configurer{% endif %}</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>Demande enregistrée uniquement</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="orange_money"><span class="method-symbol">O</span><span><b>Orange Money</b><small>Demande enregistrée uniquement</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="bank"><span class="method-symbol">B</span><span><b>Virement bancaire</b><small>Coordonnées à confirmer</small></span></label>
-        <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Service non connecté</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Visa / Mastercard · portail sécurisé du prestataire</small></span></label>
       </div>
     </section>
-    <div class="payment-disclaimer"><b>Information importante</b><p>Les passerelles M-Pesa, Airtel Money, Orange Money, banque et carte bancaire ne sont pas encore connectées. Cette demande n’effectue aucun débit et ne constitue pas une preuve de paiement.</p></div>
+    <div class="payment-disclaimer"><b>Information importante</b><p>{% if malipo_enabled %}Les paiements Mobile Money et cartes Visa / Mastercard sont proposés via la passerelle Malipo. La confirmation est effectuée côté serveur après vérification auprès du prestataire. {% else %}La passerelle automatique n’est pas encore activée sur ce serveur. Le formulaire enregistre une demande et aucun débit ne sera effectué tant que les identifiants du prestataire ne sont pas configurés. {% endif %} Le virement bancaire reste soumis à vérification manuelle. Ne communiquez jamais votre PIN ou votre CVV par message.</p></div>
     <div class="form-submit-row"><p>Vérifiez les informations avant l’envoi. Votre demande restera en attente de vérification par le service financier.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
   </form>
 </section>
+<script>
+(() => {
+  const form=document.getElementById('puna-payment-form');
+  if(!form) return;
+  const methods=[...form.querySelectorAll('input[name="method"]')];
+  function sync(){
+    const card=form.querySelector('input[name="method"]:checked')?.value==='card';
+    const amount=form.querySelector('[name="amount"]');
+    const currency=form.querySelector('[name="currency"]');
+    if(card){currency.value='USD';currency.disabled=true;amount.step='1';amount.min='1';}
+    else {currency.disabled=false;amount.step='0.01';amount.min='0.01';}
+  }
+  methods.forEach(input=>input.addEventListener('change',sync));
+  form.addEventListener('submit',()=>{form.querySelector('[name="currency"]').disabled=false;});
+  sync();
+})();
+</script>
 {% endblock %}

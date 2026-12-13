@@ -1,0 +1,19 @@
+{% extends "base_public.html" %}
+{% block title %}Paiement {{ card_brand }} sécurisé · PUNA{% endblock %}
+{% block content %}
+<section class="public-section form-page puna-membership">
+  <div class="section-kicker">PASSERELLE SÉCURISÉE · MALIPO / CYBERSOURCE</div>
+  <h1>Redirection vers {{ card_brand }}</h1>
+  <p class="form-intro">Votre session de paiement est prête. Les informations de carte seront saisies exclusivement sur le portail sécurisé du prestataire. PUNA ne reçoit pas votre numéro de carte ni votre CVV.</p>
+  <div class="reference-box">Référence PUNA : <strong>{{ reference }}</strong></div>
+  <form id="cybersource-form" method="post" action="{{ payment_url }}" class="public-form premium-form">
+    {% for name,value in params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <button class="btn-gold" type="submit">Ouvrir le paiement sécurisé {{ card_brand }} <span>→</span></button>
+  </form>
+  <p class="payment-security-note">Vérifiez que le navigateur affiche une adresse HTTPS du domaine CyberSource avant toute saisie de carte.</p>
+  <a class="btn-quiet" href="{{ status_url }}">Consulter le statut de cette demande</a>
+</section>
+<script>
+window.addEventListener('load',()=>{const form=document.getElementById('cybersource-form');if(form)form.submit();});
+</script>
+{% endblock %}
