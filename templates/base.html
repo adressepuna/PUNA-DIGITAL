@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
+  {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
   <script defer src="{{ url_for('static', filename='admin-navigation.js') }}"></script>
 </head>
 <body>
