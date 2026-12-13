@@ -38,14 +38,14 @@
  preview.addEventListener('pointerdown',e=>{if(!source)return;e.preventDefault();dragging=true;lastDrag={x:e.clientX,y:e.clientY};preview.setPointerCapture(e.pointerId);preview.classList.add('is-dragging');});
  preview.addEventListener('pointermove',e=>{if(!dragging||!source)return;const r=preview.getBoundingClientRect(),dx=e.clientX-lastDrag.x,dy=e.clientY-lastDrag.y;focalX=clamp(focalX-dx/Math.max(r.width,1)*2,-1,1);focalY=clamp(focalY-dy/Math.max(r.height,1)*2,-1,1);lastDrag={x:e.clientX,y:e.clientY};drawCrop();});
  ['pointerup','pointercancel','lostpointercapture'].forEach(name=>preview.addEventListener(name,()=>{dragging=false;lastDrag=null;preview.classList.remove('is-dragging');}));
- const province=$('province-select'),capital=$('capital-field'),districtWrap=$('district-wrap'),district=$('district-select');
+ const province=$('province-select'),capital=$('capital-field'),capitalWrap=$('capital-wrap'),districtWrap=$('district-wrap'),district=$('district-select');
  const territoryWrap=$('territory-wrap'),territory=$('territory-select'),communeWrap=$('commune-wrap'),commune=$('commune-select'),communeLabel=$('commune-label-text');
  let geo=null,restoring=true;const saved={province:province.dataset.selected||'',district:district.dataset.selected||'',territory:territory.dataset.selected||'',commune:commune.dataset.selected||''};
  const fill=(el,items,placeholder,selected='')=>{el.replaceChildren(new Option(placeholder,''));items.forEach(item=>{const value=typeof item==='string'?item:item.name;el.add(new Option(value,value,value===selected,value===selected));});};
  function clearGeo(){fill(district,[],'Choisir le district');fill(territory,[],'Choisir le territoire');fill(commune,[],'Choisir le niveau précédent');district.disabled=true;territory.disabled=true;commune.disabled=true;}
  province.addEventListener('change',()=>{
    if(!geo)return;const p=geo.provinces.find(x=>x.name===province.value),kin=province.value==='Kinshasa';capital.value=p?.capital||'';
-   districtWrap.hidden=!kin;territoryWrap.hidden=kin;communeWrap.hidden=!province.value;
+   capitalWrap.hidden=!province.value||kin;districtWrap.hidden=!kin;territoryWrap.hidden=kin;communeWrap.hidden=!province.value;
    district.required=kin;territory.required=Boolean(province.value)&&!kin;commune.required=Boolean(province.value);
    district.disabled=!kin;territory.disabled=kin||!p;commune.disabled=true;fill(commune,[],kin?'Choisir d’abord un district':'Choisir d’abord un territoire');
    if(kin){fill(district,Object.keys(geo.kinshasa.districts),'Sélectionner un district',restoring?saved.district:'');if(restoring&&saved.district)district.dispatchEvent(new Event('change'));else district.disabled=false;}
