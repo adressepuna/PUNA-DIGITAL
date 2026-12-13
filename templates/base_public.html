@@ -2,22 +2,31 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10213b">
+  <meta name="description" content="Plateforme institutionnelle du Parti de l’Unité Nationale (PUNA) en République démocratique du Congo.">
   <title>{% block title %}PUNA – Parti de l’Unité Nationale{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='membership.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='mobile-premium.css') }}">
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}"></script>
 </head>
 <body class="public-body">
 <header class="public-header">
-  <a class="public-brand" href="/"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
-  <button class="mobile-menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
-  <nav class="public-nav" id="public-navigation"><a href="#parti">Le parti</a><a href="#axes">Vision & identité</a><a href="#documents">Documents</a><a href="#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/cotisation">Cotisation</a><a href="#contact">Contact</a></nav>
+  <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
+  <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
+  <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="#parti">Le parti</a><a href="#axes">Vision & identité</a><a href="#documents">Documents</a><a href="#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/cotisation">Cotisation</a><a href="#contact">Contact</a></nav>
   <a class="header-cta" href="/adhesion">Adhérer en ligne <span>↗</span></a>
 </header>
-<main>
+<main id="contenu-principal">
 {% block content %}{% endblock %}
 </main>
-<footer class="public-footer"><div class="public-brand footer-brand"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></div><p>© 2026 PUNA – Parti de l’Unité Nationale. Tous droits réservés.</p><a href="/gestion">Espace de gestion</a></footer>
+<footer class="public-footer">
+  <div class="footer-brand public-brand"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></div>
+  <div class="footer-column"><h3>Navigation</h3><a href="/">Accueil</a><a href="/adhesion">Adhésion en ligne</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents institutionnels</a><a href="/#actualites">Actualités</a></div>
+  <div class="footer-column"><h3>Contact & services</h3><a href="mailto:punamail@gmail.com">Écrire au PUNA</a><a href="/gestion">Espace de gestion réservé</a><p>Les coordonnées et comptes sociaux officiels seront publiés après validation par le Secrétariat général.</p></div>
+  <div class="footer-bottom"><p>© 2026 PUNA – Parti de l’Unité Nationale. Tous droits réservés.</p><p>Plateforme numérique institutionnelle · RDC</p><p><a href="/#contact">Contact</a> · <a href="/gestion">Administration</a></p></div>
+</footer>
 </body></html>
