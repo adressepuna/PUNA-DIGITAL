@@ -470,3 +470,38 @@ def test_read_only_and_finance_roles_cannot_edit_or_archive_records():
         item = db.session.get(OrganizationalUnit, item_id)
         assert item.name == name
         assert item.active is True
+
+
+def test_audit_center_is_searchable_and_super_admin_only(monkeypatch):
+    import re, secrets
+    from werkzeug.security import generate_password_hash
+    from app import db, AuditLog, AdminUser
+    marker = "audit-" + secrets.token_hex(5)
+    finance_username = "finance-" + secrets.token_hex(4)
+    with app.app_context():
+        db.session.add(AuditLog(actor=marker, action="test audit", entity="test", entity_id="42",
+                                detail="Recherche vérifiable dans le journal"))
+        db.session.add(AdminUser(username=finance_username,
+            password_hash=generate_password_hash("Finance-Role-Test-2026!"),
+            role="finances", active=True))
+        db.session.commit()
+
+    monkeypatch.setenv("ADMIN_USERNAME", "audit-super-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Audit-Admin-Test-2026!"))
+    admin = app.test_client()
+    page = admin.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    admin.post("/connexion", data={"username":"audit-super-admin",
+        "password":"Audit-Admin-Test-2026!","csrf_token":token})
+    response = admin.get("/audit?q=" + marker)
+    assert response.status_code == 200
+    assert marker.encode() in response.data
+    assert b"Journal d’audit" in admin.get("/gestion").data
+
+    finance = app.test_client()
+    page = finance.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    login = finance.post("/connexion", data={"username":finance_username,
+        "password":"Finance-Role-Test-2026!","csrf_token":token})
+    assert login.status_code == 302
+    assert finance.get("/audit").status_code == 403
