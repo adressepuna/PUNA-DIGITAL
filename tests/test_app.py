@@ -563,6 +563,11 @@ def test_malipo_amount_units_follow_documented_currency_contract(monkeypatch):
     assert _malipo_amount_minor(Decimal("10.00"), "USD") == 10
     assert _malipo_amount_minor(Decimal("10.00"), "CDF") == 1000
     try:
+        _malipo_amount_minor(Decimal("10.50"), "USD")
+        assert False, "Fractional USD must be rejected"
+    except ValueError:
+        pass
+    try:
         _malipo_amount_minor(Decimal("10.00"), "EUR")
         assert False, "Unsupported currency must be rejected"
     except ValueError:
