@@ -21,6 +21,16 @@ app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=Fa
 CSRFProtect(app)
 db = SQLAlchemy(app)
 
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration")):
+        response.headers["Cache-Control"] = "no-store, private"
+    return response
+
 class MembershipApplication(db.Model):
     id=db.Column(db.Integer, primary_key=True)
     reference=db.Column(db.String(24), unique=True, nullable=False, index=True)
@@ -126,7 +136,13 @@ def admin_logout():
 
 @app.route("/health")
 def healthcheck():
-    return {"status": "ok", "service": "PUNA DIGITAL"}, 200
+    try:
+        db.session.execute(text("SELECT 1"))
+        return {"status": "ok", "service": "PUNA DIGITAL", "database": db.engine.dialect.name}, 200
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Health check: database unavailable")
+        return {"status": "error", "service": "PUNA DIGITAL", "database": "unavailable"}, 503
 
 @app.route("/")
 def public_home(): return render_template("public.html")
