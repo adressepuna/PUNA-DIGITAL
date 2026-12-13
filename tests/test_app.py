@@ -628,6 +628,7 @@ def test_electronic_membership_form_simplified_and_matete_geography(monkeypatch)
 
 
 def test_membership_blank_exports_and_filled_export_routes(monkeypatch):
+    import re
     monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
     monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
     monkeypatch.delenv("PORT", raising=False)
