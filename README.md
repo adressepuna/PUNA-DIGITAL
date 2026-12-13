@@ -39,7 +39,7 @@ Configurer également l’URL de rappel du prestataire vers :
 
 `https://VOTRE-DOMAINE-PUNA/webhooks/malipo`
 
-Le parcours est le suivant : le membre enregistre une demande, puis clique lui-même sur « Continuer vers le paiement sécurisé ». PUNA crée la charge Malipo avec une clé d’idempotence. Les paiements Mobile Money utilisent les réseaux `VODACOM_MPESA`, `AIRTEL_MONEY` et `ORANGE_MONEY`. Les cartes sont redirigées vers CyberSource ; aucun numéro de carte, CVV ou PIN n’est demandé ni stocké par PUNA. Le flux carte exige USD et un montant entier.
+Le parcours est le suivant : le membre enregistre une demande, puis clique lui-même sur « Continuer vers le paiement sécurisé ». PUNA crée la charge Malipo avec une clé d’idempotence. Les paiements Mobile Money utilisent les réseaux `VODACOM_MPESA`, `AIRTEL_MONEY` et `ORANGE_MONEY`. Les cartes Visa/Mastercard sont proposées via CyberSource hébergé lorsque le compte marchand a activé le rail carte ; aucun numéro de carte, CVV ou PIN n’est demandé ni stocké par PUNA. Le flux carte exige USD et un montant entier. Selon le contrat Malipo publié, les montants USD sont transmis en unités USD entières, tandis que les montants CDF sont transmis en unités mineures (ex. 1 000 = 10,00 CDF). Les charges CDF sont réservées aux clés sandbox ; en live, Malipo utilise USD.
 
 Une redirection du navigateur ne confirme jamais un paiement. Le webhook `POST /webhooks/malipo` vérifie la signature HMAC, sa fraîcheur et l’identifiant de l’événement, puis l’application relit la transaction auprès de l’API Malipo et contrôle son identifiant, son montant et sa devise avant de confirmer la cotisation et d’enregistrer une recette. Le membre reçoit alors une notification et un reçu PDF si SMTP est configuré.
 
