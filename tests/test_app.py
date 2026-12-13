@@ -248,3 +248,46 @@ def test_member_card_qr_verification_requires_valid_signature():
     assert response.status_code == 404
     invalid = client.get("/verification-carte/not-a-valid-token")
     assert invalid.status_code == 400
+
+
+def test_private_document_download_requires_document_module_permission():
+    import secrets
+    from app import db, PartyDocument
+    document_id = None
+    with app.app_context():
+        item = PartyDocument(
+            title="Document confidentiel " + secrets.token_hex(4),
+            category="Test", filename="confidentiel.pdf",
+            mimetype="application/pdf", file_data=b"%PDF-test",
+            is_public=False
+        )
+        db.session.add(item)
+        db.session.commit()
+        document_id = item.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-finances"
+        sess["admin_role"] = "finances"
+    assert client.get(f"/documents/{document_id}/telecharger").status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["admin_role"] = "communication"
+    assert client.get(f"/documents/{document_id}/telecharger").status_code == 200
+
+def test_dashboard_shows_rejected_and_pending_contribution_kpis(monkeypatch):
+    import re
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
+    client = app.test_client()
+    page = client.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    client.post("/connexion", data={
+        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
+    })
+    response = client.get("/gestion")
+    assert response.status_code == 200
+    assert "Demandes rejetées".encode() in response.data
+    assert "Cotisations à vérifier".encode() in response.data
