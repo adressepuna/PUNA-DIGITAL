@@ -1,45 +1,33 @@
-# PUNA DIGITAL — Version 1.0 (prototype)
+# PUNA DIGITAL — prototype évolutif
 
-Plateforme institutionnelle et administrative en cours de conception pour le Parti de l’Unité Nationale (PUNA), RDC.
+Plateforme institutionnelle et administrative du Parti de l’Unité Nationale (PUNA), RDC.
 
 ## Démarrage local
-1. Python 3.10+ requis.
-2. Créer un environnement : `python -m venv .venv`
-3. Activer l’environnement virtuel.
-4. Installer : `pip install -r requirements.txt`
-5. Lancer : `python app.py`
-6. Ouvrir : `http://127.0.0.1:5000`
+1. Python 3.10+.
+2. `python -m venv .venv` puis activer l’environnement.
+3. `pip install -r requirements.txt`.
+4. Définir `SECRET_KEY` dans l’environnement.
+5. `python app.py`, puis ouvrir `http://127.0.0.1:5000`.
 
-## Déploiement Railway
-1. Créer un projet Railway et choisir **Deploy from GitHub repo**.
-2. Sélectionner `adressepuna/PUNA-DIGITAL`, branche `main`.
-3. Railway détectera Python et installera `requirements.txt`.
-4. La commande de démarrage est définie dans le fichier `Procfile`.
-5. Ajouter une variable `SECRET_KEY` avec une valeur longue et aléatoire.
-6. Ajouter PostgreSQL au projet Railway lorsque la couche de données sera activée.
+La base utilise SQLite par défaut en local. Pour PostgreSQL, définir `DATABASE_URL` avec l’URL fournie par l’hébergeur. Le schéma initial est créé au démarrage ; prévoir des migrations versionnées avant une exploitation durable.
 
-Important : cette V1 ne connecte pas encore les modules à PostgreSQL. La variable `DATABASE_URL` et le service PostgreSQL seront raccordés lors de la prochaine étape, après validation des règles et documents officiels.
+## Parcours en ligne ajoutés
+- `/adhesion` : formulaire public de demande d’adhésion ; les demandes sont enregistrées avec une référence et un statut initial « pending ».
+- `/cotisation` : demande de paiement réservée aux références d’adhésion validées ; les demandes sont enregistrées « pending ».
+- Les formulaires collectent un minimum de données et affichent un consentement explicite.
+- Une demande ne vaut pas admission et une demande de paiement ne vaut pas paiement confirmé.
+
+## Limites à lever avant exploitation réelle
+- Les passerelles M-Pesa, Airtel Money, Orange Money, banque et carte bancaire ne sont pas encore connectées. Les options affichées enregistrent une intention ; elles ne déclenchent aucun débit.
+- Aucun espace d'administration authentifié, validation d'adhésion, rapprochement de paiement, carte de membre, reçu comptable ni audit complet n'est encore activé. Ne pas utiliser le prototype pour gérer des dossiers réels avant ces étapes.
+- Ajouter authentification forte, permissions par rôle, protection CSRF, migrations, sauvegardes, chiffrement des données sensibles, journal d'audit et politique de conservation avant mise en production.
+- Les portraits officiels du fondateur Jean Didier Bolikango et de l'Autorité morale Élysé Bokumwana Maposo restent à intégrer à partir des deux fichiers originaux validés ; ne pas remplacer par des visages extraits d'affiches ou des images trouvées sur Internet.
+- Les montants et règles métier doivent être relus avec la version actuelle des textes et les décisions en vigueur du parti. Ne pas extrapoler les montants en francs congolais sans taux officiel approuvé.
+
+## Sécurité
+L'appartenance politique est une donnée personnelle particulièrement sensible. Collecter uniquement les informations strictement nécessaires, limiter les accès par fonction, protéger les données au repos et en transit, et définir une durée de conservation. Ne jamais versionner `.env`, mots de passe ou clés API.
+
+Adresse institutionnelle prévue : `punamail@gmail.com` (boîte à créer et administrer par le parti).
 
 ## Tests
 `pytest -q`
-
-## État de cette version
-- Page publique responsive avec menu mobile, pied de page et animations sobres.
-- Carrousel de revue de presse avec contrôles et défilement automatique.
-- Espace médias préparé pour les comptes Facebook/YouTube officiels à confirmer.
-- Tableau de bord et huit espaces fonctionnels préparés.
-- Données uniquement démonstratives ; aucun formulaire ne collecte de données personnelles.
-- Aucune authentification ni base de données métier activée.
-- Les articles externes sont identifiés comme revue de presse, pas comme publications officielles du PUNA.
-
-## Prochaines étapes
-1. Intégrer les sept documents officiels du PUNA.
-2. Valider les niveaux hiérarchiques et les rôles à partir des textes.
-3. Concevoir le modèle de données PostgreSQL.
-4. Ajouter authentification sécurisée, permissions, journal d’audit et tests.
-5. Activer les fonctions de gestion après validation.
-
-## Sécurité et confidentialité
-Ne pas utiliser cette version pour enregistrer de vrais membres. L’appartenance politique est une donnée personnelle particulièrement sensible. La collecte future devra être limitée au strict nécessaire, justifiée, protégée, avec accès par rôle et durée de conservation définie. Ne jamais versionner de mots de passe, clés API ou fichiers `.env`.
-
-Adresse institutionnelle prévue : `punamail@gmail.com` (boîte à créer et contrôler par le parti).
