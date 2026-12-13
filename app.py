@@ -1,10 +1,10 @@
 import os, secrets, base64, re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from flask import Flask, flash, redirect, render_template, request, url_for, session
+from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
 from functools import wraps
 from urllib.parse import urlparse
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
@@ -27,7 +27,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration")):
+    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
@@ -72,6 +72,33 @@ class ContributionRequest(db.Model):
     provider_transaction=db.Column(db.String(120))
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
 
+class MemberAccount(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    member_reference = db.Column(db.String(24), unique=True, nullable=False, index=True)
+    username = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    must_change_password = db.Column(db.Boolean, nullable=False, default=True)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class MemberPermission(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey("member_account.id", ondelete="CASCADE"), unique=True, nullable=False)
+    can_view_profile = db.Column(db.Boolean, nullable=False, default=True)
+    can_view_contributions = db.Column(db.Boolean, nullable=False, default=True)
+    can_view_publications = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class MemberPublication(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(180), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(60), nullable=False, default="Information")
+    published_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    is_published = db.Column(db.Boolean, nullable=False, default=False)
+
+
 with app.app_context():
     db.create_all()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
@@ -96,6 +123,70 @@ def admin_required(view):
             return redirect(url_for("admin_login", next=request.path))
         return view(*args, **kwargs)
     return wrapped
+
+def _member_account_for(member, create=False):
+    account = MemberAccount.query.filter_by(member_reference=member.reference).first()
+    if account is None and create and member.status == "approved" and member.member_number:
+        account = MemberAccount(
+            member_reference=member.reference,
+            username=member.member_number,
+            password_hash=generate_password_hash("PUNA"),
+            must_change_password=True,
+            active=True,
+        )
+        db.session.add(account)
+        db.session.flush()
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+    elif account is not None and MemberPermission.query.filter_by(account_id=account.id).first() is None:
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+    return account
+
+
+def _current_member_account():
+    account_id = session.get("member_account_id")
+    if not account_id:
+        return None
+    account = db.session.get(MemberAccount, account_id)
+    if not account or not account.active:
+        session.pop("member_account_id", None)
+        return None
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first()
+    if not member:
+        session.pop("member_account_id", None)
+        return None
+    return account
+
+
+def member_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        account = _current_member_account()
+        if account is None:
+            return redirect(url_for("member_login", next=request.path))
+        if account.must_change_password and request.endpoint != "member_change_password":
+            return redirect(url_for("member_change_password"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def member_permission_required(permission_name):
+    def decorator(view):
+        @wraps(view)
+        @member_required
+        def wrapped(*args, **kwargs):
+            account = _current_member_account()
+            permissions = MemberPermission.query.filter_by(account_id=account.id).first()
+            if not permissions:
+                permissions = MemberPermission(account_id=account.id)
+                db.session.add(permissions)
+                db.session.commit()
+            if not getattr(permissions, permission_name, False):
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
 
 
 @app.route("/connexion", methods=["GET", "POST"])
@@ -132,6 +223,81 @@ def admin_logout():
     session.clear()
     flash("Vous êtes déconnecté de l’espace de gestion.", "success")
     return redirect(url_for("admin_login"))
+
+
+@app.route("/espace-membre/connexion", methods=["GET", "POST"])
+def member_login():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        account = MemberAccount.query.filter_by(username=username, active=True).first()
+        member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first() if account else None
+        if account and member and check_password_hash(account.password_hash, password):
+            session.clear()
+            session["member_account_id"] = account.id
+            session.permanent = True
+            if account.must_change_password:
+                return redirect(url_for("member_change_password"))
+            return redirect(url_for("member_portal"))
+        flash("Identifiant ou mot de passe incorrect, ou adhésion non validée.", "error")
+    return render_template("member_login.html")
+
+
+@app.route("/espace-membre/deconnexion", methods=["POST"])
+@member_required
+def member_logout():
+    session.clear()
+    flash("Vous êtes déconnecté de votre espace membre.", "success")
+    return redirect(url_for("member_login"))
+
+
+@app.route("/espace-membre/mot-de-passe", methods=["GET", "POST"])
+@member_required
+def member_change_password():
+    account = _current_member_account()
+    if request.method == "POST":
+        new_password = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(new_password) < 10:
+            flash("Choisissez un mot de passe d’au moins 10 caractères.", "error")
+        elif new_password == "PUNA":
+            flash("Le mot de passe provisoire ne peut pas être conservé.", "error")
+        elif new_password != confirm:
+            flash("Les deux mots de passe ne correspondent pas.", "error")
+        else:
+            account.password_hash = generate_password_hash(new_password)
+            account.must_change_password = False
+            db.session.commit()
+            flash("Votre mot de passe personnel a été enregistré.", "success")
+            return redirect(url_for("member_portal"))
+    return render_template("member_change_password.html", must_change=account.must_change_password)
+
+
+@app.route("/espace-membre")
+@member_required
+def member_portal():
+    account = _current_member_account()
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first_or_404()
+    permissions = MemberPermission.query.filter_by(account_id=account.id).first()
+    contributions = ContributionRequest.query.filter_by(member_reference=member.reference).order_by(ContributionRequest.created_at.desc()).all() if permissions and permissions.can_view_contributions else []
+    publications = MemberPublication.query.filter_by(is_published=True).order_by(MemberPublication.published_at.desc()).all() if permissions and permissions.can_view_publications else []
+    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications)
+
+
+@app.route("/membres/<reference>/autorisations", methods=["GET", "POST"])
+@admin_required
+def member_permissions_admin(reference):
+    member = MembershipApplication.query.filter_by(reference=reference, status="approved").first_or_404()
+    account = _member_account_for(member, create=True)
+    permissions = MemberPermission.query.filter_by(account_id=account.id).first()
+    if request.method == "POST":
+        permissions.can_view_profile = request.form.get("can_view_profile") == "on"
+        permissions.can_view_contributions = request.form.get("can_view_contributions") == "on"
+        permissions.can_view_publications = request.form.get("can_view_publications") == "on"
+        db.session.commit()
+        flash("Les autorisations personnelles du membre ont été mises à jour.", "success")
+        return redirect(url_for("member_permissions_admin", reference=reference))
+    return render_template("member_permissions_admin.html", member=member, account=account, permissions=permissions)
 
 
 @app.route("/health")
@@ -230,7 +396,9 @@ def gestion_membres():
             if not member.member_number:
                 member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
             member.review_note=""
-            flash(f"Adhésion validée. Numéro de membre : {member.member_number}","success")
+            db.session.flush()
+            account = _member_account_for(member, create=True)
+            flash(f"Adhésion validée. Identifiant membre : {account.username} · Mot de passe provisoire : PUNA. Le membre devra le changer à sa première connexion.", "success")
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
