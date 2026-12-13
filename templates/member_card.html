@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Carte de membre · {{ member.member_number }}{% endblock %}
+{% block content %}
+<section class="member-card-page">
+ <div class="card-page-toolbar"><div><div class="eyebrow">DOCUMENT ADMINISTRATIF</div><h1>Carte de membre PUNA</h1><p>Vérifiez l’identité et le numéro avant impression.</p></div><button class="btn-primary" type="button" onclick="window.print()">Imprimer la carte</button></div>
+ <article class="puna-id-card">
+  <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>PARTI DE L’UNITÉ NATIONALE</strong><small>CARTE OFFICIELLE DE MEMBRE</small></div><span>RDC</span></header>
+  <div class="id-card-main">{% if photo_uri %}<img class="id-card-photo" src="{{ photo_uri }}" alt="Photo du membre">{% else %}<div class="id-card-photo id-photo-empty">PHOTO</div>{% endif %}
+   <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>NOM</small><b>{{ member.last_name }} {{ member.post_nom or '' }}</b><small>POST-NOM & PRÉNOM</small><b>{{ member.first_name }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b><small>PROVINCE</small><b>{{ member.province }}</b></div>
+  </div>
+  <footer><span>Statut : MEMBRE EFFECTIF</span><span>Émise le {{ member.reviewed_at.strftime('%d/%m/%Y') if member.reviewed_at else '—' }}</span></footer>
+ </article>
+ <p class="card-print-note">Cette carte est un aperçu imprimable. Elle ne remplace pas une carte sécurisée avec validation et signature des autorités habilitées.</p>
+</section>
+{% endblock %}
