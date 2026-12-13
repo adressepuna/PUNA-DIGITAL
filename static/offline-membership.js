@@ -102,6 +102,7 @@
   }
   form.addEventListener('submit', async event => {
     if (form.dataset.punaPreparingPhoto === '1') return;
+    if (event.submitter && (event.submitter.formAction || '').includes('/adhesion/export/')) return;
     if (navigator.onLine) return;
     event.preventDefault();
     try { await queueForm(); } catch (_) { alert('Impossible de chiffrer et conserver cette demande.'); }
