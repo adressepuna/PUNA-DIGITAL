@@ -300,6 +300,35 @@ def member_permissions_admin(reference):
     return render_template("member_permissions_admin.html", member=member, account=account, permissions=permissions)
 
 
+@app.route("/publications-membres", methods=["GET", "POST"])
+@admin_required
+def manage_member_publications():
+    if request.method == "POST":
+        action = request.form.get("action", "create")
+        if action == "toggle":
+            publication = db.session.get(MemberPublication, request.form.get("publication_id", type=int))
+            if not publication:
+                abort(404)
+            publication.is_published = not publication.is_published
+            db.session.commit()
+            flash("Statut de publication mis à jour.", "success")
+            return redirect(url_for("manage_member_publications"))
+        title = request.form.get("title", "").strip()
+        content = request.form.get("content", "").strip()
+        category = request.form.get("category", "Information").strip()[:60] or "Information"
+        if not title or not content:
+            flash("Le titre et le contenu sont obligatoires.", "error")
+        else:
+            publication = MemberPublication(title=title[:180], content=content, category=category,
+                                            is_published=request.form.get("is_published") == "on")
+            db.session.add(publication)
+            db.session.commit()
+            flash("Publication enregistrée.", "success")
+            return redirect(url_for("manage_member_publications"))
+    publications = MemberPublication.query.order_by(MemberPublication.published_at.desc()).all()
+    return render_template("member_publications_admin.html", publications=publications)
+
+
 @app.route("/health")
 def healthcheck():
     try:
