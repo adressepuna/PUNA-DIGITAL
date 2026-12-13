@@ -60,3 +60,62 @@ def test_private_pages_are_not_cached():
     client = app.test_client()
     response = client.get("/connexion")
     assert response.headers["Cache-Control"] == "no-store, private"
+
+def test_member_first_login_requires_password_change_and_permissions(monkeypatch):
+    import re
+    import secrets
+    from app import db, MembershipApplication, MemberAccount, MemberPermission
+    from werkzeug.security import generate_password_hash
+    suffix = secrets.token_hex(5).upper()
+    reference = "PUNA-" + suffix
+    member_number = "PUNA-M-TEST-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=reference, first_name="Test", last_name="Membre",
+            email="", phone="+243000000000", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number=member_number
+        )
+        db.session.add(member)
+        db.session.flush()
+        account = MemberAccount(
+            member_reference=reference, username=member_number,
+            password_hash=generate_password_hash("PUNA"),
+            must_change_password=True, active=True
+        )
+        db.session.add(account)
+        db.session.flush()
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+        account_id = account.id
+
+    client = app.test_client()
+    page = client.get("/espace-membre/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/espace-membre/connexion", data={
+        "username": member_number, "password": "PUNA", "csrf_token": token
+    })
+    assert response.status_code == 302
+    assert "/espace-membre/mot-de-passe" in response.headers["Location"]
+
+    page = client.get("/espace-membre/mot-de-passe")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/espace-membre/mot-de-passe", data={
+        "new_password": "MonNouveauMotDePasse2026!",
+        "confirm_password": "MonNouveauMotDePasse2026!",
+        "csrf_token": token
+    })
+    assert response.status_code == 302
+    response = client.get("/espace-membre")
+    assert response.status_code == 200
+    assert b"Mon identifiant" in response.data
+    assert b"Test" in response.data
+
+    with app.app_context():
+        permissions = MemberPermission.query.filter_by(account_id=account_id).first()
+        permissions.can_view_profile = False
+        db.session.commit()
+    response = client.get("/espace-membre")
+    assert response.status_code == 200
+    assert b"Ma fiche de membre" not in response.data
+    assert b"Test" not in response.data
