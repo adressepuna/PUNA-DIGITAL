@@ -1162,12 +1162,30 @@ def cotisation():
 def dashboard():
     stats=[
       {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
-      {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Validation par service habilité"},
+      {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Adhésions validées"},
       {"label":"Dossiers en attente","value":str(MembershipApplication.query.filter_by(status="pending").count()),"note":"À examiner par le secrétariat"},
-      {"label":"Demandes de cotisation","value":str(ContributionRequest.query.count()),"note":"Aucune confirmation automatique"},
-      {"label":"Documents officiels","value":"0","note":"Aucun document publié pour le moment"}]
-    modules=[("account-tree","Structures","Organisation nationale et provinciale","structures"),("users","Membres","Dossiers, statut et cartes de membre","membres"),("landmark","Responsables","Fonctions et mandats officiels","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Suivi administratif des recettes et dépenses","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
-    return render_template("dashboard.html",stats=stats,modules=modules)
+      {"label":"Structures enregistrées","value":str(OrganizationalUnit.query.count()),"note":"Unités de l’organisation"},
+      {"label":"Responsables","value":str(PartyOfficial.query.filter_by(active=True).count()),"note":"Mandats actifs enregistrés"},
+      {"label":"Activités planifiées","value":str(PartyEvent.query.count()),"note":"Réunions et événements"},
+      {"label":"Actualités publiées","value":str(PartyNews.query.filter_by(is_published=True).count()),"note":"Communications visibles"},
+      {"label":"Documents institutionnels","value":str(PartyDocument.query.count()),"note":"Fichiers du référentiel"}]
+    modules=[("account-tree","Structures","Organisation nationale et territoriale","structures"),("users","Membres","Dossiers, statuts et cartes de membre","membres"),("landmark","Responsables","Fonctions, mandats et représentation","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Recettes, dépenses et cotisations","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
+    month_labels=[]; month_counts=[]
+    today=datetime.now(timezone.utc)
+    for offset in range(5,-1,-1):
+        year=today.year; month=today.month-offset
+        while month<=0: year-=1; month+=12
+        while month>12: year+=1; month-=12
+        month_labels.append(f"{month:02d}/{year}")
+        month_counts.append(MembershipApplication.query.filter(db.extract("year",MembershipApplication.created_at)==year,db.extract("month",MembershipApplication.created_at)==month).count())
+    upcoming_events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(5).all()
+    recent_news=PartyNews.query.order_by(PartyNews.created_at.desc()).limit(5).all()
+    finance_summary={}
+    for currency in ("CDF","USD"):
+        finance_summary[currency]={
+          "income":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar() or 0),
+          "expense":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar() or 0)}
+    return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,finance_summary=finance_summary)
 
 def _audit(action,entity,entity_id=None,detail=""):
     db.session.add(AuditLog(actor=session.get("admin_username","admin"),action=action,entity=entity,entity_id=str(entity_id or ""),detail=(detail or "")[:500]))
