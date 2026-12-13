@@ -9,6 +9,6 @@
   {% if email_sent %}<p class="puna-mail-success">Un accusé de réception et votre fiche PDF viennent d’être envoyés à votre adresse e-mail.</p>{% else %}<p class="puna-mail-warning">Votre demande est enregistrée, mais l’e-mail n’a pas pu être envoyé. Le secrétariat doit vérifier la configuration de la messagerie.</p>{% endif %}
   <p>Conservez votre référence. Elle vous permettra de suivre votre dossier depuis la plateforme.</p>
   <a class="btn-gold" href="{{ url_for('suivi_demande') }}">Suivre ma demande</a>
-  <a class="puna-secondary-link" href="{{ url_for('index') }}">Retour à l’accueil</a>
+  <a class="puna-secondary-link" href="{{ url_for('public_home') }}">Retour à l’accueil</a>
 </section>
 {% endblock %}
