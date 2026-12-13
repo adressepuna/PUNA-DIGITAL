@@ -1,5 +1,12 @@
 {% extends "base_public.html" %}
-{% block title %}Fiche d’adhésion électronique · PUNA{% endblock %}
+{% block title %}Fiche d’adhésion électronique · PUNA<script src="{{ url_for('static', filename='offline-membership.js') }}" defer></script>
+<style>
+.offline-membership-panel{margin-top:22px;padding:16px;border:1px solid #d7e0ee;border-radius:14px;background:#f5f8fc;color:#142b4f}
+.offline-membership-panel p{color:#334155;line-height:1.5}
+.offline-membership-panel button{min-height:44px}
+.offline-membership-panel button:disabled{opacity:.55;cursor:not-allowed}
+</style>
+{% endblock %}
 {% block content %}
 <section class="public-section form-page puna-membership">
   <div class="membership-heading">
