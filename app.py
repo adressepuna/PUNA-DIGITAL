@@ -261,6 +261,102 @@ def _notify_members_with_publication_access(title):
             message=title[:500], category="publication", target_url="/espace-membre#publications"))
 
 
+
+class AdminUser(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    username=db.Column(db.String(80),unique=True,nullable=False,index=True)
+    password_hash=db.Column(db.String(255),nullable=False)
+    role=db.Column(db.String(32),nullable=False,default="secretariat")
+    active=db.Column(db.Boolean,nullable=False,default=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class OrganizationalUnit(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    name=db.Column(db.String(160),nullable=False)
+    level=db.Column(db.String(30),nullable=False)
+    province=db.Column(db.String(100))
+    location=db.Column(db.String(180))
+    parent_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"))
+    description=db.Column(db.Text)
+    active=db.Column(db.Boolean,nullable=False,default=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    parent=db.relationship("OrganizationalUnit",remote_side=[id],backref="children")
+
+class PartyOfficial(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    full_name=db.Column(db.String(180),nullable=False)
+    title=db.Column(db.String(160),nullable=False)
+    unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"))
+    portrait_url=db.Column(db.String(500))
+    biography=db.Column(db.Text)
+    start_date=db.Column(db.String(20))
+    end_date=db.Column(db.String(20))
+    active=db.Column(db.Boolean,nullable=False,default=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    unit=db.relationship("OrganizationalUnit")
+
+class PartyEvent(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    title=db.Column(db.String(180),nullable=False)
+    category=db.Column(db.String(60),nullable=False,default="Activité")
+    description=db.Column(db.Text,nullable=False)
+    location=db.Column(db.String(180))
+    starts_at=db.Column(db.DateTime(timezone=True),nullable=False)
+    ends_at=db.Column(db.DateTime(timezone=True))
+    status=db.Column(db.String(24),nullable=False,default="planned")
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class PartyNews(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    title=db.Column(db.String(200),nullable=False)
+    summary=db.Column(db.String(500),nullable=False)
+    content=db.Column(db.Text,nullable=False)
+    category=db.Column(db.String(60),nullable=False,default="Actualité")
+    image_url=db.Column(db.String(500))
+    is_published=db.Column(db.Boolean,nullable=False,default=False)
+    published_at=db.Column(db.DateTime(timezone=True))
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class PartyDocument(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    title=db.Column(db.String(180),nullable=False)
+    category=db.Column(db.String(80),nullable=False)
+    description=db.Column(db.String(500))
+    filename=db.Column(db.String(255),nullable=False)
+    mimetype=db.Column(db.String(100),nullable=False)
+    file_data=db.Column(db.LargeBinary,nullable=False)
+    is_public=db.Column(db.Boolean,nullable=False,default=False)
+    uploaded_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class FinanceEntry(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    entry_type=db.Column(db.String(16),nullable=False)
+    category=db.Column(db.String(100),nullable=False)
+    description=db.Column(db.String(500),nullable=False)
+    amount=db.Column(db.Numeric(14,2),nullable=False)
+    currency=db.Column(db.String(3),nullable=False)
+    reference=db.Column(db.String(100))
+    occurred_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class AuditLog(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    actor=db.Column(db.String(80),nullable=False)
+    action=db.Column(db.String(80),nullable=False)
+    entity=db.Column(db.String(80),nullable=False)
+    entity_id=db.Column(db.String(40))
+    detail=db.Column(db.String(500))
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+ADMIN_ROLES={
+ "super_admin":"Administrateur général",
+ "secretariat":"Secrétariat général",
+ "organisation":"Organisation & structures",
+ "communication":"Communication",
+ "finances":"Finances",
+ "lecture":"Consultation seule"
+}
+
 with app.app_context():
     db.create_all()
     for key, value in TARIFF_DEFAULTS.items():
@@ -367,14 +463,22 @@ def admin_login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        if not configured_user or not password_hash:
-            flash("L’accès administrateur n’est pas encore configuré. Contactez le responsable technique.", "error")
-            return render_template("login.html", setup_missing=True), 503
-        if username == configured_user and check_password_hash(password_hash, password):
-            session.clear()
-            session["admin_authenticated"] = True
-            session["admin_username"] = configured_user
-            session.permanent = True
+        db_user=AdminUser.query.filter_by(username=username,active=True).first()
+        env_match=bool(configured_user and password_hash and username==configured_user and check_password_hash(password_hash,password))
+        db_match=bool(db_user and check_password_hash(db_user.password_hash,password))
+        if not env_match and not db_match:
+            if not configured_user and not AdminUser.query.filter_by(active=True).first():
+                flash("Aucun compte administrateur n’est configuré. Contactez le responsable technique.", "error")
+                return render_template("login.html", setup_missing=True), 503
+            flash("Identifiants incorrects. Veuillez réessayer.", "error")
+            return render_template("login.html", setup_missing=False), 401
+        session.clear()
+        session["admin_authenticated"] = True
+        session["admin_username"] = username
+        session["admin_role"] = "super_admin" if env_match else db_user.role
+        if db_match:
+            session["admin_user_id"] = db_user.id
+        session.permanent = True
             target = request.form.get("next", "")
             parsed = urlparse(target)
             if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
@@ -384,7 +488,8 @@ def admin_login():
         return render_template("login.html", setup_missing=False), 401
     if session.get("admin_authenticated"):
         return redirect(url_for("dashboard"))
-    return render_template("login.html", setup_missing=not (configured_user and password_hash))
+    has_db_admin=AdminUser.query.filter_by(active=True).first() is not None
+    return render_template("login.html", setup_missing=not (configured_user and password_hash) and not has_db_admin)
 
 
 @app.route("/deconnexion", methods=["POST"])
@@ -904,7 +1009,11 @@ def healthcheck():
         return {"status": "error", "service": "PUNA DIGITAL", "database": "unavailable"}, 503
 
 @app.route("/")
-def public_home(): return render_template("public.html")
+def public_home():
+    news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
+    events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
+    docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs)
 
 @app.route("/adhesion", methods=["GET","POST"])
 def adhesion():
@@ -1060,11 +1169,190 @@ def dashboard():
     modules=[("account-tree","Structures","Organisation nationale et provinciale","structures"),("users","Membres","Dossiers, statut et cartes de membre","membres"),("landmark","Responsables","Fonctions et mandats officiels","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Suivi administratif des recettes et dépenses","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
     return render_template("dashboard.html",stats=stats,modules=modules)
 
-@app.route("/<section>")
+def _audit(action,entity,entity_id=None,detail=""):
+    db.session.add(AuditLog(actor=session.get("admin_username","admin"),action=action,entity=entity,entity_id=str(entity_id or ""),detail=(detail or "")[:500]))
+
+def _module_access(section):
+    role=session.get("admin_role","super_admin")
+    allowed={
+      "super_admin":{"*"},
+      "secretariat":{"structures","membres","responsables","activites","actualites","documents"},
+      "organisation":{"structures","responsables","activites","membres"},
+      "communication":{"actualites","documents","activites"},
+      "finances":{"finances"},
+      "lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}
+    }
+    return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
+
+@app.route("/structures",methods=["GET","POST"])
+@admin_required
+def structures_module():
+    if not _module_access("structures"): abort(403)
+    if request.method=="POST":
+        name=request.form.get("name","").strip(); level=request.form.get("level","").strip()
+        if not name or level not in {"national","province","federation","section","cellule"}:
+            flash("Nom et niveau de structure obligatoires.","error")
+        else:
+            unit=OrganizationalUnit(name=name,level=level,province=request.form.get("province","").strip()[:100],
+                location=request.form.get("location","").strip()[:180],parent_id=request.form.get("parent_id",type=int) or None,
+                description=request.form.get("description","").strip()[:2000])
+            db.session.add(unit); db.session.flush(); _audit("création","structure",unit.id,name); db.session.commit()
+            flash("Structure enregistrée.","success")
+        return redirect(url_for("structures_module"))
+    units=OrganizationalUnit.query.order_by(OrganizationalUnit.level,OrganizationalUnit.name).all()
+    return render_template("module.html",module="structures",title="Structures",description="Organisation nationale et territoriale. Les rattachements suivent les textes validés du parti.",units=units)
+
+@app.route("/responsables",methods=["GET","POST"])
+@admin_required
+def responsables_module():
+    if not _module_access("responsables"): abort(403)
+    if request.method=="POST":
+        name=request.form.get("full_name","").strip(); title=request.form.get("title","").strip()
+        if not name or not title: flash("Le nom et la fonction sont obligatoires.","error")
+        else:
+            item=PartyOfficial(full_name=name,title=title,unit_id=request.form.get("unit_id",type=int) or None,
+                portrait_url=request.form.get("portrait_url","").strip()[:500],biography=request.form.get("biography","").strip()[:4000],
+                start_date=request.form.get("start_date","").strip()[:20],end_date=request.form.get("end_date","").strip()[:20])
+            db.session.add(item); db.session.flush(); _audit("création","responsable",item.id,name); db.session.commit()
+            flash("Responsable enregistré.","success")
+        return redirect(url_for("responsables_module"))
+    officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
+    units=OrganizationalUnit.query.order_by(OrganizationalUnit.name).all()
+    return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units)
+
+@app.route("/activites",methods=["GET","POST"])
+@admin_required
+def activites_module():
+    if not _module_access("activites"): abort(403)
+    if request.method=="POST":
+        title=request.form.get("title","").strip(); description=request.form.get("description","").strip()
+        try: starts=datetime.fromisoformat(request.form.get("starts_at",""))
+        except (ValueError,TypeError): starts=None
+        try: ends=datetime.fromisoformat(request.form.get("ends_at","")) if request.form.get("ends_at") else None
+        except (ValueError,TypeError): ends=None
+        if not title or not description or starts is None: flash("Titre, description et date de début valides obligatoires.","error")
+        else:
+            item=PartyEvent(title=title,category=request.form.get("category","Activité")[:60],description=description[:5000],
+                location=request.form.get("location","").strip()[:180],starts_at=starts,ends_at=ends,status="planned")
+            db.session.add(item); db.session.flush(); _audit("création","activité",item.id,title); db.session.commit()
+            flash("Activité enregistrée.","success")
+        return redirect(url_for("activites_module"))
+    events=PartyEvent.query.order_by(PartyEvent.starts_at.desc()).limit(200).all()
+    return render_template("module.html",module="activites",title="Activités & calendrier",description="Planification, réunions, événements et suivi.",events=events)
+
+@app.route("/actualites",methods=["GET","POST"])
+@admin_required
+def actualites_module():
+    if not _module_access("actualites"): abort(403)
+    if request.method=="POST":
+        title=request.form.get("title","").strip(); summary=request.form.get("summary","").strip(); content=request.form.get("content","").strip()
+        if not title or not summary or not content: flash("Titre, résumé et contenu sont obligatoires.","error")
+        else:
+            publish=request.form.get("is_published")=="yes"
+            item=PartyNews(title=title,summary=summary[:500],content=content,category=request.form.get("category","Actualité")[:60],
+                image_url=request.form.get("image_url","").strip()[:500],is_published=publish,published_at=datetime.now(timezone.utc) if publish else None)
+            db.session.add(item); db.session.flush(); _audit("publication" if publish else "brouillon","actualité",item.id,title); db.session.commit()
+            flash("Publication enregistrée.","success")
+        return redirect(url_for("actualites_module"))
+    news=PartyNews.query.order_by(PartyNews.created_at.desc()).limit(200).all()
+    return render_template("module.html",module="actualites",title="Actualités & communiqués",description="Rédaction, validation et publication des communications officielles.",news=news)
+
+@app.route("/documents",methods=["GET","POST"])
+@admin_required
+def documents_module():
+    if not _module_access("documents"): abort(403)
+    if request.method=="POST":
+        title=request.form.get("title","").strip(); category=request.form.get("category","").strip()
+        file=request.files.get("file")
+        if not title or not category or not file or not file.filename: flash("Titre, catégorie et fichier obligatoires.","error")
+        else:
+            data=file.read(10*1024*1024+1)
+            if len(data)>10*1024*1024: flash("Le document dépasse la limite de 10 Mo.","error")
+            elif file.mimetype not in {"application/pdf","image/jpeg","image/png","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/msword"}:
+                flash("Format accepté : PDF, JPG, PNG ou Word.","error")
+            else:
+                item=PartyDocument(title=title,category=category[:80],description=request.form.get("description","").strip()[:500],
+                    filename=file.filename.rsplit("/",1)[-1].rsplit("\\",1)[-1][:255],mimetype=file.mimetype,file_data=data,is_public=request.form.get("is_public")=="yes")
+                db.session.add(item); db.session.flush(); _audit("ajout","document",item.id,title); db.session.commit()
+                flash("Document ajouté au référentiel.","success")
+        return redirect(url_for("documents_module"))
+    docs=PartyDocument.query.order_by(PartyDocument.uploaded_at.desc()).limit(200).all()
+    return render_template("module.html",module="documents",title="Documents institutionnels",description="Classement et diffusion contrôlée des textes et archives.",docs=docs)
+
+@app.route("/documents/<int:document_id>/telecharger")
+@admin_required
+def download_party_document(document_id):
+    item=db.session.get(PartyDocument,document_id) or abort(404)
+    from flask import Response
+    return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'attachment; filename="{item.filename}"',"X-Content-Type-Options":"nosniff"})
+
+@app.route("/finances",methods=["GET","POST"])
+@admin_required
+def finances_module():
+    if not _module_access("finances"): abort(403)
+    if request.method=="POST":
+        kind=request.form.get("entry_type","")
+        try: amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
+        except (InvalidOperation,TypeError): amount=Decimal("0")
+        if kind not in {"income","expense"} or amount<=0 or request.form.get("currency") not in {"CDF","USD"}:
+            flash("Type, montant positif et devise valide obligatoires.","error")
+        else:
+            item=FinanceEntry(entry_type=kind,category=request.form.get("category","Autre")[:100],
+                description=request.form.get("description","").strip()[:500],amount=amount,currency=request.form.get("currency"),
+                reference=request.form.get("reference","").strip()[:100])
+            db.session.add(item); db.session.flush(); _audit("enregistrement financier",kind,item.id,str(amount)); db.session.commit()
+            flash("Opération enregistrée. Elle ne remplace pas une preuve bancaire ou mobile money.","success")
+        return redirect(url_for("finances_module"))
+    entries=FinanceEntry.query.order_by(FinanceEntry.occurred_at.desc()).limit(300).all()
+    totals={}
+    for currency in ("CDF","USD"):
+        totals[currency]={
+          "income":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar(),
+          "expense":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar()
+        }
+    contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
+    return render_template("module.html",module="finances",title="Finances & trésorerie",description="Registre des recettes et dépenses, distinct des paiements en attente de confirmation.",entries=entries,totals=totals,contributions=contributions)
+
+@app.route("/administration",methods=["GET","POST"])
+@admin_required
+def administration_module():
+    if session.get("admin_role")!="super_admin": abort(403)
+    if request.method=="POST":
+        username=request.form.get("username","").strip()
+        password=request.form.get("password","")
+        role=request.form.get("role","")
+        if len(username)<4 or len(password)<14 or role not in ADMIN_ROLES or role=="super_admin":
+            flash("Identifiant de 4 caractères minimum, mot de passe de 14 caractères minimum et rôle valide requis.","error")
+        elif AdminUser.query.filter_by(username=username).first():
+            flash("Cet identifiant existe déjà.","error")
+        else:
+            user=AdminUser(username=username,password_hash=generate_password_hash(password),role=role,active=True)
+            db.session.add(user); db.session.flush(); _audit("création compte","administrateur",user.id,role); db.session.commit()
+            flash("Compte créé. Communiquez ses identifiants par un canal privé.","success")
+        return redirect(url_for("administration_module"))
+    users=AdminUser.query.order_by(AdminUser.created_at.desc()).all()
+    logs=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(100).all()
+    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes habilités et journal des opérations.",users=users,logs=logs,roles=ADMIN_ROLES)
+
+@app.route("/administration/comptes/<int:user_id>/statut",methods=["POST"])
+@admin_required
+def toggle_admin_user(user_id):
+    if session.get("admin_role")!="super_admin": abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    user.active=not user.active
+    _audit("activation compte" if user.active else "désactivation compte","administrateur",user.id,user.username)
+    db.session.commit()
+    flash("Statut du compte mis à jour.","success")
+    return redirect(url_for("administration_module"))
+
+@app.route("/<section>",methods=["GET"])
 @admin_required
 def section(section):
-    titles={"structures":("Structures","Gestion des structures selon l’organigramme officiel."),"membres":("Membres","Les demandes en ligne sont reçues ; leur validation reste réservée aux agents habilités."),"responsables":("Responsables","Fonctions et mandats à configurer après validation de l’organigramme."),"activites":("Activités","Calendrier et suivi des activités du parti."),"actualites":("Actualités","Publications institutionnelles."),"documents":("Documents","Référentiel documentaire du PUNA."),"finances":("Finances","Les demandes de cotisation restent en attente jusqu’à confirmation réelle du paiement."),"administration":("Administration","Authentification et permissions à sécuriser avant toute gestion réelle.")}
-    title,description=titles.get(section,("Module","Module en préparation."))
-    return render_template("module.html",title=title,description=description,active=section)
+    if section in {"structures","responsables","activites","actualites","documents","finances","administration"}:
+        return redirect(url_for(section+"_module"))
+    titles={"membres":("Membres","Dossiers, statuts et cartes de membre.")}
+    if section not in titles: abort(404)
+    return render_template("module.html",module=section,title=titles[section][0],description=titles[section][1])
+
 
 if __name__=="__main__": app.run(debug=os.environ.get("FLASK_DEBUG")=="1")
