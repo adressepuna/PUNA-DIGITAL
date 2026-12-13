@@ -80,6 +80,7 @@ class MemberAccount(db.Model):
     must_change_password = db.Column(db.Boolean, nullable=False, default=True)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_seen_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
 
 class MemberPermission(db.Model):
@@ -102,6 +103,10 @@ class MemberPublication(db.Model):
 with app.app_context():
     db.create_all()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
+    account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
+    if "last_seen_at" not in account_columns:
+        with db.engine.begin() as conn:
+            conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
     additions={
       "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)",
@@ -235,6 +240,8 @@ def member_login():
         if account and member and check_password_hash(account.password_hash, password):
             session.clear()
             session["member_account_id"] = account.id
+            account.last_seen_at = datetime.now(timezone.utc)
+            db.session.commit()
             session.permanent = True
             if account.must_change_password:
                 return redirect(url_for("member_change_password"))
@@ -273,15 +280,95 @@ def member_change_password():
     return render_template("member_change_password.html", must_change=account.must_change_password)
 
 
+@app.route("/espace-membre/profil", methods=["POST"])
+@member_permission_required("can_view_profile")
+def update_member_profile():
+    account = _current_member_account()
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first_or_404()
+    email = request.form.get("email", "").strip().lower()[:180]
+    phone = request.form.get("phone", "").strip()[:40]
+    city = request.form.get("city", "").strip()[:100]
+    territory = request.form.get("territory", "").strip()[:120]
+    physical_address = request.form.get("physical_address", "").strip()[:255]
+    education = request.form.get("education_levels", "").strip()[:255]
+    if email and not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+        flash("L’adresse e-mail n’est pas valide.", "error")
+        return redirect(url_for("member_portal") + "#mon-profil")
+    if not phone or not city:
+        flash("Le téléphone et la ville sont obligatoires.", "error")
+        return redirect(url_for("member_portal") + "#mon-profil")
+    member.email = email
+    member.phone = phone
+    member.city = city
+    member.territory = territory
+    member.physical_address = physical_address
+    member.education_levels = education
+    db.session.commit()
+    flash("Vos coordonnées personnelles ont été mises à jour.", "success")
+    return redirect(url_for("member_portal") + "#mon-profil")
+
+
+@app.route("/espace-membre/photo", methods=["POST"])
+@member_permission_required("can_view_profile")
+def update_member_photo():
+    account = _current_member_account()
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first_or_404()
+    photo = request.files.get("photo")
+    if not photo or not photo.filename:
+        flash("Sélectionnez une photo à téléverser.", "error")
+        return redirect(url_for("member_portal") + "#mon-profil")
+    data = photo.read(2_000_001)
+    mimetype = photo.mimetype or ""
+    signatures = {
+        "image/jpeg": data.startswith(b"\\xff\\xd8\\xff"),
+        "image/png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/webp": len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP",
+    }
+    if not data or len(data) > 2_000_000 or not signatures.get(mimetype, False):
+        flash("Photo invalide. Utilisez une image JPG, PNG ou WEBP de 2 Mo maximum.", "error")
+        return redirect(url_for("member_portal") + "#mon-profil")
+    member.photo_data = data
+    member.photo_mimetype = mimetype
+    db.session.commit()
+    flash("Votre photo de profil a été mise à jour.", "success")
+    return redirect(url_for("member_portal") + "#mon-profil")
+
+
+@app.route("/espace-membre/photo")
+@member_permission_required("can_view_profile")
+def member_profile_photo():
+    from flask import Response
+    account = _current_member_account()
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first_or_404()
+    if not member.photo_data or member.photo_mimetype not in {"image/jpeg", "image/png", "image/webp"}:
+        abort(404)
+    response = Response(member.photo_data, mimetype=member.photo_mimetype)
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Content-Disposition"] = "inline; filename=photo-profil"
+    return response
+
+
+@app.route("/espace-membre/presence")
+@member_required
+def member_presence():
+    account = _current_member_account()
+    account.last_seen_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return {"status": "online", "last_seen": account.last_seen_at.isoformat()}, 200
+
+
 @app.route("/espace-membre")
 @member_required
 def member_portal():
     account = _current_member_account()
     member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first_or_404()
     permissions = MemberPermission.query.filter_by(account_id=account.id).first()
+    account.last_seen_at = datetime.now(timezone.utc)
+    db.session.commit()
+    photo_available = bool(member.photo_data and member.photo_mimetype in {"image/jpeg", "image/png", "image/webp"})
     contributions = ContributionRequest.query.filter_by(member_reference=member.reference).order_by(ContributionRequest.created_at.desc()).all() if permissions and permissions.can_view_contributions else []
     publications = MemberPublication.query.filter_by(is_published=True).order_by(MemberPublication.published_at.desc()).all() if permissions and permissions.can_view_publications else []
-    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications)
+    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications, photo_available=photo_available)
 
 
 @app.route("/membres/<reference>/autorisations", methods=["GET", "POST"])
