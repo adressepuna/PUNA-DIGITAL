@@ -31,7 +31,8 @@
         <aside class="photo-upload">
           <div class="photo-frame" id="photo-preview"><span>PHOTO<br>IDENTITÉ</span></div>
           <label class="photo-button">Ajouter / prendre une photo<input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" capture="user" required></label>
-          <small>Photo récente, visage visible. JPG, PNG ou WEBP · 2 Mo maximum.</small>
+          <label class="photo-crop-control">Ajuster le cadrage <input type="range" id="photo-zoom" min="1" max="2.5" step="0.05" value="1" disabled></label>
+          <small>Photo JPG, PNG ou WEBP · 2 Mo maximum. Ajustez le zoom puis l’aperçu carré sera envoyé.</small>
         </aside>
       </div>
     </section>
@@ -70,10 +71,13 @@
  canvas.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=point(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false;last=null;}));
  document.getElementById('clear-signature').addEventListener('click',()=>{ctx.clearRect(0,0,canvas.width,canvas.height);signed=false;hidden.value='';placeholder.hidden=false;status.textContent='En attente de signature';});
- const photo=document.getElementById('member-photo'), preview=document.getElementById('photo-preview');
- photo.addEventListener('change',()=>{const f=photo.files[0];if(!f)return;if(f.size>2*1024*1024){photo.value='';alert('La photo dépasse 2 Mo.');return;}const img=document.createElement('img');img.alt='Aperçu de la photo';img.src=URL.createObjectURL(f);preview.replaceChildren(img);});
+ const photo=document.getElementById('member-photo'), preview=document.getElementById('photo-preview'), zoom=document.getElementById('photo-zoom');
+ const cropCanvas=document.createElement('canvas');cropCanvas.width=600;cropCanvas.height=600;let sourceImage=null,sourceUrl=null;
+ function drawCrop(){if(!sourceImage)return;const w=sourceImage.naturalWidth,h=sourceImage.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1),sw=600/scale,sh=600/scale,sx=(w-sw)/2,sy=(h-sh)/2;const cx=cropCanvas.getContext('2d');cx.clearRect(0,0,600,600);cx.drawImage(sourceImage,sx,sy,sw,sh,0,0,600,600);const img=document.createElement('img');img.alt='Aperçu de la photo recadrée';img.src=cropCanvas.toDataURL('image/jpeg',.9);preview.replaceChildren(img);}
+ photo.addEventListener('change',()=>{const f=photo.files[0];if(!f)return;if(f.size>2*1024*1024){photo.value='';alert('La photo dépasse 2 Mo.');return;}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){photo.value='';alert('Format non accepté.');return;}if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(f);sourceImage=new Image();sourceImage.onload=()=>{zoom.disabled=false;zoom.value='1';drawCrop();};sourceImage.onerror=()=>{photo.value='';alert('Impossible de lire cette photo.');};sourceImage.src=sourceUrl;});
+ zoom.addEventListener('input',drawCrop);
  resize();window.addEventListener('resize',resize);
- form.addEventListener('submit',e=>{if(!signed){e.preventDefault();alert('Veuillez apposer votre signature dans la zone prévue.');return;}hidden.value=canvas.toDataURL('image/png');if(!hidden.value.startsWith('data:image/png;base64,')){e.preventDefault();alert('La signature n’a pas pu être enregistrée.');}});
+ form.addEventListener('submit',e=>{if(!signed){e.preventDefault();alert('Veuillez apposer votre signature dans la zone prévue.');return;}hidden.value=canvas.toDataURL('image/png');if(!hidden.value.startsWith('data:image/png;base64,')){e.preventDefault();alert('La signature n’a pas pu être enregistrée.');return;}if(sourceImage){e.preventDefault();cropCanvas.toBlob(blob=>{if(!blob){alert('Le recadrage a échoué.');return;}const cropped=new File([blob],'portrait-puna.jpg',{type:'image/jpeg'});const transfer=new DataTransfer();transfer.items.add(cropped);photo.files=transfer.files;form.submit();},'image/jpeg',.9);}});
 })();
 </script>
 {% endblock %}
