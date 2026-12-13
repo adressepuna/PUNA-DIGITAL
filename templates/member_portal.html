@@ -3,10 +3,10 @@
 {% block content %}
 <section class="public-section form-page" style="max-width:1120px;margin:auto;padding-top:48px">
   <div class="section-kicker">ESPACE PERSONNEL SÉCURISÉ</div>
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center"><div><h1>Bonjour {{ member.first_name }},</h1><p class="form-intro">Bienvenue dans votre espace membre PUNA.</p></div><form method="post" action="{{ url_for('member_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet" type="submit">Déconnexion</button></form></div>
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center"><div><h1>Bonjour, membre,</h1><p class="form-intro">Bienvenue dans votre espace membre PUNA.</p></div><form method="post" action="{{ url_for('member_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet" type="submit">Déconnexion</button></form></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:28px 0">
     <article class="resource-card"><div class="resource-icon">01</div><h3>Mon identifiant</h3><p><strong>{{ account.username }}</strong></p><span class="resource-status">Membre validé</span></article>
-    <article class="resource-card"><div class="resource-icon">02</div><h3>Mon statut</h3><p>Adhésion validée</p><span class="resource-status">{{ member.member_number or member.reference }}</span></article>
+    {% if permissions and permissions.can_view_profile %}<article class="resource-card"><div class="resource-icon">02</div><h3>Mon statut</h3><p>Adhésion validée</p><span class="resource-status">{{ member.member_number or member.reference }}</span></article>{% endif %}
     <article class="resource-card"><div class="resource-icon">03</div><h3>Mes accès</h3><p>Les rubriques visibles sont déterminées par vos autorisations personnelles.</p><a class="text-link" href="{{ url_for('member_change_password') }}">Changer mon mot de passe →</a></article>
   </div>
   {% if permissions and permissions.can_view_profile %}
