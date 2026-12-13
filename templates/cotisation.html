@@ -28,11 +28,40 @@
         <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>Demande enregistrée uniquement</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="orange_money"><span class="method-symbol">O</span><span><b>Orange Money</b><small>Demande enregistrée uniquement</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="bank"><span class="method-symbol">B</span><span><b>Virement bancaire</b><small>Coordonnées à confirmer</small></span></label>
-        <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Service non connecté</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Visa / Mastercard · portail sécurisé du prestataire</small></span></label>
       </div>
+      <fieldset class="card-brand-panel" id="card-brand-panel" hidden>
+        <legend>Réseau de carte bancaire <em>*</em></legend>
+        <div class="payment-method-grid">
+          <label class="payment-method"><input type="radio" name="card_brand" value="visa"><span class="method-symbol">V</span><span><b>Visa</b><small>Saisie des données sur la page sécurisée CyberSource</small></span></label>
+          <label class="payment-method"><input type="radio" name="card_brand" value="mastercard"><span class="method-symbol">M</span><span><b>Mastercard</b><small>Saisie des données sur la page sécurisée CyberSource</small></span></label>
+        </div>
+      </fieldset>
     </section>
-    <div class="payment-disclaimer"><b>Information importante</b><p>Les passerelles M-Pesa, Airtel Money, Orange Money, banque et carte bancaire ne sont pas encore connectées. Cette demande n’effectue aucun débit et ne constitue pas une preuve de paiement.</p></div>
+    <div class="payment-disclaimer"><b>Information importante</b><p>{% if malipo_enabled %}Les paiements Mobile Money et cartes Visa / Mastercard sont proposés via la passerelle Malipo. La confirmation est effectuée côté serveur après vérification auprès du prestataire. {% else %}La passerelle automatique n’est pas encore activée sur ce serveur. Le formulaire enregistre une demande et aucun débit ne sera effectué tant que les identifiants du prestataire ne sont pas configurés. {% endif %} Le virement bancaire reste soumis à vérification manuelle. Ne communiquez jamais votre PIN ou votre CVV par message.</p></div>
     <div class="form-submit-row"><p>Vérifiez les informations avant l’envoi. Votre demande restera en attente de vérification par le service financier.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
   </form>
 </section>
+<script>
+(() => {
+  const form=document.getElementById('puna-payment-form');
+  if(!form) return;
+  const panel=document.getElementById('card-brand-panel');
+  const methods=[...form.querySelectorAll('input[name="method"]')];
+  const brands=[...form.querySelectorAll('input[name="card_brand"]')];
+  function sync(){
+    const card=form.querySelector('input[name="method"]:checked')?.value==='card';
+    panel.hidden=!card;
+    brands.forEach(input=>{input.required=card;input.disabled=!card;});
+    if(!card) brands.forEach(input=>input.checked=false);
+    const amount=form.querySelector('[name="amount"]');
+    const currency=form.querySelector('[name="currency"]');
+    if(card){currency.value='USD';currency.disabled=true;amount.step='1';amount.min='1';}
+    else {currency.disabled=false;amount.step='0.01';amount.min='0.01';}
+  }
+  methods.forEach(input=>input.addEventListener('change',sync));
+  form.addEventListener('submit',()=>{const currency=form.querySelector('[name="currency"]');currency.disabled=false;});
+  sync();
+})();
+</script>
 {% endblock %}
