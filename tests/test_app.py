@@ -611,7 +611,7 @@ def test_electronic_membership_form_simplified_and_matete_geography(monkeypatch)
         "civil_status": "Célibataire", "province": "Kinshasa",
         "capital": "Kinshasa", "district": "Mont-Amba", "commune": "Matete",
         "physical_address": "Avenue de test, numéro 1", "phone": phone,
-        "email": "", "category": "effectif", "consent": "yes",
+        "email": "candidate@example.org", "category": "effectif", "consent": "yes",
         "signature_data": signature,
         "photo": (io.BytesIO(png), "portrait.png", "image/png")
     }, content_type="multipart/form-data")
