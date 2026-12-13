@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b67">
   <title>{% block title %}PUNA DIGITAL{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,6 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}">
 </head>
 <body>
 <div class="app-shell">
@@ -19,8 +21,8 @@
       <div><strong>PUNA</strong><span>DIGITAL</span></div>
     </div>
     <div class="side-caption">ESPACE DE GESTION</div>
-    <nav>
-      <a class="{{ 'active' if request.path == '/' else '' }}" href="/"> <span>▦</span> Tableau de bord</a>
+    <nav aria-label="Navigation principale">
+      <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> Tableau de bord</a>
       <div class="side-caption nav-caption">ORGANISATION</div>
       <a href="/structures"><span>⌘</span> Structures</a>
       <a href="/membres"><span>♙</span> Membres</a>
