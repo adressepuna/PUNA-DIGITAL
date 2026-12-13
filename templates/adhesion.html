@@ -31,11 +31,11 @@
     <div class="puna-form-section">
       <div class="puna-form-section-title"><span>02</span><div><h2>Adresse et rattachement géographique</h2><p>Les subdivisions proposées changent automatiquement selon la province.</p></div></div>
       <div class="puna-form-fields">
-        <label>Province <em>*</em><select id="province-select" name="province" required><option value="">Chargement…</option></select></label>
+        <label>Province <em>*</em><select id="province-select" name="province" data-selected="{{ data.get('province','')|e }}" required><option value="">Chargement…</option></select></label>
         <label>Chef-lieu <input id="capital-field" name="capital" readonly value="{{ data.get('capital','') }}" placeholder="Sélection automatique"></label>
-        <label id="district-wrap" hidden>District <em>*</em><select id="district-select" name="district"><option value="">Choisir le district</option></select></label>
-        <label id="territory-wrap">Territoire <em>*</em><select id="territory-select" name="territory"><option value="">Choisir le territoire</option></select></label>
-        <label id="commune-wrap" hidden>Commune <em>*</em><select id="commune-select" name="commune"><option value="">Choisir la commune</option></select></label>
+        <label id="district-wrap" hidden>District <em>*</em><select id="district-select" name="district" data-selected="{{ data.get('district','')|e }}"><option value="">Choisir le district</option></select></label>
+        <label id="territory-wrap">Territoire <em>*</em><select id="territory-select" name="territory" data-selected="{{ data.get('territory','')|e }}"><option value="">Choisir le territoire</option></select></label>
+        <label id="commune-wrap" hidden>Commune <em>*</em><select id="commune-select" name="commune" data-selected="{{ data.get('commune','')|e }}"><option value="">Choisir la commune</option></select></label>
         <label class="puna-address-full">Adresse physique <em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Quartier, avenue, numéro, référence"></label>
         <label>Téléphone <em>*</em><input type="tel" name="phone" required maxlength="40" value="{{ data.get('phone','') }}" placeholder="+243…" autocomplete="tel"></label>
         <label>E-mail<input type="email" name="email" maxlength="180" value="{{ data.get('email','') }}" autocomplete="email"></label>
