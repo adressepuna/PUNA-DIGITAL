@@ -6,14 +6,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='membership.css') }}">
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
 </head>
 <body class="public-body">
 <header class="public-header">
   <a class="public-brand" href="/"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
   <button class="mobile-menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
-  <nav class="public-nav" id="public-navigation"><a href="#parti">Le parti</a><a href="#axes">Vision & identité</a><a href="#documents">Documents</a><a href="#actualites">Actualités</a><a href="#contact">Contact</a></nav>
-  <a class="header-cta" href="#contact">Nous contacter <span>↗</span></a>
+  <nav class="public-nav" id="public-navigation"><a href="#parti">Le parti</a><a href="#axes">Vision & identité</a><a href="#documents">Documents</a><a href="#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/cotisation">Cotisation</a><a href="#contact">Contact</a></nav>
+  <a class="header-cta" href="/adhesion">Adhérer en ligne <span>↗</span></a>
 </header>
 <main>
 {% block content %}{% endblock %}
