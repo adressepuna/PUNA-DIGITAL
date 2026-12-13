@@ -27,7 +27,7 @@ app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
-CSRFProtect(app)
+csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
 
@@ -152,6 +152,25 @@ class ContributionRequest(db.Model):
     status=db.Column(db.String(24), nullable=False, default="pending")
     provider_transaction=db.Column(db.String(120))
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+
+class GatewayTransaction(db.Model):
+    __tablename__ = "payment_gateway_transactions"
+    id = db.Column(db.Integer, primary_key=True)
+    contribution_id = db.Column(db.Integer, db.ForeignKey("contribution_request.id", ondelete="CASCADE"),
+                                unique=True, nullable=False, index=True)
+    provider = db.Column(db.String(32), nullable=False, default="malipo")
+    provider_charge_id = db.Column(db.String(120), unique=True, index=True)
+    public_token = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    idempotency_key = db.Column(db.String(64), unique=True, nullable=False)
+    network = db.Column(db.String(32), nullable=False)
+    amount_minor = db.Column(db.Integer, nullable=False)
+    currency = db.Column(db.String(3), nullable=False)
+    status = db.Column(db.String(32), nullable=False, default="initializing")
+    webhook_event_id = db.Column(db.String(160), unique=True)
+    last_error = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
 
 class ApplicationSetting(db.Model):
     id = db.Column(db.Integer, primary_key=True)
