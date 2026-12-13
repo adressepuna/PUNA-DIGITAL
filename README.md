@@ -5,7 +5,7 @@ Plateforme numérique du Parti de l’Unité Nationale (PUNA), République démo
 ## Fonctionnalités
 
 - **Accueil institutionnel** : identité et représentation, actualités, agenda, documents publics et ressources médias.
-- **Adhésion en ligne** : fiche complète, photo JPG/PNG/WEBP (2 Mo maximum), signature manuscrite sur écran, référence de suivi et décision administrative.
+- **Adhésion électronique** : formulaire simplifié, photo depuis la galerie ou la caméra, recadrage manuel et optimisation automatique (fichier source jusqu’à 10 Mo), signature manuscrite et contrôle anti-robot Cloudflare Turnstile.
 - **Espace membre** : première connexion avec changement obligatoire du mot de passe, profil, photo, présence, notifications et documents selon les permissions attribuées.
 - **Cartes de membre** : numéro d’adhésion, carte imprimable et QR signé avec page publique de vérification.
 - **Cotisations** : demande réservée aux adhésions validées, référence de paiement, statut et traitement comptable.
