@@ -1304,8 +1304,11 @@ def cotisation():
             or method not in {"mpesa","airtel_money","orange_money","bank","card"}):
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
             return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
-        if method=="card" and currency!="USD":
-            flash("Le paiement par carte bancaire est disponible uniquement en USD.","error")
+        if method=="card" and (currency!="USD" or amount!=amount.to_integral_value()):
+            flash("Pour Visa ou Mastercard, choisissez USD et un montant entier.","error")
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+        if method in {"mpesa","airtel_money","orange_money","card"} and amount>Decimal("1000000"):
+            flash("Le montant dépasse la limite actuellement acceptée par la passerelle.","error")
             return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
         if method in {"mpesa","airtel_money","orange_money"}:
             digits="".join(ch for ch in phone if ch.isdigit())
