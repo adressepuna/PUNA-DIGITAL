@@ -1498,6 +1498,9 @@ def malipo_start(reference):
     if contribution.currency=="CDF" and not _malipo_is_sandbox():
         flash("Malipo n’accepte actuellement que l’USD en environnement réel. Votre demande en CDF reste à traiter manuellement par le service financier ; aucun débit n’a été lancé.","warning")
         return redirect(url_for("cotisation"))
+    if contribution.currency=="USD" and contribution.amount!=contribution.amount.to_integral_value():
+        flash("Malipo attend un montant entier en USD pour ce moyen de paiement. Corrigez le montant ou choisissez le traitement manuel.","warning")
+        return redirect(url_for("cotisation"))
     if contribution.method!="card":
         phone=contribution.payer_phone
         digits="".join(ch for ch in phone if ch.isdigit())
