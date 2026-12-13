@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Vérification de carte · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="section-kicker">CONTRÔLE D’AUTHENTICITÉ</div><h1>Vérification d’une carte de membre</h1><p>Résultat de la consultation du registre institutionnel PUNA DIGITAL.</p></section>
+<div class="panel" style="max-width:680px;margin:24px auto;padding:28px">
+{% if valid and member %}
+<div style="display:flex;align-items:center;gap:12px;color:#167344"><span aria-hidden="true" style="font-size:28px">✓</span><div><h2 style="margin:0">Carte reconnue dans le registre</h2><p class="muted" style="margin:4px 0 0">Le dossier correspondant est actuellement approuvé.</p></div></div>
+<hr>
+<dl class="verification-details">
+<div><dt>Numéro de membre</dt><dd>{{ member.member_number }}</dd></div>
+<div><dt>Nom du titulaire</dt><dd>{{ member.last_name }} {{ member.post_nom or '' }} {{ member.first_name }}</dd></div>
+<div><dt>Catégorie</dt><dd>{{ {'fondateur':'Membre fondateur','honneur':'Membre d’honneur','effectif':'Membre effectif','sympathisant':'Membre sympathisant'}.get(member.category,member.category|title) }}</dd></div>
+<div><dt>Fédération</dt><dd>{{ member.federation or 'Non renseignée' }}</dd></div>
+<div><dt>Province</dt><dd>{{ member.province or 'Non renseignée' }}</dd></div>
+<div><dt>Statut</dt><dd>Approuvé</dd></div>
+</dl>
+<p class="muted">Cette vérification confirme uniquement la présence d’un dossier approuvé dans le registre numérique. Elle ne remplace pas les signatures et le cachet officiels.</p>
+{% else %}
+<div style="color:#a12d35"><h2>Carte non vérifiée</h2><p>Le code est invalide, le dossier est introuvable ou la carte n’est plus reconnue comme approuvée. Veuillez contacter le secrétariat du PUNA.</p></div>
+{% endif %}
+</div>
+{% endblock %}
