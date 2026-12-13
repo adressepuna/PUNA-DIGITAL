@@ -3,12 +3,14 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-only-change-this-secret"
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=2*1024*1024)
+CSRFProtect(app)
 db = SQLAlchemy(app)
 
 class MembershipApplication(db.Model):
