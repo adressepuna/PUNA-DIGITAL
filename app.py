@@ -724,7 +724,7 @@ def mark_member_notification_read(notification_id):
 
 
 @app.route("/finances/cotisations", methods=["GET", "POST"])
-@role_required("super_admin","finances","lecture")
+@role_required("super_admin","finances")
 def manage_contributions():
     if request.method == "POST":
         contribution = db.session.get(ContributionRequest, request.form.get("contribution_id", type=int))
@@ -1106,7 +1106,7 @@ def suivi_demande():
     return render_template("tracking.html",application=application)
 
 @app.route("/membres", methods=["GET","POST"])
-@role_required("super_admin","secretariat","organisation","lecture")
+@role_required("super_admin","secretariat","organisation")
 def gestion_membres():
     if request.method=="POST":
         ref=request.form.get("reference","").strip().upper()
