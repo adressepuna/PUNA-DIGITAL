@@ -23,9 +23,9 @@
         <label>État civil <em>*</em><select name="civil_status" required><option value="">Sélectionner</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
       </div>
       <aside class="puna-photo-card"><div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
-        <label class="puna-photo-action">Choisir une photo<input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" capture="user" required></label>
+        <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">Importer depuis la galerie</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">Prendre une photo</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" required hidden><input type="file" id="camera-photo" accept="image/jpeg,image/png,image/webp" capture="user" hidden></div>
         <label class="puna-photo-zoom">Recadrer / zoomer<input type="range" id="photo-zoom" min="1" max="3" step=".05" value="1" disabled></label>
-        <small>Galerie ou appareil photo · JPG, PNG, WEBP · jusqu’à 10 Mo. Optimisation automatique avant envoi.</small>
+        <small>Importation ou capture directe · JPG, PNG, WEBP · jusqu’à 10 Mo avant optimisation automatique.</small>
       </aside></div>
     </div>
     <div class="puna-form-section">
@@ -59,11 +59,23 @@
         <input type="hidden" name="signature_data" id="signature-data"><div class="signature-foot"><span>Signature électronique</span><span id="signature-status">En attente</span></div>
       </div>
       <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
-      {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">Protection anti-robot renforcée disponible après configuration des clés CAPTCHA du PUNA.</p>{% endif %}
+      {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">La vérification anti-robot doit être configurée par le Secrétariat technique avant toute adhésion en production.</p>{% endif %}
     </div>
     <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
   </form>
 </section>
+<style>
+.puna-form-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:0 auto 30px;max-width:760px}
+.puna-form-brand img{display:block;width:112px;height:112px;object-fit:contain;object-position:center;margin:0 auto 8px}
+.puna-electronic-form{max-width:1040px;margin:0 auto}
+.puna-photo-actions{display:grid;gap:9px}
+.puna-photo-action{display:flex;align-items:center;justify-content:center;min-height:46px;padding:11px 15px;border:1px solid #cbd5e1;border-radius:12px;background:#102b67;color:#fff;font:600 14px inherit;cursor:pointer;text-align:center}
+.puna-camera-action{background:#fff;color:#102b67}
+.puna-photo-preview{overflow:hidden;border-radius:18px;background:#f1f5f9}
+.puna-photo-preview img{width:100%;height:100%;object-fit:cover}
+.puna-captcha-note{padding:12px;border-radius:10px;background:#fff7ed;color:#9a3412}
+@media(max-width:680px){.puna-form-brand img{width:94px;height:94px}.puna-photo-actions{grid-template-columns:1fr}}
+</style>
 <script src="{{ url_for('static', filename='membership-premium.js') }}" defer></script>
 <script src="{{ url_for('static', filename='offline-membership.js') }}" defer></script>
 {% endblock %}
