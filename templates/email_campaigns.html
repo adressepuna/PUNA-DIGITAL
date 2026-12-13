@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Campagnes e-mail · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="section-kicker">COMMUNICATION INSTITUTIONNELLE</div>
+  <h1>Campagnes e-mail</h1>
+  <p>Préparez les communications destinées aux membres approuvés. Chaque campagne commence en brouillon : aucun message n’est envoyé avant votre confirmation.</p>
+</section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}
+<div class="form-alert {{ category }}">{{ message }}</div>
+{% endfor %}{% endwith %}
+<div class="panel premium-form" style="max-width:1000px;padding:24px;margin-bottom:24px">
+  <h2>Créer une campagne</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <label>Titre interne<input name="title" maxlength="160" required placeholder="Ex. Réunion nationale"></label>
+      <label>Objet du courriel<input name="subject" maxlength="200" required placeholder="Objet visible dans la boîte mail"></label>
+      <label class="full-field">Province ciblée (facultatif)
+        <select name="province"><option value="">Tous les membres approuvés</option>{% for province in provinces %}<option value="{{ province }}">{{ province }}</option>{% endfor %}</select>
+      </label>
+      <label class="full-field">Message<textarea name="body" rows="8" maxlength="12000" required placeholder="Rédigez votre communication institutionnelle…"></textarea></label>
+    </div>
+    <p class="muted">Personnalisation possible : <code>{first_name}</code>, <code>{last_name}</code>, <code>{member_number}</code>, <code>{reference}</code>.</p>
+    <button class="btn-gold" type="submit">Enregistrer le brouillon →</button>
+  </form>
+</div>
+<section class="panel" style="padding:22px">
+  <h2>Historique des campagnes</h2>
+  {% if campaigns %}
+  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">Campagne</th><th>Statut</th><th>Destinataires</th><th>Envoyés</th><th>Échecs</th><th></th></tr></thead>
+    <tbody>{% for c in campaigns %}
+      <tr style="border-top:1px solid #e5e7eb">
+        <td style="padding:12px 6px"><b>{{ c.title }}</b><br><small>{{ c.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
+        <td align="center">{{ {'draft':'Brouillon','sending':'En cours','sent':'Envoyée','partial':'Partielle'}.get(c.status,c.status) }}</td>
+        <td align="center">{{ c.total_recipients }}</td><td align="center">{{ c.sent_count }}</td><td align="center">{{ c.failed_count }}</td>
+        <td align="right"><a href="{{ url_for('email_campaign_detail',campaign_id=c.id) }}">Ouvrir →</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Aucune campagne enregistrée.</p>{% endif %}
+</section>
+{% endblock %}
