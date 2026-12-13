@@ -1,5 +1,5 @@
 import os, secrets, base64, re, smtplib
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from email.message import EmailMessage
@@ -24,7 +24,7 @@ if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("
 app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -119,6 +119,7 @@ class MembershipApplication(db.Model):
     province=db.Column(db.String(100), nullable=False)
     city=db.Column(db.String(100), nullable=False)
     category=db.Column(db.String(30), nullable=False, default="effectif")
+    nationality=db.Column(db.String(80), nullable=False, default="Congolaise")
     consent=db.Column(db.Boolean, nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
@@ -370,7 +371,7 @@ with app.app_context():
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     existing={c["name"] for c in inspect(db.engine).get_columns("membership_application")}
     additions={
-      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)",
+      "post_nom":"VARCHAR(120)", "birth_place":"VARCHAR(160)", "birth_date":"VARCHAR(20)", "nationality":"VARCHAR(80)",
       "civil_status":"VARCHAR(40)", "territory":"VARCHAR(120)", "physical_address":"VARCHAR(255)",
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
@@ -408,13 +409,15 @@ def role_required(*roles):
         return wrapped
     return decorator
 
-def _member_account_for(member, create=False):
+def _member_account_for(member, create=False, with_password=False):
     account = MemberAccount.query.filter_by(member_reference=member.reference).first()
+    temporary_password = None
     if account is None and create and member.status == "approved" and member.member_number:
+        temporary_password = secrets.token_urlsafe(12)
         account = MemberAccount(
             member_reference=member.reference,
             username=member.member_number,
-            password_hash=generate_password_hash("PUNA"),
+            password_hash=generate_password_hash(temporary_password),
             must_change_password=True,
             active=True,
         )
@@ -425,7 +428,7 @@ def _member_account_for(member, create=False):
     elif account is not None and MemberPermission.query.filter_by(account_id=account.id).first() is None:
         db.session.add(MemberPermission(account_id=account.id))
         db.session.commit()
-    return account
+    return (account, temporary_password) if with_password else account
 
 
 def _current_member_account():
@@ -1035,14 +1038,36 @@ def public_home():
 def adhesion():
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
-        required=("last_name","first_name","birth_place","birth_date","civil_status","province","territory","physical_address","phone","federation")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","territory","physical_address","phone","federation")
         if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        requested_category=request.form.get("category","effectif").strip().lower()
+        if requested_category not in {"effectif","sympathisant"}:
+            errors.append("La catégorie demandée n’est pas valide.")
+        if requested_category == "effectif":
+            try:
+                born=date.fromisoformat(data["birth_date"])
+                today=date.today()
+                age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
+                if age < 18: errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
+                if born > today: errors.append("La date de naissance ne peut pas être dans le futur.")
+            except ValueError:
+                errors.append("La date de naissance est invalide.")
+            if data["nationality"].strip().lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"}:
+                errors.append("Le membre effectif doit être de nationalité congolaise. Vous pouvez demander la catégorie sympathisant si elle correspond à votre situation.")
+        duplicate=MembershipApplication.query.filter(
+            db.func.lower(MembershipApplication.first_name)==data["first_name"].lower(),
+            db.func.lower(MembershipApplication.last_name)==data["last_name"].lower(),
+            MembershipApplication.birth_date==data["birth_date"],
+            MembershipApplication.phone==data["phone"]
+        ).first()
+        if duplicate:
+            errors.append("Une demande similaire existe déjà. Utilisez la référence de suivi ou contactez le secrétariat.")
         if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
         if not education: errors.append("Sélectionnez au moins un niveau d’études.")
         if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
@@ -1070,7 +1095,7 @@ def adhesion():
         application=MembershipApplication(
           reference=ref, first_name=data["first_name"], last_name=data["last_name"],
           email=data["email"] or "", phone=data["phone"],
-          province=data["province"], city=data["territory"], category="effectif", consent=True,
+          province=data["province"], city=data["territory"], category=requested_category, nationality=data["nationality"], consent=True,
           post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
           civil_status=data["civil_status"], territory=data["territory"], physical_address=data["physical_address"],
           education_levels=", ".join(education), federation=data["federation"],
@@ -1116,8 +1141,17 @@ def gestion_membres():
                 member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
             member.review_note=""
             db.session.flush()
-            account = _member_account_for(member, create=True)
-            flash(f"Adhésion validée. Identifiant membre : {account.username} · Mot de passe provisoire : PUNA. Le membre devra le changer à sa première connexion.", "success")
+            account, temporary_password = _member_account_for(member, create=True, with_password=True)
+            if temporary_password:
+                sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    None, None)
+                if sent:
+                    flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
+                else:
+                    flash(f"Adhésion validée. Identifiant : {account.username} · Code provisoire à transmettre de manière confidentielle : {temporary_password}. Il devra être changé à la première connexion.", "success")
+            else:
+                flash(f"Adhésion validée. Le compte membre existait déjà : {account.username}. Aucun nouveau mot de passe n’a été créé.", "success")
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
