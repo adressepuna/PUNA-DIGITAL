@@ -49,7 +49,7 @@ def _pdf_document(title, rows):
 
 def _send_member_email(recipient, subject, message, attachment_name, attachment_bytes):
     recipient = (recipient or "").strip()
-    if not recipient or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", recipient):
+    if not recipient or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", recipient):
         app.logger.warning("E-mail membre non envoyé: adresse absente ou invalide.")
         return False
     host = os.environ.get("SMTP_HOST", "").strip()
@@ -668,14 +668,19 @@ def manage_tariffs():
 
 
 
+
+def _smtp_is_configured():
+    return all(os.environ.get(key, "").strip() for key in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+
+
 def _campaign_email_valid(address):
-    return bool(address and re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", address.strip()))
+    return bool(address and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", address.strip()))
 
 
 def _campaign_render(template, recipient):
     values = {"first_name": recipient.first_name or "", "last_name": recipient.last_name or "",
               "member_number": recipient.member_number or "", "reference": recipient.member_reference or ""}
-    return re.sub(r"\\{(first_name|last_name|member_number|reference)\\}",
+    return re.sub(r"\{(first_name|last_name|member_number|reference)\}",
                   lambda match: values[match.group(1)], template)
 
 
@@ -707,7 +712,7 @@ def _campaign_prepare_recipients(campaign):
     return True
 
 
-def _campaign_send_batch(campaign, batch_size=20):
+def _campaign_send_batch(campaign, batch_size=10):
     if campaign.status not in {"sending", "partial"}:
         return {"sent": 0, "failed": 0, "pending": 0}
     recipients = (EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending")
@@ -783,6 +788,8 @@ def email_campaign_test(campaign_id):
     address = request.form.get("test_email", "").strip().lower()
     if not _campaign_email_valid(address):
         flash("Saisissez une adresse e-mail valide pour le test.", "error")
+    elif not _smtp_is_configured():
+        flash("SMTP n’est pas configuré. Ajoutez SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD et SMTP_FROM dans Railway.", "error")
     else:
         class TestRecipient:
             first_name, last_name, member_number, member_reference = "Test", "PUNA", "TEST", "TEST"
@@ -799,13 +806,16 @@ def email_campaign_test(campaign_id):
 @admin_required
 def email_campaign_send(campaign_id):
     campaign = db.get_or_404(EmailCampaign, campaign_id)
+    if not _smtp_is_configured():
+        flash("SMTP n’est pas configuré. Ajoutez les variables SMTP dans Railway avant l’envoi.", "error")
+        return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
     if campaign.status == "draft":
         if request.form.get("confirm_send") != "yes":
             flash("Confirmez explicitement l’envoi.", "error")
             return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
         _campaign_prepare_recipients(campaign)
     if campaign.status in {"sending", "partial"}:
-        result = _campaign_send_batch(campaign, 20)
+        result = _campaign_send_batch(campaign, 10)
         flash(f"Lot traité : {result['sent']} envoyé(s), {result['failed']} échec(s), {result['pending']} restant(s).", "success")
     else:
         flash("Cette campagne ne peut plus être envoyée dans son état actuel.", "error")
@@ -823,12 +833,12 @@ def campaign_api_docs():
              "json": {"title": "Information officielle", "subject": "Bonjour {first_name}",
                       "body": "Message institutionnel.", "province": "Kinshasa (facultatif)"}},
             {"method": "POST", "path": "/api/v1/email-campaigns/{id}/send",
-             "description": "Démarrer l’envoi ou traiter le prochain lot de 20 e-mails.", "json": {"confirm": True}},
+             "description": "Démarrer l’envoi ou traiter le prochain lot de 10 e-mails.", "json": {"confirm": True}},
             {"method": "GET", "path": "/api/v1/email-campaigns/{id}", "description": "Lire le statut et les compteurs."}
         ],
         "placeholders": ["{first_name}", "{last_name}", "{member_number}", "{reference}"],
         "recipients": "Membres approuvés ayant accepté le traitement de leurs données; adresses dédupliquées.",
-        "batch_size": 20
+        "batch_size": 10
     }
 
 
@@ -861,6 +871,8 @@ def campaign_api_send(campaign_id):
         return {"error": "unauthorized", "message": "Clé API absente ou invalide."}, 401
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     data = request.get_json(silent=True) or {}
+    if not _smtp_is_configured():
+        return {"error": "smtp_not_configured", "message": "La configuration SMTP doit être ajoutée dans Railway avant l’envoi."}, 503
     if campaign.status == "draft":
         if data.get("confirm") is not True:
             return {"error": "confirmation_required", "message": "Envoyez confirm=true pour confirmer explicitement."}, 400
