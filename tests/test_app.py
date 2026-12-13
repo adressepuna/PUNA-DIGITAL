@@ -44,3 +44,19 @@ def test_module_pages_load(monkeypatch):
     for path in ["/structures", "/membres", "/responsables", "/activites",
                  "/actualites", "/documents", "/finances", "/administration"]:
         assert client.get(path).status_code == 200
+
+
+def test_health_checks_database_and_security_headers():
+    client = app.test_client()
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json["status"] == "ok"
+    assert response.json["database"] in {"sqlite", "postgresql"}
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_private_pages_are_not_cached():
+    client = app.test_client()
+    response = client.get("/connexion")
+    assert response.headers["Cache-Control"] == "no-store, private"
