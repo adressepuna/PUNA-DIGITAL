@@ -1388,6 +1388,19 @@ def _malipo_enabled():
     return bool(os.environ.get("MALIPO_API_KEY","").strip() and os.environ.get("MALIPO_WEBHOOK_SECRET","").strip())
 
 
+def _malipo_is_sandbox():
+    return os.environ.get("MALIPO_API_KEY","").strip().startswith("sk_test_")
+
+
+def _malipo_amount_minor(amount,currency):
+    currency=(currency or "").upper()
+    if currency=="CDF": return int(amount*Decimal("100"))
+    if currency=="USD":
+        if amount!=amount.to_integral_value(): raise ValueError("Malipo exige un montant entier en USD.")
+        return int(amount)
+    raise ValueError("Devise Malipo non prise en charge.")
+
+
 def _malipo_api_request(method,path,payload=None,idempotency_key=None):
     import json
     from urllib.request import Request,urlopen
@@ -1484,6 +1497,12 @@ def malipo_start(reference):
     if contribution.method=="card" and (contribution.currency!="USD" or brand not in {"visa","mastercard"} or contribution.amount!=contribution.amount.to_integral_value()):
         flash("Pour Visa ou Mastercard, sélectionnez le réseau et un montant entier en USD.","error")
         return redirect(url_for("cotisation"))
+    if contribution.currency=="CDF" and not _malipo_is_sandbox():
+        flash("Malipo n’accepte actuellement que l’USD en environnement réel. Votre demande en CDF reste à traiter manuellement par le service financier ; aucun débit n’a été lancé.","warning")
+        return redirect(url_for("cotisation"))
+    if contribution.currency=="USD" and contribution.amount!=contribution.amount.to_integral_value():
+        flash("Malipo attend un montant entier en USD pour ce moyen de paiement. Corrigez le montant ou choisissez le traitement manuel.","warning")
+        return redirect(url_for("cotisation"))
     if contribution.method!="card":
         phone=contribution.payer_phone
         digits="".join(ch for ch in phone if ch.isdigit())
@@ -1494,7 +1513,7 @@ def malipo_start(reference):
     gateway=GatewayTransaction.query.filter_by(contribution_id=contribution.id).first()
     if gateway and gateway.provider_charge_id:
         return redirect(url_for("malipo_status",token=gateway.public_token))
-    amount_minor=int(contribution.amount) if contribution.method=="card" else int(contribution.amount*Decimal("100"))
+    amount_minor=_malipo_amount_minor(contribution.amount,contribution.currency)
     if gateway is None:
         gateway=GatewayTransaction(contribution_id=contribution.id,public_token=secrets.token_urlsafe(32),
             idempotency_key=str(uuid.uuid4()),network="CARD" if contribution.method=="card" else networks[contribution.method],
