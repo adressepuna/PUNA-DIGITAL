@@ -22,4 +22,4 @@ jobs:
         env:
           SECRET_KEY: ci-test-secret-key-not-for-production
           DATABASE_URL: sqlite:///puna_ci.db
-        run: pytest -q
+        run: python -m pytest -q
