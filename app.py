@@ -4,7 +4,9 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
-from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
+from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file
+from itsdangerous import URLSafeSerializer, BadSignature
+import qrcode
 from functools import wraps
 from urllib.parse import urlparse
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -395,6 +397,8 @@ def admin_required(view):
                 session.clear()
                 flash("Ce compte administrateur est désactivé. Contactez le responsable technique.","error")
                 return redirect(url_for("admin_login"))
+            session["admin_role"] = account.role
+            session["admin_username"] = account.username
         return view(*args, **kwargs)
     return wrapped
 
@@ -500,6 +504,8 @@ def admin_login():
         if db_match:
             session["admin_user_id"] = db_user.id
         session.permanent = True
+        _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
+        db.session.commit()
         target = request.form.get("next", "")
         parsed = urlparse(target)
         if target.startswith("/") and not target.startswith("//") and not parsed.netloc:
@@ -514,6 +520,8 @@ def admin_login():
 @app.route("/deconnexion", methods=["POST"])
 @admin_required
 def admin_logout():
+    _audit("déconnexion","administrateur",session.get("admin_user_id"),"Déconnexion volontaire")
+    db.session.commit()
     session.clear()
     flash("Vous êtes déconnecté de l’espace de gestion.", "success")
     return redirect(url_for("admin_login"))
@@ -1109,13 +1117,46 @@ def adhesion():
     return render_template("adhesion.html",data=data,selected_education=[])
 
 @app.route("/membres/<reference>/carte")
-@admin_required
+@role_required("super_admin","secretariat","organisation")
 def carte_membre(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    _audit("consultation carte","adhésion",member.id,member.member_number or member.reference)
+    db.session.commit()
     photo_uri=None
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
     return render_template("member_card.html",member=member,photo_uri=photo_uri)
+
+
+
+def _member_qr_serializer():
+    return URLSafeSerializer(app.config["SECRET_KEY"], salt="puna-member-card-v1")
+
+
+@app.route("/membres/<reference>/qr.png")
+@role_required("super_admin","secretariat","organisation")
+def carte_membre_qr(reference):
+    member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    token=_member_qr_serializer().dumps({"reference":member.reference,"number":member.member_number})
+    verification_url=url_for("verifier_carte_membre",token=token,_external=True)
+    qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=3)
+    qr.add_data(verification_url); qr.make(fit=True)
+    image=qr.make_image(fill_color="#102b67",back_color="white")
+    buffer=BytesIO(); image.save(buffer,format="PNG"); buffer.seek(0)
+    return send_file(buffer,mimetype="image/png",download_name="puna-carte-verification.png")
+
+
+@app.route("/verification-carte/<token>")
+def verifier_carte_membre(token):
+    try:
+        payload=_member_qr_serializer().loads(token)
+    except BadSignature:
+        return render_template("card_verification.html",valid=False,member=None),400
+    member=MembershipApplication.query.filter_by(reference=payload.get("reference"),status="approved").first()
+    if not member or not member.member_number or member.member_number != payload.get("number"):
+        return render_template("card_verification.html",valid=False,member=None),404
+    return render_template("card_verification.html",valid=True,member=member)
+
 
 @app.route("/suivi", methods=["GET","POST"])
 def suivi_demande():
@@ -1417,6 +1458,9 @@ def administration_module():
 def toggle_admin_user(user_id):
     if session.get("admin_role")!="super_admin": abort(403)
     user=db.session.get(AdminUser,user_id) or abort(404)
+    if session.get("admin_user_id")==user.id:
+        flash("Vous ne pouvez pas désactiver votre propre compte pendant cette session.","error")
+        return redirect(url_for("administration_module"))
     user.active=not user.active
     _audit("activation compte" if user.active else "désactivation compte","administrateur",user.id,user.username)
     db.session.commit()
