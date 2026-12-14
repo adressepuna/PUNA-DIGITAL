@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10213b">
+  <meta name="theme-color" content="{{ branding.primary_color }}">
   <meta name="description" content="Plateforme institutionnelle du Parti de l’Unité Nationale (PUNA) en République démocratique du Congo.">
   <title>{% block title %}PUNA – Parti de l’Unité Nationale{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
   <script defer src="{{ url_for('static', filename='navigation.js') }}?v=5"></script>
 </head>
-<body class="public-body">
+<body class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
   <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></a>
   <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
