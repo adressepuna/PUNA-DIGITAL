@@ -36,3 +36,18 @@
 #puna-loading-screen .puna-loader-track{margin-top:56px}
 @keyframes puna-cheetah-run{from{translate:0 -2px;rotate:-2deg}to{translate:0 2px;rotate:2deg}}
 @media(max-width:480px){#puna-loading-screen .puna-loader-leopard{width:68px;height:48px;top:-51px}#puna-loading-screen .puna-loader-track{margin-top:50px}}
+
+/* Barre de progression premium : le léopard ouvre le remplissage */
+#puna-loading-screen .puna-loader-content{width:min(390px,88vw)}
+#puna-loading-screen .puna-loader-brand{margin-bottom:0;font-size:19px;letter-spacing:.2em}
+#puna-loading-screen .puna-loader-caption,
+#puna-loading-screen .puna-loader-status,
+#puna-loading-screen .puna-loader-foot{display:none!important}
+#puna-loading-screen .puna-loader-stage{margin-bottom:22px}
+#puna-loading-screen .puna-loader-track{height:13px;margin-top:64px;overflow:visible;position:relative;border:1px solid rgba(255,255,255,.16);border-radius:30px;background:linear-gradient(180deg,rgba(5,15,38,.82),rgba(16,35,73,.72));box-shadow:inset 0 3px 7px rgba(0,0,0,.45),0 8px 24px rgba(0,0,0,.2)}
+#puna-loading-screen .puna-loader-track:before{content:"";position:absolute;inset:2px;border-radius:30px;background:linear-gradient(90deg,rgba(255,255,255,.08),transparent 55%);pointer-events:none}
+#puna-loading-screen .puna-loader-fill{position:absolute;left:0;top:0;height:100%;width:8%;border-radius:30px;background:linear-gradient(180deg,#fff0a2 0%,#eac84d 48%,#b98723 100%);box-shadow:0 0 14px rgba(238,197,64,.38),inset 0 1px 1px rgba(255,255,255,.65);transition:width .22s cubic-bezier(.2,.7,.2,1);z-index:1}
+#puna-loading-screen .puna-loader-leopard{position:absolute;z-index:3;left:clamp(26px,var(--puna-progress,8%),calc(100% - 26px));top:50%;display:block;width:86px;height:64px;object-fit:contain;transform:translate(-50%,-67%);filter:drop-shadow(0 4px 5px rgba(0,0,0,.42));animation:puna-leopard-bound .38s ease-in-out infinite alternate;transform-origin:50% 80%;pointer-events:none}
+@keyframes puna-leopard-bound{from{translate:0 -1px}to{translate:0 2px}}
+@media(max-width:480px){#puna-loading-screen .puna-loader-track{height:12px;margin-top:60px}#puna-loading-screen .puna-loader-leopard{width:80px;height:60px}}
+@media(prefers-reduced-motion:reduce){#puna-loading-screen .puna-loader-leopard{animation:none}}
