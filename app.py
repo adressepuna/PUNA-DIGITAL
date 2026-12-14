@@ -291,6 +291,7 @@ class AdminUser(db.Model):
     password_hash=db.Column(db.String(255),nullable=False)
     role=db.Column(db.String(32),nullable=False,default="secretariat")
     active=db.Column(db.Boolean,nullable=False,default=True)
+    must_change_password=db.Column(db.Boolean,nullable=False,default=False)
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
 
 class OrganizationalUnit(db.Model):
@@ -389,7 +390,11 @@ with app.app_context():
             db.session.add(ApplicationSetting(key=key, value=value))
     db.session.commit()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
-    account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
+    admin_columns={c["name"] for c in inspect(db.engine).get_columns("admin_user")}
+    if "must_change_password" not in admin_columns:
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE admin_user ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
+        account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
@@ -427,6 +432,8 @@ def admin_required(view):
                 return redirect(url_for("admin_login"))
             session["admin_role"] = account.role
             session["admin_username"] = account.username
+            if account.must_change_password and request.endpoint != "admin_change_password":
+                return redirect(url_for("admin_change_password"))
         return view(*args, **kwargs)
     return wrapped
 
@@ -517,7 +524,9 @@ def admin_login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         db_user=AdminUser.query.filter_by(username=username,active=True).first()
-        env_match=bool(configured_user and password_hash and username==configured_user and check_password_hash(password_hash,password))
+        # Le compte issu de Railway est migré en base dès sa première authentification.
+        # Après migration, seule la version en base fait foi afin que le nouveau mot de passe remplace l'ancien.
+        env_match=bool(db_user is None and configured_user and password_hash and username==configured_user and check_password_hash(password_hash,password))
         db_match=bool(db_user and check_password_hash(db_user.password_hash,password))
         if not env_match and not db_match:
             if not configured_user and not AdminUser.query.filter_by(active=True).first():
@@ -525,12 +534,15 @@ def admin_login():
                 return render_template("login.html", setup_missing=True), 503
             flash("Identifiants incorrects. Veuillez réessayer.", "error")
             return render_template("login.html", setup_missing=False), 401
+        if env_match:
+            db_user=AdminUser(username=username,password_hash=password_hash,role="super_admin",active=True,must_change_password=True)
+            db.session.add(db_user)
+            db.session.flush()
         session.clear()
         session["admin_authenticated"] = True
         session["admin_username"] = username
-        session["admin_role"] = "super_admin" if env_match else db_user.role
-        if db_match:
-            session["admin_user_id"] = db_user.id
+        session["admin_role"] = db_user.role
+        session["admin_user_id"] = db_user.id
         session.permanent = True
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
         db.session.commit()
@@ -543,6 +555,37 @@ def admin_login():
         return redirect(url_for("dashboard"))
     has_db_admin=AdminUser.query.filter_by(active=True).first() is not None
     return render_template("login.html", setup_missing=not (configured_user and password_hash) and not has_db_admin)
+
+
+@app.route("/administration/mot-de-passe", methods=["GET","POST"])
+@admin_required
+def admin_change_password():
+    account_id=session.get("admin_user_id")
+    account=db.session.get(AdminUser,account_id) if account_id else None
+    if account is None:
+        flash("Ce compte historique doit être migré par une connexion administrateur valide avant le changement du mot de passe.","error")
+        return redirect(url_for("admin_login"))
+    if request.method=="POST":
+        current=request.form.get("current_password","")
+        new=request.form.get("new_password","")
+        confirm=request.form.get("confirm_password","")
+        if not account.must_change_password and not check_password_hash(account.password_hash,current):
+            flash("Le mot de passe actuel est incorrect.","error")
+        elif len(new)<14:
+            flash("Le nouveau mot de passe doit contenir au moins 14 caractères.","error")
+        elif new != confirm:
+            flash("La confirmation ne correspond pas.","error")
+        elif check_password_hash(account.password_hash,new):
+            flash("Choisissez un mot de passe différent de l'ancien.","error")
+        else:
+            account.password_hash=generate_password_hash(new)
+            account.must_change_password=False
+            _audit("changement mot de passe","administrateur",account.id,"Mot de passe modifié par son titulaire")
+            db.session.commit()
+            session["admin_username"]=account.username
+            flash("Votre nouveau mot de passe est enregistré. Vous pouvez continuer.","success")
+            return redirect(url_for("dashboard"))
+    return render_template("admin_change_password.html",first_change=account.must_change_password)
 
 
 @app.route("/deconnexion", methods=["POST"])
