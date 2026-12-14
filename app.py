@@ -959,7 +959,10 @@ def brand_logo(key):
         abort(404)
     asset = BrandAsset.query.filter_by(key=key).first()
     if asset:
-        return send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=300)
+        response = send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=0)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
     return redirect(url_for("static", filename="puna-logo.jpg"))
 
 
