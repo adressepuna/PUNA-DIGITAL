@@ -394,7 +394,7 @@ with app.app_context():
     if "must_change_password" not in admin_columns:
         with db.engine.begin() as conn:
             conn.execute(text("ALTER TABLE admin_user ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
-        account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
+    account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
