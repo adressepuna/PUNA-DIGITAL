@@ -1101,32 +1101,53 @@ def public_home():
          "PRÉSENTATION\nÉlysé Bokumwana Maposo est un homme politique congolais originaire du territoire de Bongandanga, dans la province de la Mongala. Il est présenté par le PUNA comme son autorité morale.\n\nORIGINES ET FORMATION\nSelon la notice biographique publiée par le ministère du Budget, Élysé Bokumwana Maposo est né le 5 juin 1962 à Pimu, dans le secteur de Boso Djanoa, territoire de Bongandanga, province de la Mongala. Il est licencié en sciences économiques, option gestion financière, de l’Université Libre de Kinshasa.\n\nPARCOURS PROFESSIONNEL ET EXPERTISE\nIl a travaillé au ministère de la Santé publique, notamment comme conseiller financier. Son parcours de formation comprend des programmes en finances publiques, gestion de projets, suivi et évaluation, ainsi que des formations organisées avec l’appui de la Banque mondiale. Ces expériences sont rapportées dans sa notice institutionnelle publiée par le ministère du Budget.\n\nPARCOURS POLITIQUE ET RESPONSABILITÉS PUBLIQUES\nIl a été élu député national dans la circonscription de Bongandanga lors des législatures de 2011 et de 2018. Il a exercé des responsabilités au sein de la commission économique et financière de l’Assemblée nationale. Il a ensuite été nommé vice-ministre du Budget. Les notices institutionnelles consultées permettent de documenter ces étapes de son parcours.\n\nRESPONSABILITÉ AU SEIN DU PUNA\nÉlysé Bokumwana Maposo est présenté comme l’autorité morale du Parti de l’Unité Nationale. À l’occasion de la commémoration de l’indépendance, le 30 juin 2025, il a rendu hommage à Jean Didier Bolikango, fondateur du PUNA, et a appelé à la valorisation de son héritage historique.\n\nSOURCES DOCUMENTAIRES\nMinistère du Budget ; Assemblée nationale ; 7sur7.cd (30 juin 2025).",
          "1962-06-05", "", "/static/images/elysee-bokumwana-maposo.jpg")
     ]
+    canonical_ids = []
     for name, title, biography, start_date, end_date, portrait_url in defaults:
         matches = PartyOfficial.query.filter(
             db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
         ).order_by(PartyOfficial.id.asc()).all()
+        canonical = matches[0] if matches else PartyOfficial(full_name=name)
         if not matches:
-            db.session.add(PartyOfficial(full_name=name, title=title, biography=biography,
-                start_date=start_date, end_date=end_date, active=True))
-            continue
-        canonical = matches[0]
+            db.session.add(canonical)
         canonical.full_name = name
-        canonical.title = canonical.title or title
-        canonical.biography = canonical.biography or biography
-        canonical.start_date = canonical.start_date or start_date
-        canonical.end_date = canonical.end_date or end_date
-        canonical.active = any(item.active for item in matches)
+        canonical.title = title
+        current_bio = (canonical.biography or "").strip()
+        if (not current_bio or current_bio.lower().startswith((
+            "biographie en cours", "cette biographie sera complétée",
+            "biographie à compléter", "en attente de publication"
+        ))):
+            canonical.biography = biography
+        canonical.start_date = start_date
+        canonical.end_date = end_date
+        if not canonical.portrait_data:
+            canonical.portrait_url = portrait_url
+        canonical.active = True
+        canonical_ids.append(canonical.id)
         for duplicate in matches[1:]:
             if not canonical.portrait_data and duplicate.portrait_data:
                 canonical.portrait_data = duplicate.portrait_data
                 canonical.portrait_mimetype = duplicate.portrait_mimetype
-            if not canonical.portrait_url and duplicate.portrait_url:
-                canonical.portrait_url = duplicate.portrait_url
-            if not canonical.biography and duplicate.biography:
-                canonical.biography = duplicate.biography
             duplicate.active = False
+    db.session.flush()
+    canonical_ids = [item.id for item in PartyOfficial.query.filter(
+        db.func.lower(db.func.trim(PartyOfficial.full_name)).in_(
+            [row[0].lower() for row in defaults]
+        )
+    ).order_by(PartyOfficial.id.asc()).all()]
+    # La page publique n'affiche que les deux fiches institutionnelles validées.
+    canonical_names = [row[0] for row in defaults]
+    officials = []
+    for official_name in canonical_names:
+        official = PartyOfficial.query.filter(
+            db.func.lower(db.func.trim(PartyOfficial.full_name)) == official_name.lower()
+        ).order_by(PartyOfficial.id.asc()).first()
+        if official:
+            official.active = True
+            officials.append(official)
+    for other in PartyOfficial.query.filter_by(active=True).all():
+        if other.full_name.strip().lower() not in [n.lower() for n in canonical_names]:
+            other.active = False
     db.session.commit()
-    officials=PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.id.asc()).all()
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
