@@ -53,6 +53,61 @@
       <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
     </header>
     {% block content %}{% endblock %}
+ml>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b67">
+  <title>{% block title %}PUNA DIGITAL{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') + '?v=3' }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
+  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
+  {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
+  <script defer src="{{ url_for('static', filename='admin-navigation.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=1">
+</head>
+<body id="top" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-logo" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
+      <div><strong>{{ branding.platform_name|e }}</strong><span>{{ branding.party_name|e }}</span></div>
+    </div>
+    <div class="side-caption">ESPACE DE GESTION</div>
+    <button class="admin-menu-toggle" type="button" aria-controls="admin-navigation" aria-expanded="false" aria-label="Ouvrir le menu"><span></span><span></span><span></span><b>Menu</b></button>
+    {% set role = session.get('admin_role','super_admin') %}
+    <nav id="admin-navigation" aria-label="Navigation principale">
+      <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> Tableau de bord</a>
+      {% if role in ['super_admin','secretariat','organisation','lecture'] %}<div class="side-caption nav-caption">ORGANISATION</div>
+      <a href="/structures"><span>⌘</span> Structures</a>{% endif %}
+      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> Membres</a><a href="/responsables"><span>♧</span> Responsables</a><a href="/parametres/representants"><span>⚙</span> Paramètres des représentants</a>{% endif %}
+      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<div class="side-caption nav-caption">ACTIVITÉS & RESSOURCES</div>{% endif %}
+      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> Activités</a>{% endif %}
+      {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> Actualités</a><a href="/documents"><span>▱</span> Documents</a>{% endif %}
+      {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">FINANCES</div><a href="/finances"><span>◈</span> Finances</a><a href="/finances/cotisations"><span>¤</span> Cotisations</a><a href="/parametres/tarifs"><span>¤</span> Tarification</a>{% endif %}
+      {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> Administration</a><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/parametres/carrousel"><span>▧</span> Carrousel d’accueil</a><a href="/audit"><span>▤</span> Journal d’audit</a>{% endif %}
+      {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> Campagnes e-mail</a>{% endif %}
+    </nav>
+    <div class="sidebar-bottom">
+      <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 Mon mot de passe</a>
+      <div class="secure-dot"></div>
+      <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small>{{ role|replace('_',' ')|title }}</small></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">PUNA <span>/</span> Espace numérique</div>
+      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
+    </header>
+    {% block content %}{% endblock %}
     <footer class="public-footer">
   <div class="footer-inner">
     <a class="footer-brand public-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
@@ -76,6 +131,7 @@
 </footer>
   </main>
 </div>
+
 <div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
  <div class="puna-loader-content">
   <div class="puna-loader-stage" aria-hidden="true">
