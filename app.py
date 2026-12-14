@@ -105,7 +105,7 @@ def _send_contribution_receipt(contribution, member):
 @app.context_processor
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
-    social_links = {key: _brand_setting("social_" + key, "").strip() for key in social_keys}
+    social_links = {key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in social_keys}
     return {"branding": _brand_values(), "social_links": social_links}
 
 
@@ -963,7 +963,7 @@ def manage_brand_identity():
         flash("Les paramètres de l’identité visuelle ont été enregistrés.", "success")
         return redirect(url_for("manage_brand_identity"))
     assets = {key: BrandAsset.query.filter_by(key=key).first() for key in keys}
-    return render_template("branding_admin.html", branding=_brand_values(), assets=assets, social_links={key: _brand_setting("social_" + key, "") for key in ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")})
+    return render_template("branding_admin.html", branding=_brand_values(), assets=assets, social_links={key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")})
 
 
 @app.route("/identite/logo/<key>")
