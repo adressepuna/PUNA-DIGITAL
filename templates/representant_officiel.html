@@ -8,11 +8,11 @@
 <span class="bio-role">{{ representative.title }}</span>
 <h1>{{ representative.full_name }}</h1>
 <p class="bio-dates">{% if representative.start_date %}{{ representative.start_date }}{% endif %}{% if representative.end_date %} – {{ representative.end_date }}{% endif %}</p>
-<p class="bio-intro">{{ representative.biography or 'Biographie en cours de publication.' }}</p>
+<p class="bio-intro" style="white-space:pre-line">{{ representative.biography or 'Biographie en cours de publication.' }}</p>
 </div><div class="bio-portrait-frame">{% if representative.portrait_data %}<img src="{{ url_for('official_portrait', official_id=representative.id) }}" alt="Portrait de {{ representative.full_name }}">{% elif representative.portrait_url %}<img src="{{ representative.portrait_url }}" alt="Portrait de {{ representative.full_name }}">{% else %}<div class="leader-photo-placeholder">{{ representative.full_name[:1] }}</div>{% endif %}</div></div>
 </div></section>
 <section class="bio-content public-section"><div class="bio-main">
 <div class="section-kicker">PARCOURS & BIOGRAPHIE</div>
-<article class="bio-section"><h2>Présentation</h2><p class="bio-long-text">{{ representative.biography or 'Cette biographie sera complétée par les responsables habilités.' }}</p></article>
+<article class="bio-section"><h2>Présentation</h2><p class="bio-long-text" style="white-space:pre-line">{{ representative.biography or 'Cette biographie sera complétée par les responsables habilités.' }}</p></article>
 </div><aside class="bio-aside"><span class="bio-aside-mark">PUNA</span><h3>Parti de l’Unité Nationale</h3><p>Préserver la mémoire, transmettre l’histoire et faire vivre l’engagement au service de la Nation.</p><a class="btn-gold" href="{{ url_for('public_home') }}#representants">Voir les représentants <span>→</span></a></aside></section>
 {% endblock %}
