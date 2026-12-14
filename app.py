@@ -102,6 +102,11 @@ def _send_contribution_receipt(contribution, member):
         f"Bonjour {member.first_name},\\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
         f"Recu-{contribution.reference}.pdf", pdf)
 
+@app.context_processor
+def inject_branding():
+    return {"branding": _brand_values()}
+
+
 @app.after_request
 def add_security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -178,6 +183,31 @@ class ApplicationSetting(db.Model):
     key = db.Column(db.String(100), unique=True, nullable=False, index=True)
     value = db.Column(db.String(160), nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class BrandAsset(db.Model):
+    __tablename__ = "brand_asset"
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(24), unique=True, nullable=False, index=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+    mimetype = db.Column(db.String(80), nullable=False)
+    filename = db.Column(db.String(180))
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+def _brand_setting(key, default=""):
+    item = ApplicationSetting.query.filter_by(key="brand_" + key).first()
+    return item.value if item else default
+
+
+def _brand_values():
+    return {
+        "platform_name": _brand_setting("platform_name", "PUNA DIGITAL"),
+        "party_name": _brand_setting("party_name", "PARTI DE L’UNITÉ NATIONALE"),
+        "slogan": _brand_setting("slogan", "PAIX · AMOUR · TRAVAIL"),
+        "primary_color": _brand_setting("primary_color", "#102b67"),
+        "secondary_color": _brand_setting("secondary_color", "#c49a2c"),
+    }
 
 
 TARIFF_DEFAULTS = {
@@ -859,6 +889,76 @@ def manage_contributions():
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     return render_template("contributions_admin.html", contributions=contributions)
+
+
+@app.route("/parametres/identite", methods=["GET", "POST"])
+@role_required("super_admin")
+def manage_brand_identity():
+    keys = ("primary", "admin", "login")
+    if request.method == "POST":
+        values = {
+            "platform_name": request.form.get("platform_name", "").strip()[:80],
+            "party_name": request.form.get("party_name", "").strip()[:120],
+            "slogan": request.form.get("slogan", "").strip()[:160],
+            "primary_color": request.form.get("primary_color", "#102b67").strip(),
+            "secondary_color": request.form.get("secondary_color", "#c49a2c").strip(),
+        }
+        for key in ("primary_color", "secondary_color"):
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", values[key]):
+                flash("Couleur invalide : utilisez le format hexadécimal #RRGGBB.", "error")
+                return redirect(url_for("manage_brand_identity"))
+        for key, value in values.items():
+            if not value and key in ("platform_name", "party_name"):
+                flash("Le nom de la plateforme et celui du parti sont obligatoires.", "error")
+                return redirect(url_for("manage_brand_identity"))
+            setting = ApplicationSetting.query.filter_by(key="brand_" + key).first()
+            if setting is None:
+                db.session.add(ApplicationSetting(key="brand_" + key, value=value))
+            else:
+                setting.value = value
+        for key in keys:
+            upload = request.files.get("logo_" + key)
+            if not upload or not upload.filename:
+                continue
+            raw = upload.read(5 * 1024 * 1024 + 1)
+            if len(raw) > 5 * 1024 * 1024:
+                flash("Chaque logo doit peser 5 Mo maximum.", "error")
+                db.session.rollback()
+                return redirect(url_for("manage_brand_identity"))
+            try:
+                image = Image.open(BytesIO(raw))
+                image.verify()
+                if image.format not in ("PNG", "JPEG", "WEBP") or image.width > 6000 or image.height > 6000:
+                    raise ValueError("Format ou dimensions non autorisés.")
+            except Exception:
+                flash("Image invalide. Formats acceptés : PNG, JPG et WebP.", "error")
+                db.session.rollback()
+                return redirect(url_for("manage_brand_identity"))
+            asset = BrandAsset.query.filter_by(key=key).first()
+            if asset is None:
+                asset = BrandAsset(key=key, data=raw, mimetype=upload.mimetype or "image/webp", filename=upload.filename[:180])
+                db.session.add(asset)
+            else:
+                asset.data = raw
+                asset.mimetype = upload.mimetype or "image/webp"
+                asset.filename = upload.filename[:180]
+        _audit("modification identité visuelle", "paramètres", None, "Identité visuelle et logos mis à jour")
+        db.session.commit()
+        flash("Les paramètres de l’identité visuelle ont été enregistrés.", "success")
+        return redirect(url_for("manage_brand_identity"))
+    assets = {key: BrandAsset.query.filter_by(key=key).first() for key in keys}
+    return render_template("branding_admin.html", branding=_brand_values(), assets=assets)
+
+
+@app.route("/identite/logo/<key>")
+def brand_logo(key):
+    if key not in ("primary", "admin", "login"):
+        abort(404)
+    asset = BrandAsset.query.filter_by(key=key).first()
+    if asset:
+        return send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=300)
+    return redirect(url_for("static", filename="puna-logo.jpg"))
+
 
 @app.route("/parametres/tarifs", methods=["GET", "POST"])
 @role_required("super_admin","finances")
