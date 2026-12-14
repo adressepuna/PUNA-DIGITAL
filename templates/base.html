@@ -30,7 +30,7 @@
       <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> Tableau de bord</a>
       {% if role in ['super_admin','secretariat','organisation','lecture'] %}<div class="side-caption nav-caption">ORGANISATION</div>
       <a href="/structures"><span>⌘</span> Structures</a>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> Membres</a><a href="/responsables"><span>♧</span> Responsables</a>{% endif %}
+      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> Membres</a><a href="/responsables"><span>♧</span> Responsables</a><a href="/parametres/representants"><span>⚙</span> Paramètres des représentants</a>{% endif %}
       {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<div class="side-caption nav-caption">ACTIVITÉS & RESSOURCES</div>{% endif %}
       {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> Activités</a>{% endif %}
       {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> Actualités</a><a href="/documents"><span>▱</span> Documents</a>{% endif %}
