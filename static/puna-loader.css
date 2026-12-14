@@ -51,3 +51,6 @@
 @keyframes puna-leopard-bound{from{translate:0 -1px}to{translate:0 2px}}
 @media(max-width:480px){#puna-loading-screen .puna-loader-track{height:12px;margin-top:60px}#puna-loading-screen .puna-loader-leopard{width:80px;height:60px}}
 @media(prefers-reduced-motion:reduce){#puna-loading-screen .puna-loader-leopard{animation:none}}
+
+/* Message discret placé juste au-dessus de la tirette */
+#puna-loading-screen .puna-loader-status{display:block!important;margin:0 0 10px!important;color:#e8edf8;font:500 12px/1.4 'DM Sans',sans-serif;letter-spacing:.035em}
