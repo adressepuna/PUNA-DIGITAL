@@ -6,17 +6,25 @@
   const fill = screen.querySelector(".puna-loader-fill");
   const status = screen.querySelector(".puna-loader-status");
   let progress = 8, timer = null, startedAt = Date.now(), finished = false;
+  const walker = screen.querySelector(".puna-loader-leopard");
+  const setProgress = value => {
+    progress = Math.min(100, Math.max(0, value));
+    fill.style.width = progress + "%";
+    screen.style.setProperty("--puna-progress", progress + "%");
+    const track = screen.querySelector(".puna-loader-track");
+    if (track) track.setAttribute("aria-valuenow", String(Math.round(progress)));
+    if (walker) walker.setAttribute("aria-label", "Léopard : " + Math.round(progress) + "%");
+  };
   const show = (message = "Préparation de votre espace…") => {
     finished = false; startedAt = Date.now();
     screen.classList.remove("is-leaving");
     screen.setAttribute("aria-hidden","false");
-    progress = 8; fill.style.width = progress + "%";
+    setProgress(8);
     status.textContent = message;
     if (timer) clearInterval(timer);
     timer = setInterval(() => {
       if (progress < 88) {
-        progress += Math.max(1, Math.round((88-progress)*.09));
-        fill.style.width = progress + "%";
+        setProgress(progress + Math.max(1, Math.round((88-progress)*.09)));
       }
     }, 180);
   };
@@ -24,7 +32,7 @@
     if (finished) return;
     finished = true;
     if (timer) clearInterval(timer);
-    fill.style.width = "100%";
+    setProgress(100);
     status.textContent = "Votre espace est prêt";
     const delay = Math.max(0, 720 - (Date.now()-startedAt));
     setTimeout(() => {
