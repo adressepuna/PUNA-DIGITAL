@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Carrousel d’accueil · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div><span class="eyebrow">COMMUNICATION INSTITUTIONNELLE</span><h1>Carrousel d’accueil</h1><p>Gérez les images et messages affichés immédiatement sous l’en-tête du site public.</p></div></section>
+<section class="panel carousel-admin-intro"><b>Conseil de qualité</b><p>Importez des photos haute résolution. L’image entière est conservée : aucun recadrage forcé. Formats PNG, JPG ou WebP, 8 Mo maximum.</p></section>
+<section class="carousel-admin-grid">
+<div class="panel"><div class="panel-heading"><div><span class="eyebrow">NOUVELLE DIAPOSITIVE</span><h2>Ajouter une image</h2></div></div>
+<form method="post" enctype="multipart/form-data" class="carousel-admin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="save">
+<label>Image principale <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required></label>
+<label>Titre <input name="title" maxlength="140" placeholder="Un titre court et marquant"></label>
+<label>Message <textarea name="subtitle" maxlength="260" rows="3" placeholder="Un message institutionnel clair et concis"></textarea></label>
+<div class="carousel-admin-two"><label>Texte du bouton <input name="button_text" maxlength="50" placeholder="En savoir plus"></label><label>Lien du bouton <input name="button_url" maxlength="500" placeholder="/adhesion ou https://..."></label></div>
+<button class="btn-primary" type="submit">Ajouter au carrousel</button></form></div>
+<div class="panel"><div class="panel-heading"><div><span class="eyebrow">APERÇU</span><h2>Ordre de diffusion</h2></div><span class="muted">{{ slides|length }} image(s)</span></div>
+{% for slide in slides %}
+<article class="carousel-admin-item"><img src="{{ url_for('home_carousel_image',slide_id=slide.id) }}?v={{ slide.updated_at.timestamp()|int }}" alt="Aperçu {{ slide.title }}">
+<div class="carousel-admin-item-body"><div class="carousel-admin-item-top"><b>{{ slide.title or 'Diapositive sans titre' }}</b><span class="{{ 'is-active' if slide.active else 'is-off' }}">{{ 'Visible' if slide.active else 'Masquée' }}</span></div><p>{{ slide.subtitle or 'Aucun message complémentaire.' }}</p>
+<form method="post" class="carousel-admin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slide_id" value="{{ slide.id }}"><input type="hidden" name="action" value="save"><label>Modifier le titre<input name="title" maxlength="140" value="{{ slide.title }}"></label><label>Modifier le message<textarea name="subtitle" maxlength="260" rows="2">{{ slide.subtitle }}</textarea></label><div class="carousel-admin-two"><label>Bouton<input name="button_text" maxlength="50" value="{{ slide.button_text }}"></label><label>Lien<input name="button_url" maxlength="500" value="{{ slide.button_url }}"></label></div><label>Remplacer l’image (facultatif)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label><button class="btn-primary" type="submit">Enregistrer les modifications</button></form>
+<div class="carousel-admin-tools">{% for action,label in [('up','↑ Monter'),('down','↓ Descendre'),('toggle','Afficher / masquer')] %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slide_id" value="{{ slide.id }}"><input type="hidden" name="action" value="{{ action }}"><button type="submit" class="btn-quiet">{{ label }}</button></form>{% endfor %}<form method="post" onsubmit="return confirm('Supprimer définitivement cette diapositive ?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slide_id" value="{{ slide.id }}"><input type="hidden" name="action" value="delete"><button type="submit" class="btn-danger">Supprimer</button></form></div></div></article>
+{% else %}<p class="muted">Aucune diapositive. Ajoutez votre première image pour remplacer la bannière actuelle sur l’accueil.</p>{% endfor %}</div></section>
+{% endblock %}
