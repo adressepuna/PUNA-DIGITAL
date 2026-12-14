@@ -10,12 +10,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='membership.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile-premium.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='public-premium.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='public-premium.css') }}?v=3") }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='representants.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='payment-gateway.css') }}">
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='navigation.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=3") }}"></script>
 </head>
 <body class="public-body">
 <header class="public-header">
@@ -33,11 +33,4 @@
   <div class="footer-column"><h3>Contact & services</h3><a href="/#contact">Coordonnées à confirmer</a><a href="/espace-membre/connexion">Connexion membre</a><a href="/gestion">Espace de gestion réservé</a><p>Les coordonnées et comptes sociaux officiels seront publiés après validation par le Secrétariat général.</p></div>
   <div class="footer-bottom"><p>© 2026 PUNA – Parti de l’Unité Nationale. Tous droits réservés.</p><p>Plateforme numérique institutionnelle · RDC</p><p><a href="/#contact">Contact</a> · <a href="/gestion">Administration</a></p></div>
 </footer>
-<nav class="mobile-bottom-nav" aria-label="Accès rapide">
-  <a href="/" aria-label="Accueil"><span aria-hidden="true">⌂</span><small>Accueil</small></a>
-  <a href="/#parti" aria-label="Le Parti"><span aria-hidden="true">◇</span><small>Le Parti</small></a>
-  <a href="/#actualites" aria-label="Actualités"><span aria-hidden="true">▤</span><small>Actualités</small></a>
-  <a href="/adhesion" aria-label="Adhésion"><span aria-hidden="true">＋</span><small>Adhésion</small></a>
-  <a href="/#contact" aria-label="Contact"><span aria-hidden="true">✉</span><small>Contact</small></a>
-</nav>
 </body></html>
