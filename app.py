@@ -927,20 +927,23 @@ def manage_brand_identity():
                 return redirect(url_for("manage_brand_identity"))
             try:
                 image = Image.open(BytesIO(raw))
+                detected_format = image.format
+                width, height = image.size
                 image.verify()
-                if image.format not in ("PNG", "JPEG", "WEBP") or image.width > 6000 or image.height > 6000:
+                if detected_format not in ("PNG", "JPEG", "WEBP") or width > 6000 or height > 6000:
                     raise ValueError("Format ou dimensions non autorisés.")
             except Exception:
                 flash("Image invalide. Formats acceptés : PNG, JPG et WebP.", "error")
                 db.session.rollback()
                 return redirect(url_for("manage_brand_identity"))
+            detected_mimetype = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}[detected_format]
             asset = BrandAsset.query.filter_by(key=key).first()
             if asset is None:
-                asset = BrandAsset(key=key, data=raw, mimetype=upload.mimetype or "image/webp", filename=upload.filename[:180])
+                asset = BrandAsset(key=key, data=raw, mimetype=detected_mimetype, filename=upload.filename[:180])
                 db.session.add(asset)
             else:
                 asset.data = raw
-                asset.mimetype = upload.mimetype or "image/webp"
+                asset.mimetype = detected_mimetype
                 asset.filename = upload.filename[:180]
         _audit("modification identité visuelle", "paramètres", None, "Identité visuelle et logos mis à jour")
         db.session.commit()
