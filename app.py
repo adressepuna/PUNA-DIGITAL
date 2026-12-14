@@ -1811,12 +1811,26 @@ def responsables_module():
                 if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
                     flash("Portrait refusé : utilisez un fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
                     return redirect(url_for("responsables_module"))
-            item=PartyOfficial(full_name=name,title=title,unit_id=request.form.get("unit_id",type=int) or None,
-                portrait_url="",portrait_data=portrait_bytes,portrait_mimetype=portrait_mime,
-                biography=request.form.get("biography","").strip()[:4000],
-                start_date=request.form.get("start_date","").strip()[:20],end_date=request.form.get("end_date","").strip()[:20])
-            db.session.add(item); db.session.flush(); _audit("création","responsable",item.id,name); db.session.commit()
-            flash("Responsable enregistré avec son portrait importé." if portrait_bytes else "Responsable enregistré sans portrait.","success")
+            item=PartyOfficial.query.filter(
+                db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
+            ).order_by(PartyOfficial.id.asc()).first()
+            action="modification" if item else "création"
+            if item is None:
+                item=PartyOfficial(full_name=name,title=title)
+                db.session.add(item)
+            item.full_name=name
+            item.title=title
+            item.unit_id=request.form.get("unit_id",type=int) or None
+            if portrait_bytes:
+                item.portrait_url=""
+                item.portrait_data=portrait_bytes
+                item.portrait_mimetype=portrait_mime
+            item.biography=request.form.get("biography","").strip()[:4000]
+            item.start_date=request.form.get("start_date","").strip()[:20]
+            item.end_date=request.form.get("end_date","").strip()[:20]
+            item.active=True
+            db.session.flush(); _audit(action,"responsable",item.id,name); db.session.commit()
+            flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.name).all()
