@@ -1095,6 +1095,48 @@ def public_home():
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs)
 
+
+REPRESENTANTS_PUNA = {
+ "jean-didier-bolikango": {
+  "name":"Jean Didier Bolikango","role":"Fondateur du Parti de l’Unité Nationale","dates":"4 février 1909 – 17 février 1982","image":"images/jean-didier-bolikango.jpg",
+  "intro":"Enseignant, journaliste, écrivain et homme politique congolais, Jean Didier Bolikango appartient à la génération des pionniers de l’indépendance de la République démocratique du Congo.",
+  "sections":[
+   {"title":"Origines et formation","body":"Jean Bolikango est né à Léopoldville, aujourd’hui Kinshasa, le 4 février 1909. Les notices historiques le présentent comme un intellectuel formé dans l’environnement éducatif des missionnaires de Scheut. Les détails supplémentaires de sa formation initiale seront complétés après validation par les archives familiales ou institutionnelles."},
+   {"title":"Parcours dans l’enseignement et la culture","body":"Il a enseigné au Collège Saint-Joseph de Kinshasa de 1926 à 1958. Selon l’Agence Fides, il a contribué à la formation de plus de 1 300 élèves durant cette période. Il a également représenté l’enseignement catholique à l’Exposition universelle de Bruxelles en 1958 et a travaillé sur les langues bantu à l’Université de Gand."},
+   {"title":"Engagement politique et indépendance","body":"Engagé dans la vie politique à la veille de l’indépendance, il a participé aux conférences de la Table ronde de Bruxelles. Il a dirigé le Parti de l’Unité Nationale (PUNA), dont il est reconnu comme le fondateur, et a pris part aux institutions de la jeune République. Il a notamment exercé des responsabilités ministérielles et vice-premières ministérielles dans les gouvernements de la Première République."},
+   {"title":"Héritage au sein du PUNA","body":"Le PUNA porte l’héritage politique de Jean Didier Bolikango. Son parcours rappelle l’importance de l’éducation, de la participation politique et de l’unité nationale dans l’histoire du Congo. Le parti lui rend régulièrement hommage comme à son président fondateur."}
+  ],
+  "sources":[
+   {"label":"Agence Fides – Une fondation pour rappeler Jean Bolikango (24 février 2007)","url":"https://www.fides.org/fr/news/8812-AFRIQUE_CONGO_RD_Une_fondation_pour_rappeler_Jean_Bolikango_intellectuel_et_politicien_catholique_qui_s_est_depense_toute_sa_vie_pour_les_jeunes"},
+   {"label":"Actu30 – Le PUNA ravive l’héritage de Jean Bolikango (1er juillet 2025)","url":"https://actu30.cd/2025/07/30-juin-le-puna-parti-politique-delyse-bokumwana-ravive-lheritage-de-jean-bolikango/"},
+   {"label":"Musée royal de l’Afrique centrale – Les acteurs de l’Indépendance","url":"https://www.afrikamuseum.be/fr/discover/focus_collections/display_object?objectid=32683"},
+   {"label":"Historical Dictionary of the Democratic Republic of the Congo","url":"https://shcas.shnu.edu.cn/_upload/article/files/dc/3d/863da74f4f1dbe922dc9702d9de9/a6f95c07-9183-4c78-a7c4-ec5ea565507a.pdf"}
+  ]
+ },
+ "elysee-bokumwana-maposo": {
+  "name":"Élysé Bokumwana Maposo","role":"Autorité morale du Parti de l’Unité Nationale","dates":"Né le 5 juin 1962 à Pimu, Mongala","image":"images/elysee-bokumwana-maposo.jpg",
+  "intro":"Élysé Bokumwana Maposo est un homme politique congolais originaire du territoire de Bongandanga, dans la province de la Mongala. Il est présenté par le PUNA comme son autorité morale.",
+  "sections":[
+   {"title":"Origines et formation","body":"Selon la notice biographique publiée par le ministère du Budget, Élysé Bokumwana Maposo est né le 5 juin 1962 à Pimu, dans le secteur de Boso Djanoa, territoire de Bongandanga, province de la Mongala. Il est licencié en sciences économiques, option gestion financière, de l’Université Libre de Kinshasa."},
+   {"title":"Parcours professionnel et expertise","body":"Il a travaillé au ministère de la Santé publique, notamment comme conseiller financier. Son parcours de formation comprend des programmes en finances publiques, gestion de projets, suivi et évaluation, ainsi que des formations organisées avec l’appui de la Banque mondiale. Ces expériences sont rapportées dans sa notice institutionnelle publiée par le ministère du Budget."},
+   {"title":"Parcours politique et responsabilités publiques","body":"Il a été élu député national dans la circonscription de Bongandanga lors des législatures de 2011 et de 2018. Il a exercé des responsabilités au sein de la commission économique et financière de l’Assemblée nationale. Il a ensuite été nommé vice-ministre du Budget en 2021. Les notices institutionnelles consultées permettent de documenter ces étapes de son parcours."},
+   {"title":"Responsabilité au sein du PUNA","body":"Élysé Bokumwana Maposo est présenté comme l’autorité morale du Parti de l’Unité Nationale. À l’occasion de la commémoration de l’indépendance, le 30 juin 2025, il a rendu hommage à Jean Didier Bolikango, fondateur du PUNA, et a appelé à la valorisation de son héritage historique."}
+  ],
+  "sources":[
+   {"label":"Ministère du Budget – Notice biographique d’Élysé Bokumwana Maposo","url":"https://budget.gouv.cd/le-vice-ministre-du-budget/"},
+   {"label":"Assemblée nationale – Fiche de Bokumwana Maposo Élysé","url":"https://assembleenationale.cd/deputes/bokumwana-maposo-elise/"},
+   {"label":"7sur7.cd – Le PUNA rend hommage à Jean Didier Bolikango (30 juin 2025)","url":"https://7sur7.cd/2025/06/30/30-juin-le-parti-puna-plaide-pour-la-valorisation-de-jean-didier-bolikango-un-des-peres"}
+  ]
+ }
+}
+
+@app.route("/representants/<slug>")
+def representant_detail(slug):
+    representative = REPRESENTANTS_PUNA.get(slug)
+    if representative is None:
+        abort(404)
+    return render_template("representant.html", representative=representative)
+
 @app.route("/service-worker.js")
 def membership_service_worker():
     response=send_file(os.path.join(app.root_path,"static","service-worker.js"),mimetype="application/javascript")
