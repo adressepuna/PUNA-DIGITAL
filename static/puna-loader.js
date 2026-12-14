@@ -1,0 +1,65 @@
+/* PUNA DIGITAL — progression de chargement et transitions de navigation */
+(() => {
+  const screen = document.getElementById("puna-loading-screen");
+  if (!screen || screen.dataset.ready === "1") return;
+  screen.dataset.ready = "1";
+  const fill = screen.querySelector(".puna-loader-fill");
+  const status = screen.querySelector(".puna-loader-status");
+  let progress = 8, timer = null, startedAt = Date.now(), finished = false;
+  const show = (message = "Préparation de votre espace…") => {
+    finished = false; startedAt = Date.now();
+    screen.classList.remove("is-leaving");
+    screen.setAttribute("aria-hidden","false");
+    progress = 8; fill.style.width = progress + "%";
+    status.textContent = message;
+    if (timer) clearInterval(timer);
+    timer = setInterval(() => {
+      if (progress < 88) {
+        progress += Math.max(1, Math.round((88-progress)*.09));
+        fill.style.width = progress + "%";
+      }
+    }, 180);
+  };
+  const hide = () => {
+    if (finished) return;
+    finished = true;
+    if (timer) clearInterval(timer);
+    fill.style.width = "100%";
+    status.textContent = "Votre espace est prêt";
+    const delay = Math.max(0, 720 - (Date.now()-startedAt));
+    setTimeout(() => {
+      screen.classList.add("is-leaving");
+      screen.setAttribute("aria-hidden","true");
+    }, delay + 220);
+  };
+  show();
+  if (document.readyState === "complete") hide();
+  else window.addEventListener("load", hide, {once:true});
+  setTimeout(() => { if (!finished) hide(); }, 4500);
+
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.target === "_blank" || link.hasAttribute("download")) return;
+    const href = link.getAttribute("href") || "";
+    if (!href || href.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+    let destination;
+    try { destination = new URL(link.href, location.href); } catch (_) { return; }
+    if (destination.origin !== location.origin) return;
+    if (destination.pathname === location.pathname && destination.search === location.search && destination.hash) return;
+    show("Ouverture de la rubrique…");
+  }, true);
+
+  document.addEventListener("submit", event => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || form.target === "_blank") return;
+    show("Traitement de votre demande…");
+  }, true);
+
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) {
+      screen.classList.add("is-leaving");
+      screen.setAttribute("aria-hidden","true");
+    }
+  });
+})();
