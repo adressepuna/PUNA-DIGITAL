@@ -26,3 +26,10 @@
 .bio-aside p{color:#596575;line-height:1.75}
 .bio-aside .btn-gold{display:inline-flex;margin-top:12px;text-decoration:none}
 @media(max-width:760px){.bio-hero{padding:34px 22px 42px}.bio-hero-grid{grid-template-columns:1fr;gap:28px}.bio-portrait-frame{justify-self:start;width:min(78%,300px);max-width:none}.bio-content{display:block;padding:34px 22px}.bio-aside{position:static;margin-top:28px}.bio-copy h1{font-size:2.5rem}}
+
+/* Images et biographies gérées depuis les paramètres de l'application */
+.leader-photo-placeholder{width:100%;height:100%;min-height:200px;display:grid;place-items:center;background:linear-gradient(145deg,#e8edf5,#d8e1ed);color:#a5b2c3;font:800 3rem Manrope}
+.bio-long-text{white-space:pre-line}
+.bio-portrait-frame .leader-photo-placeholder{min-height:340px;border-radius:0}
+.record-card>img{width:100%;height:100%;min-height:150px;object-fit:cover;object-position:center top}
+@media(max-width:760px){.bio-portrait-frame .leader-photo-placeholder{min-height:280px}}
