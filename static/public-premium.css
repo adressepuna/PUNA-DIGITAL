@@ -291,3 +291,33 @@
  .public-header .mobile-menu-toggle{width:38px!important;height:38px!important;flex-basis:38px!important}
  .public-header .header-admin-login{width:38px!important;flex-basis:38px!important}
 }
+
+
+/* PUNA accueil — typographie confortable, hiérarchie claire et accessibilité */
+.public-body{font-size:16px;line-height:1.65;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility}
+.public-body p{font-size:clamp(16px,1.15vw,18px)!important;line-height:1.75!important}
+.public-body h1{font-size:clamp(38px,5.2vw,68px)!important;line-height:1.12!important;letter-spacing:-.025em!important}
+.public-body h2{font-size:clamp(29px,3.2vw,42px)!important;line-height:1.2!important;letter-spacing:-.02em!important}
+.public-body h3{font-size:clamp(19px,1.7vw,23px)!important;line-height:1.35!important}
+.public-body .section-kicker,.public-body .eyebrow{font-size:12px!important;font-weight:800!important;letter-spacing:.12em!important;line-height:1.5!important}
+.public-body .public-meta,.public-body .resource-status,.public-body .leader-role{font-size:12px!important;letter-spacing:.06em!important}
+.public-body .hero-public{min-height:570px}
+.public-body .hero-public p,.public-body .intro-text p,.public-body .dark-heading p,.public-body .section-title-row p,.public-body .leader-info p,.public-body .public-news-card p,.public-body .public-doc-card p,.public-body .public-event-card p,.public-body .resource-card p,.public-body .media-feature p,.public-body .social-feature p{font-size:16px!important;line-height:1.75!important}
+.public-body .btn-gold,.public-body .btn-outline,.public-body .header-cta,.public-body .public-nav a,.public-body .text-link,.public-body .public-news-card a,.public-body .public-doc-card a{font-size:15px!important;font-weight:700!important;min-height:44px}
+.public-body .leader-info h3,.public-body .public-news-card h3,.public-body .public-doc-card h3,.public-body .public-event-card h3,.public-body .resource-card h3{font-size:19px!important}
+.public-body .public-section{padding-block:clamp(56px,7vw,92px)}
+.public-body a:focus-visible,.public-body button:focus-visible{outline:3px solid #d4a72c!important;outline-offset:4px!important;border-radius:5px}
+.public-body .leader-card,.public-body .public-news-card,.public-body .public-doc-card,.public-body .public-event-card,.public-body .resource-card{transition:box-shadow .2s ease,border-color .2s ease}
+.public-body .leader-card:hover,.public-body .public-news-card:hover,.public-body .public-doc-card:hover,.public-body .public-event-card:hover,.public-body .resource-card:hover{box-shadow:0 12px 30px rgba(15,35,75,.1);border-color:#c6a45f}
+@media(max-width:760px){
+ .public-body{font-size:16px!important}
+ .public-body .hero-public{min-height:0;padding:58px 22px 64px}
+ .public-body .hero-public h1{font-size:clamp(36px,9vw,44px)!important}
+ .public-body .hero-public p,.public-body .intro-text p,.public-body .section-title-row p,.public-body .leader-info p,.public-body .public-news-card p,.public-body .public-doc-card p,.public-body .public-event-card p,.public-body .resource-card p,.public-body .media-feature p,.public-body .social-feature p{font-size:16px!important}
+ .public-body .section-kicker,.public-body .eyebrow{font-size:12px!important}
+ .public-body .leader-info h3,.public-body .public-news-card h3,.public-body .public-doc-card h3,.public-body .public-event-card h3,.public-body .resource-card h3{font-size:18px!important}
+ .public-body .public-section{padding:52px 20px!important}
+ .public-body .btn-gold,.public-body .btn-outline{min-height:48px;padding:13px 16px!important}
+ .public-body .public-strip{min-height:52px;height:auto;padding:12px 10px;flex-wrap:wrap;font-size:10px;line-height:1.5}
+}
+@media(prefers-reduced-motion:reduce){.public-body *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
