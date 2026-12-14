@@ -544,3 +544,20 @@ form:not(.logout-form) .form-row,form:not(.logout-form) .form-grid{min-width:0}
  form:not(.logout-form) button[type=submit],form:not(.logout-form) input[type=submit]{width:100%;min-height:50px}
  form:not(.logout-form) fieldset{padding:14px}
 }
+
+
+
+/* MENU PUBLIC MOBILE — panneau net, voile sobre et empilement garanti */
+@media(max-width:1000px){
+  body.menu-open:after{display:none!important;content:none!important}
+  .public-menu-backdrop{
+    z-index:4098!important;background:rgba(4,13,32,.62)!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+  }
+  body>.public-nav{
+    z-index:4099!important;filter:none!important;backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;opacity:1!important
+  }
+  body>.public-nav.open{z-index:4099!important}
+  body>.public-nav .public-nav-heading,body>.public-nav a{filter:none!important}
+}
