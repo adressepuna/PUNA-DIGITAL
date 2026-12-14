@@ -132,3 +132,14 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
  .stats,.module-grid{grid-template-columns:minmax(0,1fr)!important}
  .main{padding-inline:12px!important}
 }
+
+
+/* Identité visuelle enregistrée : application de la palette à tous les composants */
+.sidebar{background:linear-gradient(180deg,var(--brand-primary,#102b67),color-mix(in srgb,var(--brand-primary,#102b67) 72%,#07152f))!important}
+.sidebar nav a.active{box-shadow:inset 3px 0 var(--brand-secondary,#c49a2c)!important}
+.sidebar nav a:hover{border-color:color-mix(in srgb,var(--brand-secondary,#c49a2c) 40%,transparent)!important}
+.topbar .env-tag{background:color-mix(in srgb,var(--brand-secondary,#c49a2c) 18%,white)!important;color:var(--brand-primary,#102b67)!important}
+.page-heading .eyebrow,.page-title .eyebrow{color:var(--brand-primary,#102b67)!important}
+.btn-primary,.btn-primary:focus,.btn-primary:hover,.branding-upload{background:var(--brand-primary,#102b67)!important}
+.btn-secondary{border-color:var(--brand-secondary,#c49a2c)!important;color:var(--brand-primary,#102b67)!important}
+.branding-panel header h2,.branding-logo-card h3{color:var(--brand-primary,#102b67)!important}
