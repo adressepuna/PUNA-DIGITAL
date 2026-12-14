@@ -177,3 +177,13 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
 .puna-smart-error{margin:0;color:#a52d2d;font-size:13px}
 .puna-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:600px){.puna-smart-tools{padding:17px;margin:18px 0 25px;border-radius:16px}.puna-tool-heading h2{font-size:18px}.puna-tool-tabs{display:grid;grid-template-columns:1fr 1fr}.puna-tool-tabs button{padding:8px 9px;font-size:12px}.puna-smart-form{flex-direction:column}.puna-smart-form button{width:100%}.puna-search-results{grid-template-columns:1fr}}
+
+
+/* Mobile : suppression des gouttières latérales de l'espace de gestion */
+@media(max-width:760px){
+  .main{padding-left:0!important;padding-right:0!important}
+  .topbar{padding-left:14px!important;padding-right:14px!important;box-sizing:border-box!important}
+  .main>.welcome{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;border-radius:0 0 18px 18px!important}
+  .main>.welcome~*{margin-left:14px;margin-right:14px;max-width:calc(100% - 28px)}
+}
+@media(max-width:390px){.main>.welcome~*{margin-left:12px;margin-right:12px;max-width:calc(100% - 24px)}}
