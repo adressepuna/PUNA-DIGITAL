@@ -1406,7 +1406,8 @@ def public_home():
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
-    slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()\n    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides)
+    slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides)
 
 
 @app.route("/representants/fiche/<int:official_id>")
