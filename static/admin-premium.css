@@ -321,3 +321,6 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
   body>#admin-navigation a:focus-visible,.admin-nav-close:focus-visible{outline:2px solid #f1d675!important;outline-offset:2px!important}
 }
 @media(prefers-reduced-motion:reduce){.admin-nav-backdrop,body>#admin-navigation{transition:none!important}}
+
+
+@media(min-width:761px){.admin-nav-heading{display:none!important}}
