@@ -101,3 +101,32 @@
  .header-admin-login img{width:39px!important;height:39px!important;flex-basis:39px!important}
  .header-admin-login .login-link-label{font-size:10px!important}
 }
+
+/* Renforcer la lisibilité de la dénomination complète du PUNA */
+.public-brand>div{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:5px!important;min-width:0!important}
+.public-brand b{color:#142b55!important;font-family:'Manrope',sans-serif!important;font-weight:800!important;letter-spacing:.12em!important;line-height:1!important}
+.public-brand span{
+ display:block!important;
+ color:#5a4815!important;
+ opacity:1!important;
+ font-family:'DM Sans',sans-serif!important;
+ font-size:11px!important;
+ font-weight:800!important;
+ letter-spacing:.075em!important;
+ line-height:1.35!important;
+ text-shadow:none!important;
+}
+@media(max-width:760px){
+ .public-brand>div{gap:5px!important;min-width:0!important}
+ .public-brand b{font-size:19px!important;letter-spacing:.13em!important}
+ .public-brand span{
+  max-width:190px!important;
+  white-space:normal!important;
+  overflow:visible!important;
+  font-size:9px!important;
+  font-weight:850!important;
+  letter-spacing:.045em!important;
+  line-height:1.25!important;
+  color:#55420d!important;
+ }
+}
