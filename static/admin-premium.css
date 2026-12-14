@@ -92,3 +92,15 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
  .top-actions{margin-left:auto}
  .logout-button{width:38px;height:38px;font-size:25px}
 }
+
+
+/* Finition du tiroir d'administration sur téléphone */
+@media(max-width:760px){
+ body.admin-menu-open{overflow:hidden}
+ body.admin-menu-open:after{content:"";position:fixed;inset:0;z-index:1299;background:rgba(5,16,39,.56);backdrop-filter:blur(2px)}
+ .admin-menu-toggle{position:relative}
+ .sidebar nav{z-index:1301}
+ .sidebar nav a{border:1px solid rgba(255,255,255,.06)}
+ .sidebar nav a:active{background:rgba(255,255,255,.16);border-color:rgba(245,216,107,.55)}
+ .sidebar nav .nav-caption{margin-top:8px;border-top:1px solid rgba(255,255,255,.14);padding-top:13px}
+}
