@@ -17,6 +17,14 @@
 <label class="branding-wide">Devise / slogan<input name="slogan" maxlength="160" value="{{ branding.slogan }}"></label>
 <label>Couleur principale<input type="color" name="primary_color" value="{{ branding.primary_color }}"></label>
 <label>Couleur secondaire<input type="color" name="secondary_color" value="{{ branding.secondary_color }}"></label>
+
+<label>Facebook<input type="url" name="social_facebook" value="{{ social_links.facebook }}" placeholder="https://facebook.com/..." inputmode="url"></label>
+<label>Instagram<input type="url" name="social_instagram" value="{{ social_links.instagram }}" placeholder="https://instagram.com/..." inputmode="url"></label>
+<label>YouTube<input type="url" name="social_youtube" value="{{ social_links.youtube }}" placeholder="https://youtube.com/..." inputmode="url"></label>
+<label>TikTok<input type="url" name="social_tiktok" value="{{ social_links.tiktok }}" placeholder="https://tiktok.com/@..." inputmode="url"></label>
+<label>X / Twitter<input type="url" name="social_x" value="{{ social_links.x }}" placeholder="https://x.com/..." inputmode="url"></label>
+<label>LinkedIn<input type="url" name="social_linkedin" value="{{ social_links.linkedin }}" placeholder="https://linkedin.com/..." inputmode="url"></label>
+<label>WhatsApp<input type="url" name="social_whatsapp" value="{{ social_links.whatsapp }}" placeholder="https://wa.me/..." inputmode="url"></label>
 </div></section>
 <div class="branding-actions"><button class="btn-primary" type="submit">Enregistrer les paramètres</button><span>Les changements seront appliqués après l’enregistrement.</span></div>
 </form>
