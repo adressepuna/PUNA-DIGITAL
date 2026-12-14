@@ -75,29 +75,3 @@
 @media(max-width:390px){.puna-membership h1{font-size:27px}.puna-membership .step-title h2{font-size:18px}.puna-id-card-back footer{flex-direction:column}}
 @media print{.card-page-toolbar,.card-print-note,.sidebar,.topbar,footer:not(.puna-id-card footer):not(.puna-id-card-back footer){display:none!important}.member-card-page{padding:0!important}.puna-id-card,.puna-id-card-back{box-shadow:none;break-inside:avoid;page-break-inside:avoid;margin:0 auto 8mm;width:85.6mm;height:54mm;min-height:54mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}.puna-id-card-back{height:54mm}.puna-id-card header strong{font-size:9px}.puna-id-card header small{font-size:6px}}
 
-
-/* Identité unique PUNA — le logo officiel remplace les illustrations secondaires */
-.brand-logo,.public-logo-image,.login-brand img,.header-admin-login img,.avatar img{object-fit:contain!important;background:#fff!important}
-.avatar{overflow:hidden!important;padding:2px!important;border:1px solid #d8b84d!important}
-.avatar img{display:block;width:100%;height:100%;border-radius:50%!important}
-.login-visual:before,.login-visual:after{display:none!important;content:none!important}
-.login-seal,.login-lock{display:none!important}
-.login-visual{background:linear-gradient(145deg,#061e6e,#0b329e 58%,#123fc4)!important}
-.login-brand{align-items:center!important;gap:18px!important}
-.login-brand img{width:clamp(110px,15vw,170px)!important;height:clamp(110px,15vw,170px)!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
-.login-brand b{font-size:30px!important;letter-spacing:.16em!important}
-.login-brand small{font-size:11px!important;letter-spacing:.1em!important}
-.login-visual-copy{margin:38px 0!important}
-.login-visual-foot{margin-top:auto!important}
-@media(max-width:760px){
- .login-page{padding:12px!important}
- .login-shell{grid-template-columns:1fr!important;min-height:0!important;border-radius:18px!important}
- .login-visual{padding:25px 22px!important;min-height:300px!important}
- .login-brand{flex-direction:column!important;align-items:flex-start!important;gap:12px!important}
- .login-brand img{width:112px!important;height:112px!important}
- .login-brand b{font-size:25px!important}
- .login-visual-copy{margin:28px 0 8px!important}
- .login-visual-copy h1{font-size:29px!important}
- .login-visual-copy p{font-size:13px!important}
- .login-panel{padding:30px 22px!important}
-}
