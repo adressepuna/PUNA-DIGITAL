@@ -65,3 +65,39 @@
 @media(max-width:760px){
  .header-admin-login{flex-basis:50px;width:50px;height:50px;min-height:50px}
 }
+
+/* Libellé explicite de l'accès à l'administration */
+.header-admin-login{
+ display:inline-flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:2px!important;
+ width:66px!important;
+ height:68px!important;
+ min-height:68px!important;
+ flex:0 0 66px!important;
+ padding:2px!important;
+}
+.header-admin-login img{
+ width:42px!important;
+ height:42px!important;
+ flex:0 0 42px!important;
+}
+.header-admin-login .login-link-label{
+ display:block!important;
+ visibility:visible!important;
+ font:700 10px/1.15 'DM Sans',sans-serif!important;
+ letter-spacing:.2px!important;
+ color:#17366f!important;
+ white-space:nowrap!important;
+}
+.header-admin-login:hover .login-link-label,
+.header-admin-login:active .login-link-label,
+.header-admin-login:focus .login-link-label,
+.header-admin-login:focus-visible .login-link-label{color:#17366f!important}
+@media(max-width:760px){
+ .header-admin-login{width:62px!important;height:66px!important;min-height:66px!important;flex-basis:62px!important}
+ .header-admin-login img{width:39px!important;height:39px!important;flex-basis:39px!important}
+ .header-admin-login .login-link-label{font-size:10px!important}
+}
