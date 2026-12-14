@@ -495,3 +495,11 @@ html,body.public-body{width:100%;max-width:100%;overflow-x:hidden!important}
 }
 @media(max-width:760px){.mobile-menu-toggle{width:43px!important;height:43px!important;min-width:43px!important;flex-basis:43px!important}.public-nav{width:min(88vw,360px)!important}}
 @media(prefers-reduced-motion:reduce){.public-nav,.public-menu-backdrop,.mobile-menu-toggle span{transition:none!important}}
+
+/* Correctif robuste de superposition : panneau et voile indépendants de l'en-tête */
+@media(max-width:1000px){
+ .public-header{z-index:1500!important}
+ .public-menu-backdrop{z-index:1900!important}
+ body>.public-nav{z-index:1901!important;position:fixed!important;top:0!important;left:0!important;bottom:0!important;right:auto!important;width:min(88vw,370px)!important;height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;transform:translate3d(-105%,0,0)!important;visibility:hidden!important;opacity:1!important;pointer-events:none!important}
+ body>.public-nav.open{transform:translate3d(0,0,0)!important;visibility:visible!important;pointer-events:auto!important}
+}
