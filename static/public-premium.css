@@ -383,3 +383,14 @@ html,body.public-body{width:100%;max-width:100%;overflow-x:hidden!important}
 .public-body footer.public-footer .footer-bottom p{margin:0!important;color:#d0d9e8!important;font-size:14px!important;line-height:1.65!important;overflow-wrap:anywhere!important}
 .public-body footer.public-footer .footer-bottom a{color:#f1d36a!important;text-decoration:none!important;min-height:44px!important;display:inline-flex!important;align-items:center!important}
 @media(min-width:761px){.public-body footer.public-footer{padding:56px 28px 28px!important}.public-body footer.public-footer .footer-brand img{width:72px!important;height:72px!important;flex-basis:72px!important}.public-body footer.public-footer nav.footer-navigation a{font-size:15px!important}}
+
+
+/* Réseaux sociaux : icônes seules, sans pastilles ni cartes */
+.public-body footer.public-footer .footer-social-links{display:flex!important;align-items:center!important;justify-content:center!important;gap:26px!important;flex-wrap:wrap!important;margin-top:4px!important}
+.public-body footer.public-footer .footer-social-links a{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:44px!important;height:48px!important;min-width:44px!important;min-height:48px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#f4d66f!important;text-decoration:none!important;transition:color .18s ease,transform .18s ease!important}
+.public-body footer.public-footer .footer-social-links a:hover{background:transparent!important;color:#fff!important;transform:translateY(-3px)!important;border:0!important;box-shadow:none!important}
+.public-body footer.public-footer .footer-social-links a svg{display:block!important;width:32px!important;height:32px!important;max-width:32px!important;fill:currentColor!important;overflow:visible!important}
+.public-body footer.public-footer .footer-social-links a[aria-label="Instagram"] svg rect,.public-body footer.public-footer .footer-social-links a[aria-label="Instagram"] svg circle{stroke:currentColor!important}
+.public-body footer.public-footer .footer-social-links a:focus-visible{outline:2px solid #f4d66f!important;outline-offset:5px!important;border-radius:4px!important}
+@media(max-width:700px){.public-body footer.public-footer .footer-social-links{gap:25px!important}.public-body footer.public-footer .footer-social-links a{width:40px!important;height:46px!important;min-width:40px!important}.public-body footer.public-footer .footer-social-links a svg{width:30px!important;height:30px!important}}
+@media(prefers-reduced-motion:reduce){.public-body footer.public-footer .footer-social-links a{transition:none!important}}
