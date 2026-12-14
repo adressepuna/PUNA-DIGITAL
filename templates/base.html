@@ -16,7 +16,7 @@
   {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
   <script defer src="{{ url_for('static', filename='admin-navigation.js') }}"></script>
 </head>
-<body>
+<body style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand">
