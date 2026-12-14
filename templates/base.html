@@ -17,7 +17,7 @@
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
   {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
   <script defer src="{{ url_for('static', filename='admin-navigation.js') }}"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=2">
 </head>
 <body id="top" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <div class="app-shell">
@@ -53,7 +53,11 @@
       <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
     </header>
     {% block content %}{% endblock %}
-    <footer class="public-footer">
+
+  </main>
+</div>
+
+<footer class="public-footer">
   <div class="footer-inner">
     <a class="footer-brand public-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
       <img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
@@ -74,8 +78,6 @@
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/">Espace public</a></div>
   </div>
 </footer>
-  </main>
-</div>
 
 <div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
  <div class="puna-loader-content">
