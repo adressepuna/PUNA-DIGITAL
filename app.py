@@ -1801,6 +1801,13 @@ def responsables_module():
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.name).all()
     return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units)
 
+@app.route("/parametres/representants")
+@admin_required
+def public_representatives_settings():
+    if not _module_access("responsables"): abort(403)
+    return redirect(url_for("responsables_module"))
+
+
 @app.route("/activites",methods=["GET","POST"])
 @admin_required
 def activites_module():
