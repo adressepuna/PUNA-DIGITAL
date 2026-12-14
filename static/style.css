@@ -99,3 +99,12 @@
 .branding-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .branding-actions>span{color:#64748b;font-size:12px}
 @media(max-width:760px){.branding-panel{padding:17px}.branding-grid{grid-template-columns:1fr}.branding-preview{height:135px}.branding-logo-card p{min-height:0}.branding-fields{grid-template-columns:1fr}.branding-wide{grid-column:auto}.branding-actions{align-items:stretch;flex-direction:column}.branding-actions button{width:100%}}
+
+
+/* Couleurs de marque modifiables depuis Paramètres > Identité visuelle */
+.sidebar{background:linear-gradient(180deg,var(--brand-primary,#102b67),#071b43)!important}
+.public-header{border-bottom-color:var(--brand-secondary,#c49a2c)!important}
+.public-header .public-brand b{color:var(--brand-primary,#102b67)!important}
+.public-header .public-brand span{color:var(--brand-secondary,#a97800)!important;-webkit-text-fill-color:var(--brand-secondary,#a97800)!important}
+.branding-admin .btn-primary{background:var(--brand-primary,#102b67)!important}
+.branding-upload{background:var(--brand-primary,#102b67)!important}
