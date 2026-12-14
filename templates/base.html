@@ -47,7 +47,7 @@
   <main class="main">
     <header class="topbar">
       <div class="crumb">PUNA <span>/</span> Espace numérique</div>
-      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar"><img src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="PUNA"></div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
+      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
     </header>
     {% block content %}{% endblock %}
     <footer>© 2026 PUNA – Parti de l’Unité Nationale <span>Plateforme institutionnelle · Environnement sécurisé</span></footer>
