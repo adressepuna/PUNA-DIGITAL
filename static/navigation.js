@@ -5,6 +5,8 @@
     const nav = document.getElementById("public-navigation");
     if (!toggle || !nav || nav.dataset.menuReady === "1") return;
     nav.dataset.menuReady = "1";
+    /* Sortir le tiroir de l’en-tête pour éviter tout contexte d’empilement parent. */
+    document.body.appendChild(nav);
 
     const backdrop = document.createElement("button");
     backdrop.type = "button";
