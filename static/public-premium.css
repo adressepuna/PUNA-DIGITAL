@@ -130,3 +130,14 @@
   color:#55420d!important;
  }
 }
+
+/* Couleur dorée attractive pour l'appellation complète PUNA */
+.public-brand span{
+ color:#A97800!important;
+ background:linear-gradient(100deg,#8D6500 0%,#C59600 48%,#8D6500 100%)!important;
+ -webkit-background-clip:text!important;
+ background-clip:text!important;
+ -webkit-text-fill-color:transparent!important;
+ text-shadow:0 1px 0 rgba(125,83,0,.08)!important;
+ font-weight:900!important;
+}
