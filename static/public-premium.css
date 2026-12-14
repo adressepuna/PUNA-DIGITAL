@@ -53,3 +53,15 @@
 @media(max-width:760px){
  .header-admin-login{flex-basis:44px;width:44px;height:44px;min-height:44px}
 }
+
+/* Emblème officiel PUNA pour l'accès administration */
+.header-admin-login{width:54px;height:54px;min-height:54px;padding:3px;border:0!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;color:inherit!important;transform:none!important}
+.header-admin-login img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%;transition:none!important}
+.header-admin-login .login-link-label{display:none}
+.header-admin-login:hover,.header-admin-login:active,.header-admin-login:focus,.header-admin-login:focus-visible{background:transparent!important;border:0!important;box-shadow:none!important;color:inherit!important;outline:none!important;transform:none!important}
+@media(max-width:1000px){
+ .header-admin-login{order:3;flex:0 0 54px;width:54px;height:54px;min-height:54px;padding:2px}
+}
+@media(max-width:760px){
+ .header-admin-login{flex-basis:50px;width:50px;height:50px;min-height:50px}
+}
