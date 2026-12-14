@@ -133,3 +133,27 @@
  .branding-admin .branding-preview img{max-width:138px!important;max-height:138px!important}
  .branding-admin .branding-logo-card p{min-height:0!important}
 }
+
+
+/* Bouton d'enregistrement identité visuelle — libellé toujours lisible */
+.branding-actions .btn-primary,
+.branding-actions .btn-primary:visited,
+.branding-actions .btn-primary:hover,
+.branding-actions .btn-primary:focus,
+.branding-actions .btn-primary:active{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:auto!important;min-width:230px!important;min-height:50px!important;
+ padding:14px 24px!important;gap:10px!important;
+ background:var(--brand-primary,#102b67)!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;
+ font-family:'DM Sans',sans-serif!important;font-size:14px!important;
+ font-weight:800!important;line-height:1.35!important;letter-spacing:.01em!important;
+ text-align:center!important;text-indent:0!important;text-transform:none!important;
+ opacity:1!important;visibility:visible!important;
+ border:1px solid var(--brand-primary,#102b67)!important;border-radius:10px!important;
+ box-shadow:0 5px 14px rgba(16,43,103,.2)!important;
+ cursor:pointer!important;transform:none!important;filter:none!important;
+}
+.branding-actions .btn-primary:hover{background:#0b2459!important;box-shadow:0 7px 18px rgba(16,43,103,.26)!important}
+.branding-actions .btn-primary:focus-visible{outline:3px solid var(--brand-secondary,#c49a2c)!important;outline-offset:3px!important}
+@media(max-width:760px){.branding-actions .btn-primary{width:100%!important;min-width:0!important;min-height:52px!important;font-size:14px!important}}
