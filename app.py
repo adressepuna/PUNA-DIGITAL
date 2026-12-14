@@ -1090,8 +1090,9 @@ def healthcheck():
 
 @app.route("/")
 def public_home():
-    # Garantit la présence des deux profils institutionnels sans écraser
-    # les biographies, portraits ou modifications déjà enregistrés par les responsables.
+    # Synchronisation prudente des deux profils institutionnels.
+    # Les doublons historiques sont fusionnés dans le plus ancien en conservant
+    # les portraits et biographies disponibles, puis archivés (jamais supprimés).
     defaults = [
         ("Jean Didier Bolikango", "Fondateur du PUNA",
          "Enseignant, journaliste, écrivain et homme politique congolais. Fondateur du Parti de l’Unité Nationale.",
@@ -1101,12 +1102,29 @@ def public_home():
          "1962-06-05", "")
     ]
     for name, title, biography, start_date, end_date in defaults:
-        existing = PartyOfficial.query.filter(
-            db.func.lower(PartyOfficial.full_name) == name.lower()
-        ).first()
-        if existing is None:
+        matches = PartyOfficial.query.filter(
+            db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
+        ).order_by(PartyOfficial.id.asc()).all()
+        if not matches:
             db.session.add(PartyOfficial(full_name=name, title=title, biography=biography,
                 start_date=start_date, end_date=end_date, active=True))
+            continue
+        canonical = matches[0]
+        canonical.full_name = name
+        canonical.title = canonical.title or title
+        canonical.biography = canonical.biography or biography
+        canonical.start_date = canonical.start_date or start_date
+        canonical.end_date = canonical.end_date or end_date
+        canonical.active = any(item.active for item in matches)
+        for duplicate in matches[1:]:
+            if not canonical.portrait_data and duplicate.portrait_data:
+                canonical.portrait_data = duplicate.portrait_data
+                canonical.portrait_mimetype = duplicate.portrait_mimetype
+            if not canonical.portrait_url and duplicate.portrait_url:
+                canonical.portrait_url = duplicate.portrait_url
+            if not canonical.biography and duplicate.biography:
+                canonical.biography = duplicate.biography
+            duplicate.active = False
     db.session.commit()
     officials=PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.id.asc()).all()
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
