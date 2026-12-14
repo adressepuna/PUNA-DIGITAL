@@ -19,18 +19,18 @@
 </head>
 <body class="public-body">
 <header class="public-header">
-  <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
+  <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></a>
   <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
   <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="/#parti">Le parti</a><a href="/#axes">Vision & identité</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivre ma demande</a><a href="/cotisation">Cotisation</a><a href="/espace-membre/connexion">Espace membre</a><a href="/#contact">Contact</a></nav>
-  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="" width="42" height="42"><span class="login-link-label">Administration</span></a>
+  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('brand_logo', key='admin') }}" alt="" width="42" height="42"><span class="login-link-label">Administration</span></a>
 </header>
 <main id="contenu-principal">
 {% block content %}{% endblock %}
 </main>
 <footer class="public-footer">
-  <div class="footer-brand public-brand"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></div>
+  <div class="footer-brand public-brand"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></div>
   <div class="footer-column"><h3>Navigation</h3><a href="/">Accueil</a><a href="/adhesion">Adhésion en ligne</a><a href="/suivi">Suivre une demande</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents institutionnels</a><a href="/#actualites">Actualités</a></div>
   <div class="footer-column"><h3>Contact & services</h3><a href="/#contact">Coordonnées à confirmer</a><a href="/espace-membre/connexion">Connexion membre</a><a href="/gestion">Espace de gestion réservé</a><p>Les coordonnées et comptes sociaux officiels seront publiés après validation par le Secrétariat général.</p></div>
-  <div class="footer-bottom"><p>© 2026 PUNA – Parti de l’Unité Nationale. Tous droits réservés.</p><p>Plateforme numérique institutionnelle · RDC</p><p><a href="/#contact">Contact</a> · <a href="/gestion">Administration</a></p></div>
+  <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} – {{ branding.party_name|e }}. Tous droits réservés.</p><p>Plateforme numérique institutionnelle · RDC</p><p><a href="/#contact">Contact</a> · <a href="/gestion">Administration</a></p></div>
 </footer>
 </body></html>
