@@ -10,19 +10,19 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='membership.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile-premium.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='public-premium.css') }}?v=4">
+  <link rel="stylesheet" href="{{ url_for('static', filename='public-premium.css') }}?v=5">
   <link rel="stylesheet" href="{{ url_for('static', filename='representants.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='payment-gateway.css') }}">
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=4"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=5"></script>
 </head>
 <body class="public-body">
 <header class="public-header">
   <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA"><div><b>PUNA</b><span>PARTI DE L’UNITÉ NATIONALE</span></div></a>
   <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
   <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="/#parti">Le parti</a><a href="/#axes">Vision & identité</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivre ma demande</a><a href="/cotisation">Cotisation</a><a href="/espace-membre/connexion">Espace membre</a><a href="/#contact">Contact</a></nav>
-  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 17l5-5-5-5M15 12H3M21 4v16"/></svg><span class="login-link-label">Administration</span></a>
+  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('static', filename='puna-login.webp') }}" alt="" width="42" height="42"><span class="login-link-label">Administration</span></a>
 </header>
 <main id="contenu-principal">
 {% block content %}{% endblock %}
