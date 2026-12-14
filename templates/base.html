@@ -20,8 +20,8 @@
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand">
-      <img class="brand-logo" src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Emblème officiel du PUNA">
-      <div><strong>PUNA</strong><span>DIGITAL</span></div>
+      <img class="brand-logo" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
+      <div><strong>{{ branding.platform_name|e }}</strong><span>{{ branding.party_name|e }}</span></div>
     </div>
     <div class="side-caption">ESPACE DE GESTION</div>
     <button class="admin-menu-toggle" type="button" aria-controls="admin-navigation" aria-expanded="false" aria-label="Ouvrir le menu"><span></span><span></span><span></span><b>Menu</b></button>
@@ -35,7 +35,7 @@
       {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> Activités</a>{% endif %}
       {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> Actualités</a><a href="/documents"><span>▱</span> Documents</a>{% endif %}
       {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">FINANCES</div><a href="/finances"><span>◈</span> Finances</a><a href="/finances/cotisations"><span>¤</span> Cotisations</a><a href="/parametres/tarifs"><span>¤</span> Tarification</a>{% endif %}
-      {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> Administration</a><a href="/audit"><span>▤</span> Journal d’audit</a>{% endif %}
+      {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> Administration</a><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/audit"><span>▤</span> Journal d’audit</a>{% endif %}
       {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> Campagnes e-mail</a>{% endif %}
     </nav>
     <div class="sidebar-bottom">
@@ -50,7 +50,7 @@
       <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
     </header>
     {% block content %}{% endblock %}
-    <footer>© 2026 PUNA – Parti de l’Unité Nationale <span>Plateforme institutionnelle · Environnement sécurisé</span></footer>
+    <footer>© 2026 {{ branding.platform_name|e }} – {{ branding.party_name|e }} <span>Plateforme institutionnelle · Environnement sécurisé</span></footer>
   </main>
 </div>
 </body>
