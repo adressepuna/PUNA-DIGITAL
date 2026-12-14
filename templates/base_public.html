@@ -28,9 +28,24 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="public-footer">
-  <div class="footer-brand public-brand"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></div>
-  <div class="footer-column"><h3>Navigation</h3><a href="/">Accueil</a><a href="/adhesion">Adhésion en ligne</a><a href="/suivi">Suivre une demande</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents institutionnels</a><a href="/#actualites">Actualités</a></div>
-  <div class="footer-column"><h3>Contact & services</h3><a href="/#contact">Coordonnées à confirmer</a><a href="/espace-membre/connexion">Connexion membre</a><a href="/gestion">Espace de gestion réservé</a><p>Les coordonnées et comptes sociaux officiels seront publiés après validation par le Secrétariat général.</p></div>
-  <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} – {{ branding.party_name|e }}. Tous droits réservés.</p><p>Plateforme numérique institutionnelle · RDC</p><p><a href="/#contact">Contact</a> · <a href="/gestion">Administration</a></p></div>
+  <div class="footer-inner">
+    <a class="footer-brand public-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
+      <img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
+      <div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div>
+    </a>
+    <nav class="footer-navigation" aria-label="Navigation de pied de page">
+      <a href="/">Accueil</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivi</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a>
+    </nav>
+    <div class="footer-social"><h2>Retrouvez le PUNA</h2><div class="footer-social-links">
+      {% if social_links.facebook %}<a href="{{ social_links.facebook|e }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg></a>{% endif %}
+      {% if social_links.instagram %}<a href="{{ social_links.instagram|e }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="1.2"/></svg></a>{% endif %}
+      {% if social_links.youtube %}<a href="{{ social_links.youtube|e }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.5v-7l6 3.5z"/></svg></a>{% endif %}
+      {% if social_links.tiktok %}<a href="{{ social_links.tiktok|e }}" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24"><path d="M16.6 3c.3 2 1.4 3.2 3.4 3.4v3.2a8.4 8.4 0 0 1-3.4-1v6.8a6.3 6.3 0 1 1-6.3-6.3c.4 0 .8 0 1.2.1v3.4a3 3 0 1 0 1.7 2.8V3z"/></svg></a>{% endif %}
+      {% if social_links.x %}<a href="{{ social_links.x|e }}" target="_blank" rel="noopener noreferrer" aria-label="X" title="X"><svg viewBox="0 0 24 24"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.3l7.3-8.4L1.8 2h6.5l4.5 6.8zm-1.1 18h1.7L7.2 3.9H5.4z"/></svg></a>{% endif %}
+      {% if social_links.linkedin %}<a href="{{ social_links.linkedin|e }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zm6.2 0h3.6v1.6h.1A4 4 0 0 1 16.8 8c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6.5c0-1.6 0-3.6-2.2-3.6s-2.5 1.7-2.5 3.5V21H9.5z"/></svg></a>{% endif %}
+      {% if social_links.whatsapp %}<a href="{{ social_links.whatsapp|e }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6a11.8 11.8 0 0 0 14-18.4ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Z"/></svg></a>{% endif %}
+    </div></div>
+    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/gestion">Administration</a></div>
+  </div>
 </footer>
 </body></html>
