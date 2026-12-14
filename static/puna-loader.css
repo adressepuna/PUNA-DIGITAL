@@ -30,3 +30,9 @@
 #puna-loading-screen .puna-loader-leopard:after{content:"";position:absolute;left:50%;top:27px;width:18px;height:4px;border-radius:50%;background:rgba(0,0,0,.25);filter:blur(2px);transform:translateX(-50%)}
 @keyframes puna-leopard-walk{from{translate:0 -1px;rotate:-5deg}to{translate:0 2px;rotate:5deg}}
 @media(prefers-reduced-motion:reduce){#puna-loading-screen .puna-loader-leopard{animation:none}}
+
+#puna-loading-screen .puna-loader-leopard{position:absolute;z-index:3;left:clamp(28px,var(--puna-progress,8%),calc(100% - 28px));top:-58px;display:block;width:76px;height:54px;object-fit:contain;transform:translateX(-50%);filter:drop-shadow(0 3px 5px rgba(0,0,0,.45));animation:puna-cheetah-run .28s ease-in-out infinite alternate;transform-origin:50% 85%;white-space:nowrap}
+#puna-loading-screen .puna-loader-leopard:after{content:none}
+#puna-loading-screen .puna-loader-track{margin-top:56px}
+@keyframes puna-cheetah-run{from{translate:0 -2px;rotate:-2deg}to{translate:0 2px;rotate:2deg}}
+@media(max-width:480px){#puna-loading-screen .puna-loader-leopard{width:68px;height:48px;top:-51px}#puna-loading-screen .puna-loader-track{margin-top:50px}}
