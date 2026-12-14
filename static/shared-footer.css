@@ -23,3 +23,8 @@
 .public-body{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow-x:hidden!important;}
 .public-body #contenu-principal{width:100%!important;max-width:100%!important;min-width:0!important;}
 .public-footer .footer-bottom a{font-weight:700!important;letter-spacing:.01em!important;}
+
+/* Footer administration : hors du conteneur principal, pleine largeur réelle */
+body:not(.public-body) > .public-footer{display:block!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:44px 22px 24px!important;box-sizing:border-box!important;clear:both!important}
+body:not(.public-body) > .public-footer .footer-inner{width:min(1120px,100%)!important;margin-inline:auto!important}
+@media(max-width:1100px){body:not(.public-body) > .public-footer{padding:36px 16px 20px!important}}
