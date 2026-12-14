@@ -108,3 +108,28 @@
 .public-header .public-brand span{color:var(--brand-secondary,#a97800)!important;-webkit-text-fill-color:var(--brand-secondary,#a97800)!important}
 .branding-admin .btn-primary{background:var(--brand-primary,#102b67)!important}
 .branding-upload{background:var(--brand-primary,#102b67)!important}
+
+
+/* Aperçus des logos dans Paramètres : cadrage compact, jamais en plein écran */
+.branding-admin .branding-logo-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-width:0!important}
+.branding-admin .branding-preview{
+ width:100%!important;height:176px!important;min-height:176px!important;max-height:176px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:12px!important;box-sizing:border-box!important;overflow:hidden!important;
+ background:linear-gradient(145deg,#f8fafc,#eef2f8)!important;
+ border:1px solid #e2e8f0!important;border-radius:12px!important;
+}
+.branding-admin .branding-preview img{
+ display:block!important;width:auto!important;height:auto!important;
+ max-width:150px!important;max-height:150px!important;
+ min-width:0!important;min-height:0!important;object-fit:contain!important;
+ margin:auto!important;flex:0 1 auto!important;
+}
+.branding-admin .branding-logo-card p{min-height:62px!important}
+@media(max-width:760px){
+ .branding-admin .branding-grid{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+ .branding-admin .branding-logo-card{padding:14px!important}
+ .branding-admin .branding-preview{height:164px!important;min-height:164px!important;max-height:164px!important;padding:10px!important}
+ .branding-admin .branding-preview img{max-width:138px!important;max-height:138px!important}
+ .branding-admin .branding-logo-card p{min-height:0!important}
+}
