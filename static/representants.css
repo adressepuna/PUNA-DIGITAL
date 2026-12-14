@@ -1,0 +1,28 @@
+/* Biographies des représentants PUNA */
+.leader-card-link{display:block;color:inherit;text-decoration:none;transition:transform .25s ease,box-shadow .25s ease}
+.leader-card-link:hover,.leader-card-link:focus-visible{transform:translateY(-5px);box-shadow:0 18px 45px rgba(10,25,45,.16);outline:2px solid rgba(190,151,72,.7);outline-offset:3px}
+.leader-more{display:inline-block;margin-top:12px;color:#a77d32;font-weight:700;font-size:.88rem}
+.bio-hero{background:linear-gradient(125deg,#071d36 0%,#123b5a 58%,#1b5365 100%);color:#fff;padding:54px 6vw 64px;overflow:hidden}
+.bio-hero-inner{max-width:1180px;margin:auto}
+.bio-back{display:inline-block;color:#f1d69b;text-decoration:none;font-weight:650;margin-bottom:34px}
+.bio-hero-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,.65fr);gap:52px;align-items:center}
+.bio-eyebrow,.bio-role{display:block;letter-spacing:.13em;text-transform:uppercase;font-size:.76rem;font-weight:750;color:#e2c17c}
+.bio-role{margin-top:16px;color:#f2dba9}
+.bio-copy h1{font-size:clamp(2.35rem,5vw,4.5rem);line-height:1.05;margin:12px 0 10px;color:#fff}
+.bio-dates{color:#e6d8bc;font-weight:650}
+.bio-intro{font-size:1.12rem;line-height:1.8;max-width:690px;color:#e8edf2}
+.bio-portrait-frame{max-width:370px;justify-self:end;border:8px solid rgba(255,255,255,.13);border-radius:190px 190px 24px 24px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.28);background:#e8edf2}
+.bio-portrait-frame img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.bio-content{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:60px;align-items:start}
+.bio-section{padding:25px 0;border-bottom:1px solid #e8e3d8}
+.bio-section h2{font-size:1.45rem;color:#102b45;margin:0 0 12px}
+.bio-section p,.bio-sources p{font-size:1.02rem;line-height:1.9;color:#465568;margin:0}
+.bio-sources{margin-top:34px;padding:26px;background:#f6f4ef;border-radius:16px}
+.bio-sources ul{padding-left:20px;line-height:2}
+.bio-sources a{color:#8a6425;font-weight:650}
+.bio-aside{background:#f4f1e9;border:1px solid #e9dfc9;border-radius:18px;padding:28px;position:sticky;top:24px}
+.bio-aside-mark{font-size:2rem;letter-spacing:.2em;font-weight:900;color:#b28b45}
+.bio-aside h3{color:#102b45;font-size:1.25rem}
+.bio-aside p{color:#596575;line-height:1.75}
+.bio-aside .btn-gold{display:inline-flex;margin-top:12px;text-decoration:none}
+@media(max-width:760px){.bio-hero{padding:34px 22px 42px}.bio-hero-grid{grid-template-columns:1fr;gap:28px}.bio-portrait-frame{justify-self:start;width:min(78%,300px);max-width:none}.bio-content{display:block;padding:34px 22px}.bio-aside{position:static;margin-top:28px}.bio-copy h1{font-size:2.5rem}}

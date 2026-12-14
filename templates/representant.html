@@ -1,0 +1,17 @@
+{% extends "base_public.html" %}
+{% block title %}{{ representative.name }} | PUNA{% endblock %}
+{% block content %}
+<section class="bio-hero"><div class="bio-hero-inner">
+<a class="bio-back" href="{{ url_for('public_home') }}#representants">← Retour aux représentants</a>
+<div class="bio-hero-grid"><div class="bio-copy">
+<span class="bio-eyebrow">RESPONSABILITÉS & REPRÉSENTATION · PUNA</span><span class="bio-role">{{ representative.role }}</span>
+<h1>{{ representative.name }}</h1><p class="bio-dates">{{ representative.dates }}</p><p class="bio-intro">{{ representative.intro }}</p>
+</div><div class="bio-portrait-frame"><img src="{{ url_for('static', filename=representative.image) }}" alt="Portrait de {{ representative.name }}"></div></div>
+</div></section>
+<section class="bio-content public-section"><div class="bio-main">
+<div class="section-kicker">PARCOURS & BIOGRAPHIE</div>
+{% for section in representative.sections %}<article class="bio-section"><h2>{{ section.title }}</h2><p>{{ section.body }}</p></article>{% endfor %}
+<div class="bio-sources"><div class="section-kicker">SOURCES DOCUMENTAIRES</div><p>Cette biographie est une synthèse éditoriale fondée sur les références ci-dessous. Les éléments nécessitant une confirmation par les archives du parti ou de la famille ne sont pas présentés comme établis.</p>
+<ul>{% for source in representative.sources %}<li><a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.label }} ↗</a></li>{% endfor %}</ul></div>
+</div><aside class="bio-aside"><span class="bio-aside-mark">PUNA</span><h3>Parti de l’Unité Nationale</h3><p>Préserver la mémoire, transmettre l’histoire et faire vivre l’engagement au service de la Nation.</p><a class="btn-gold" href="{{ url_for('public_home') }}#representants">Voir les représentants <span>→</span></a></aside></section>
+{% endblock %}
