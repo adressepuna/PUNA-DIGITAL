@@ -26,7 +26,7 @@
  .public-nav a{display:flex!important;align-items:center!important;min-height:54px!important;padding:14px 12px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.13)!important;color:#f2f5fb!important;font-family:'DM Sans',sans-serif!important;font-size:16px!important;font-weight:650!important;line-height:1.4!important;text-decoration:none!important;white-space:normal!important}
  .public-nav a:hover,.public-nav a:focus-visible{background:rgba(255,255,255,.09)!important;color:#ffe45b!important;outline:2px solid #e7ca42!important;outline-offset:-2px!important}
  body.menu-open{overflow:hidden!important}
- body.menu-open:after{content:"";position:fixed;inset:0;z-index:1400;background:rgba(4,13,32,.62);backdrop-filter:blur(2px);pointer-events:auto}
+ body.menu-open:after{content:"";position:fixed;inset:0;z-index:1200;background:rgba(4,13,32,.62);backdrop-filter:blur(2px);pointer-events:auto}
 }
 @media(max-width:760px){
  .public-header{min-height:72px!important;padding:9px 13px!important;gap:9px!important}
@@ -36,3 +36,20 @@
  .header-cta{order:3!important;flex:0 0 auto!important;width:auto!important;margin:0!important;padding:11px 12px!important;font-size:11px!important;white-space:nowrap!important}
 }
 @media(prefers-reduced-motion:reduce){.public-nav,.mobile-menu-toggle span{transition:none!important}}
+
+/* En-tête public : accès administration discret et premium */
+.header-admin-login{order:3;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 14px;border:1px solid #dce3ef;border-radius:12px;background:#fff;color:#17366f;text-decoration:none;font:750 12px 'DM Sans',sans-serif;white-space:nowrap;box-shadow:0 4px 12px rgba(16,38,77,.06);transition:background .2s,border-color .2s,transform .2s}
+.header-admin-login svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.header-admin-login:hover,.header-admin-login:focus-visible{background:#10213b;color:#ffe45b;border-color:#10213b;outline:0;transform:translateY(-1px)}
+@media(max-width:1000px){
+ .public-header{gap:10px!important}
+ .public-nav{z-index:1301!important}
+ .mobile-menu-toggle{z-index:1302!important}
+ .header-admin-login{order:3;flex:0 0 46px;width:46px;height:46px;min-height:46px;padding:0;border-radius:14px}
+ .header-admin-login svg{width:22px;height:22px}
+ .header-admin-login .login-link-label{display:none}
+ body.menu-open:after{z-index:1250!important}
+}
+@media(max-width:760px){
+ .header-admin-login{flex-basis:44px;width:44px;height:44px;min-height:44px}
+}
