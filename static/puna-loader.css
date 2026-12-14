@@ -22,3 +22,11 @@
 @keyframes puna-leopard-reveal{0%{opacity:0;transform:scale(2.55);filter:brightness(1.8) saturate(1.25)}45%{opacity:1;transform:scale(2.55);filter:brightness(1.2)}100%{opacity:1;transform:scale(1);filter:none}}
 @media(max-width:480px){#puna-loading-screen .puna-loader-stage{width:170px;height:170px}#puna-loading-screen .puna-loader-logo-wrap{width:104px;height:104px}#puna-loading-screen .puna-loader-logo{width:86px;height:86px}}
 @media(prefers-reduced-motion:reduce){#puna-loading-screen *,#puna-loading-screen *:before,#puna-loading-screen *:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Le léopard emblématique accompagne réellement la progression */
+#puna-loading-screen .puna-loader-track{position:relative;margin-top:29px;overflow:visible}
+#puna-loading-screen .puna-loader-fill{position:relative;z-index:1}
+#puna-loading-screen .puna-loader-leopard{position:absolute;z-index:3;left:clamp(8px, var(--puna-progress, 8%), calc(100% - 8px));top:-31px;display:block;font-size:25px;line-height:1;transform:translateX(-50%);filter:drop-shadow(0 2px 5px rgba(0,0,0,.5));animation:puna-leopard-walk .34s ease-in-out infinite alternate;transform-origin:50% 80%;white-space:nowrap}
+#puna-loading-screen .puna-loader-leopard:after{content:"";position:absolute;left:50%;top:27px;width:18px;height:4px;border-radius:50%;background:rgba(0,0,0,.25);filter:blur(2px);transform:translateX(-50%)}
+@keyframes puna-leopard-walk{from{translate:0 -1px;rotate:-5deg}to{translate:0 2px;rotate:5deg}}
+@media(prefers-reduced-motion:reduce){#puna-loading-screen .puna-loader-leopard{animation:none}}
