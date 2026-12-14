@@ -1090,10 +1090,34 @@ def healthcheck():
 
 @app.route("/")
 def public_home():
+    # Les représentants publics sont gérés depuis l'espace Responsables.
+    # Initialisation non destructive des deux profils historiques si la table est vide.
+    if PartyOfficial.query.count() == 0:
+        defaults = [
+            ("Jean Didier Bolikango", "Fondateur du PUNA",
+             "Enseignant, journaliste, écrivain et homme politique congolais. Fondateur du Parti de l’Unité Nationale.",
+             "1909-02-04", "1982-02-17"),
+            ("Élysé Bokumwana Maposo", "Autorité morale du PUNA",
+             "Homme politique congolais originaire de Bongandanga, province de la Mongala. Présenté par le PUNA comme son autorité morale.",
+             "1962-06-05", "")
+        ]
+        for name, title, biography, start_date, end_date in defaults:
+            db.session.add(PartyOfficial(full_name=name, title=title, biography=biography,
+                start_date=start_date, end_date=end_date, active=True))
+        db.session.commit()
+    officials=PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.id.asc()).all()
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs)
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials)
+
+
+@app.route("/representants/fiche/<int:official_id>")
+def public_official_detail(official_id):
+    official=db.session.get(PartyOfficial,official_id) or abort(404)
+    if not official.active:
+        abort(404)
+    return render_template("representant_officiel.html", representative=official)
 
 
 REPRESENTANTS_PUNA = {
