@@ -2,6 +2,57 @@
 {% block title %}Tableau de bord · PUNA DIGITAL{% endblock %}
 {% block content %}
 <section class="welcome"><div><div class="eyebrow">PLATEFORME INSTITUTIONNELLE · RDC</div><h1>Bienvenue dans <em>PUNA DIGITAL</em></h1><p>Le centre de pilotage administratif et organisationnel du Parti de l’Unité Nationale. Suivez les activités, les structures, les adhésions et les ressources depuis un espace unique.</p><div class="welcome-actions">{% if can_view_structures %}<a class="btn-primary" href="/structures">Gérer les structures <span>→</span></a>{% endif %}{% if can_view_members %}<a class="btn-quiet" href="/membres">Examiner les adhésions</a>{% endif %}</div></div><div class="welcome-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="monogram">PUNA<span>PAIX · AMOUR · TRAVAIL</span></div><div class="art-chip">RDC · NATIONAL</div></div></section>
+
+<section class="puna-smart-tools" aria-label="Recherche et assistance PUNA">
+  <div class="puna-tool-heading"><div><span class="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div><span class="puna-tool-mark">PUNA</span></div>
+  <div class="puna-tool-tabs" role="tablist" aria-label="Mode de recherche">
+    <button type="button" class="is-active" data-search-mode="quick" role="tab" aria-selected="true">⌕ Recherche automatique</button>
+    <button type="button" data-search-mode="assistant" role="tab" aria-selected="false">✦ Assistance intelligente</button>
+  </div>
+  <form id="puna-smart-form" class="puna-smart-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="puna-sr-only" for="puna-smart-query">Votre recherche ou question</label>
+    <input id="puna-smart-query" name="query" type="search" minlength="2" maxlength="100" placeholder="Nom, référence, structure, document…" autocomplete="off" required>
+    <button type="submit" id="puna-smart-submit">Rechercher <span>→</span></button>
+  </form>
+  <p id="puna-smart-hint" class="puna-smart-hint">Retrouvez immédiatement un membre, une structure, une cotisation ou un document.</p>
+  <div id="puna-smart-response" class="puna-smart-response" aria-live="polite"></div>
+</section>
+<script>
+(()=> {
+ const form=document.getElementById('puna-smart-form'); if(!form)return;
+ const input=document.getElementById('puna-smart-query'), output=document.getElementById('puna-smart-response');
+ const hint=document.getElementById('puna-smart-hint'), submit=document.getElementById('puna-smart-submit');
+ const tabs=[...document.querySelectorAll('[data-search-mode]')]; let mode='quick';
+ const esc=(s)=>String(s??'');
+ tabs.forEach(tab=>tab.addEventListener('click',()=>{
+   mode=tab.dataset.searchMode;
+   tabs.forEach(t=>{const active=t===tab;t.classList.toggle('is-active',active);t.setAttribute('aria-selected',String(active))});
+   input.placeholder=mode==='quick'?'Nom, référence, structure, document…':'Posez une question sur la gestion du PUNA…';
+   submit.innerHTML=mode==='quick'?'Rechercher <span>→</span>':'Demander <span>→</span>';
+   hint.textContent=mode==='quick'?'Retrouvez immédiatement un membre, une structure, une cotisation ou un document.':'Posez une question sur les données et les modules auxquels votre compte est autorisé à accéder.';
+   output.replaceChildren();
+ }));
+ const addLink=(parent,label,url)=>{const a=document.createElement('a');a.href=url;a.textContent=label;parent.appendChild(a)};
+ form.addEventListener('submit',async e=>{
+   e.preventDefault(); const query=input.value.trim(); if(query.length<2)return;
+   submit.disabled=true; submit.textContent='Recherche…'; output.replaceChildren();
+   try{
+     const response=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':form.querySelector('[name="csrf_token"]').value},body:JSON.stringify({query,mode})});
+     const data=await response.json(); if(!response.ok)throw new Error(data.error||'Recherche indisponible.');
+     if(data.answer){const p=document.createElement('p');p.className='puna-assistant-answer';p.textContent=data.answer;output.appendChild(p)}
+     (data.suggestions||[]).forEach(x=>addLink(output,x.label,x.url));
+     if((data.results||[]).length){
+       const list=document.createElement('div');list.className='puna-search-results';
+       data.results.forEach(item=>{const a=document.createElement('a');a.className='puna-search-result';a.href=item.url;const b=document.createElement('b');b.textContent=item.title;const small=document.createElement('small');small.textContent=item.type+' · '+item.detail;a.append(b,small);list.appendChild(a)});
+       output.appendChild(list);
+     } else if(mode==='quick'&&!data.answer){const p=document.createElement('p');p.className='puna-smart-empty';p.textContent='Aucun résultat trouvé. Essayez un nom, une référence ou un autre terme.';output.appendChild(p)}
+   }catch(err){const p=document.createElement('p');p.className='puna-smart-error';p.textContent=err.message||'Une erreur est survenue.';output.appendChild(p)}
+   finally{submit.disabled=false;submit.innerHTML=mode==='quick'?'Rechercher <span>→</span>':'Demander <span>→</span>'}
+ });
+})();
+</script>
+
 <section class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Indicateurs de gestion</h2></div><span class="muted">Chiffres issus des enregistrements de la plateforme</span></section>
 <div class="stats">{% for s in stats %}<article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>{% endfor %}</div>
 {% if can_view_members or finance_summary %}<section class="dashboard-grid">
