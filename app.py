@@ -197,6 +197,23 @@ class BrandAsset(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+
+class HomeCarouselSlide(db.Model):
+    __tablename__ = "home_carousel_slide"
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(140), nullable=False, default="")
+    subtitle = db.Column(db.String(260), nullable=False, default="")
+    button_text = db.Column(db.String(50), nullable=False, default="")
+    button_url = db.Column(db.String(500), nullable=False, default="")
+    image_data = db.Column(db.LargeBinary, nullable=False)
+    image_mimetype = db.Column(db.String(80), nullable=False)
+    image_filename = db.Column(db.String(180))
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 def _brand_setting(key, default=""):
     item = ApplicationSetting.query.filter_by(key="brand_" + key).first()
     return item.value if item else default
@@ -893,6 +910,80 @@ def manage_contributions():
     return render_template("contributions_admin.html", contributions=contributions)
 
 
+
+@app.route("/parametres/carrousel", methods=["GET", "POST"])
+@role_required("super_admin")
+def manage_home_carousel():
+    if request.method == "POST":
+        action=request.form.get("action","save")
+        if action=="delete":
+            slide=db.session.get(HomeCarouselSlide,int(request.form.get("slide_id",0))) or abort(404)
+            db.session.delete(slide)
+            db.session.commit()
+            flash("Diapositive supprimée.", "success")
+            return redirect(url_for("manage_home_carousel"))
+        if action in ("save","toggle","up","down"):
+            slide=db.session.get(HomeCarouselSlide,int(request.form.get("slide_id",0))) if request.form.get("slide_id") else None
+            if action=="toggle" and slide:
+                slide.active=not slide.active
+            elif action in ("up","down") and slide:
+                slides=HomeCarouselSlide.query.order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
+                idx=slides.index(slide)
+                other_idx=idx+(-1 if action=="up" else 1)
+                if 0<=other_idx<len(slides):
+                    other=slides[other_idx]
+                    slide.sort_order,other.sort_order=other.sort_order,slide.sort_order
+            else:
+                upload=request.files.get("image")
+                if slide is None and (not upload or not upload.filename):
+                    flash("Choisissez une image pour créer une diapositive.", "error")
+                    return redirect(url_for("manage_home_carousel"))
+                if slide is None:
+                    slide=HomeCarouselSlide()
+                    db.session.add(slide)
+                    slide.sort_order=(db.session.query(db.func.max(HomeCarouselSlide.sort_order)).scalar() or 0)+1
+                slide.title=request.form.get("title","").strip()[:140]
+                slide.subtitle=request.form.get("subtitle","").strip()[:260]
+                slide.button_text=request.form.get("button_text","").strip()[:50]
+                slide.button_url=request.form.get("button_url","").strip()[:500]
+                if slide.button_url and not (slide.button_url.startswith("/") or re.match(r"^https://",slide.button_url,re.I)):
+                    flash("Le lien du bouton doit être interne (/) ou commencer par https://.", "error")
+                    db.session.rollback()
+                    return redirect(url_for("manage_home_carousel"))
+                if upload and upload.filename:
+                    raw=upload.read(8*1024*1024+1)
+                    if len(raw)>8*1024*1024:
+                        flash("Chaque image doit peser 8 Mo maximum.", "error")
+                        db.session.rollback()
+                        return redirect(url_for("manage_home_carousel"))
+                    try:
+                        image=Image.open(BytesIO(raw)); fmt=image.format; w,h=image.size; image.verify()
+                        if fmt not in ("PNG","JPEG","WEBP") or w>9000 or h>9000:
+                            raise ValueError("format/dimensions")
+                    except Exception:
+                        flash("Image invalide. Formats acceptés : PNG, JPG et WebP.", "error")
+                        db.session.rollback()
+                        return redirect(url_for("manage_home_carousel"))
+                    slide.image_data=raw
+                    slide.image_mimetype={"PNG":"image/png","JPEG":"image/jpeg","WEBP":"image/webp"}[fmt]
+                    slide.image_filename=upload.filename[:180]
+            db.session.commit()
+            flash("Carrousel mis à jour.", "success")
+        return redirect(url_for("manage_home_carousel"))
+    slides=HomeCarouselSlide.query.order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
+    return render_template("home_carousel_admin.html",slides=slides)
+
+
+@app.route("/carrousel/image/<int:slide_id>")
+def home_carousel_image(slide_id):
+    slide=db.session.get(HomeCarouselSlide,slide_id) or abort(404)
+    if not slide.active and not session.get("admin_user_id"):
+        abort(404)
+    response=send_file(BytesIO(slide.image_data),mimetype=slide.image_mimetype,max_age=0)
+    response.headers["Cache-Control"]="public, max-age=300" if slide.active else "no-store"
+    return response
+
+
 @app.route("/parametres/identite", methods=["GET", "POST"])
 @role_required("super_admin")
 def manage_brand_identity():
@@ -1315,7 +1406,7 @@ def public_home():
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials)
+    slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()\n    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides)
 
 
 @app.route("/representants/fiche/<int:official_id>")
