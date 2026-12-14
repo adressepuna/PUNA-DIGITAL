@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='representants.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='payment-gateway.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=1">
+  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=1"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
   <script defer src="{{ url_for('static', filename='navigation.js') }}?v=7"></script>
 </head>
@@ -48,4 +50,17 @@
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/gestion">Administration</a></div>
   </div>
 </footer>
+<div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
+ <div class="puna-loader-content">
+  <div class="puna-loader-stage" aria-hidden="true">
+   <span class="puna-loader-orbit"></span><span class="puna-loader-orbit orbit-two"></span>
+   <span class="puna-loader-logo-wrap"><img class="puna-loader-logo" src="{{ url_for('brand_logo', key='primary') }}" alt=""></span>
+  </div>
+  <p class="puna-loader-brand">PUNA DIGITAL</p>
+  <p class="puna-loader-caption">Parti de l’Unité Nationale</p>
+  <p class="puna-loader-status">Préparation de votre espace…</p>
+  <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100"><div class="puna-loader-fill"></div></div>
+  <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
+ </div>
+</div>
 </body></html>
