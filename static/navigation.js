@@ -24,6 +24,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isOpen()) close(); else open();
   });
 
+  const adminLogin = document.querySelector(".header-admin-login");
+  if (adminLogin) adminLogin.addEventListener("click", () => adminLogin.blur());
+
   nav.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", (event) => {
       const href = link.getAttribute("href") || "";
