@@ -187,3 +187,43 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
   .main>.welcome~*{margin-left:14px;margin-right:14px;max-width:calc(100% - 28px)}
 }
 @media(max-width:390px){.main>.welcome~*{margin-left:12px;margin-right:12px;max-width:calc(100% - 24px)}}
+
+
+
+/* PUNA DIGITAL — tableau de bord premium adapté à l'identité institutionnelle */
+.puna-dashboard{max-width:1500px;margin:0 auto;padding-bottom:28px}
+.puna-dashboard-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(190px,.7fr);align-items:center;gap:20px;min-height:250px;margin:30px 0 26px;padding:clamp(25px,4vw,46px);border:1px solid rgba(215,184,78,.42);border-radius:24px;background:radial-gradient(circle at 85% 15%,rgba(215,184,78,.19),transparent 28%),linear-gradient(118deg,#0b1d42 0%,#102f70 58%,#173f91 100%);box-shadow:0 18px 44px rgba(12,35,82,.16);color:#fff}
+.puna-hero-copy{position:relative;z-index:2;max-width:760px}.puna-hero-kicker,.puna-section-kicker{display:block;color:#e5ca75;font-size:10px;font-weight:800;letter-spacing:.19em;text-transform:uppercase}
+.puna-hero-copy h1{margin:13px 0 10px;color:#fff;font:800 clamp(27px,3.2vw,42px)/1.15 Manrope,sans-serif;letter-spacing:-.035em}.puna-hero-copy h1 em{font-style:normal;color:#f0d66e}
+.puna-hero-copy p{max-width:680px;margin:0;color:#d8e2f5;font-size:14px;line-height:1.8}
+.puna-hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.puna-primary-action,.puna-secondary-action{display:inline-flex;align-items:center;justify-content:center;gap:18px;min-height:46px;padding:12px 18px;border-radius:11px;text-decoration:none;font-size:12px;font-weight:800;transition:.2s}
+.puna-primary-action{background:linear-gradient(110deg,#e7c34f,#f3dc83);color:#13284d;box-shadow:0 8px 18px rgba(0,0,0,.15)}.puna-secondary-action{border:1px solid rgba(255,255,255,.27);color:#fff;background:rgba(255,255,255,.07)}
+.puna-primary-action:hover,.puna-secondary-action:hover{transform:translateY(-2px)}
+.puna-hero-emblem{position:relative;z-index:1;justify-self:center;display:grid;place-items:center;width:min(220px,100%);aspect-ratio:1;border:1px solid rgba(237,211,118,.42);border-radius:50%;background:radial-gradient(circle,rgba(237,211,118,.15),rgba(255,255,255,.025) 58%,transparent 60%);box-shadow:0 0 0 14px rgba(255,255,255,.025),0 0 0 30px rgba(255,255,255,.018)}
+.puna-emblem-ring{display:flex;flex-direction:column;align-items:center;justify-content:center;width:72%;height:72%;border:2px solid #e7ca65;border-radius:50%;box-shadow:inset 0 0 0 6px rgba(231,202,101,.12),0 0 35px rgba(231,202,101,.14);color:#f7e7a5;text-align:center}
+.puna-emblem-ring span{font:800 38px Manrope;letter-spacing:.08em}.puna-emblem-ring b{max-width:110px;margin-top:6px;font-size:7px;letter-spacing:.13em}.puna-hero-emblem>i{position:absolute;right:0;bottom:15%;padding:7px 11px;border:1px solid rgba(255,255,255,.2);border-radius:30px;background:#173c83;color:#fff;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.12em}
+.puna-hero-glow{position:absolute;z-index:-1;right:-80px;top:-130px;width:380px;height:380px;border:1px solid rgba(255,255,255,.08);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.025),0 0 0 58px rgba(255,255,255,.018)}
+.puna-dashboard .puna-smart-tools{margin:0 0 30px}
+.puna-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:34px 0 16px}.puna-section-heading h2{margin:5px 0 0;color:#142544;font:800 21px Manrope;letter-spacing:-.025em}.puna-section-kicker{color:#34558f;font-size:9px}
+.puna-live-note{display:flex;align-items:center;gap:8px;color:#75829a;font-size:11px}.puna-live-note i{width:7px;height:7px;border-radius:50%;background:#2fa77b;box-shadow:0 0 0 4px rgba(47,167,123,.12)}
+.puna-dashboard-stats{margin-bottom:28px}
+.puna-feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.puna-feature-card{position:relative;display:flex;min-width:0;min-height:160px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:9px;overflow:hidden;padding:20px;border:1px solid #e1e7f0;border-radius:17px;background:linear-gradient(145deg,#fff,#f7f9fd);box-shadow:0 7px 20px rgba(18,42,84,.055);color:#142544;text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s}
+.puna-feature-card:before{position:absolute;right:-30px;top:-45px;width:115px;height:115px;border-radius:50%;background:rgba(215,184,78,.1);content:""}.puna-feature-card:hover{transform:translateY(-3px);border-color:#d9c477;box-shadow:0 14px 28px rgba(18,42,84,.1)}
+.puna-feature-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#eaf0fc;color:#173d91;font-size:22px;font-weight:700}
+.puna-feature-card b{font:800 13px Manrope;color:#172b50}.puna-feature-card small{max-width:230px;color:#71809a;font-size:11px;line-height:1.55}.puna-feature-arrow{position:absolute;right:17px;bottom:15px;color:#b18b28;font-size:17px}
+.feature-structures .puna-feature-icon{background:#fbf4df;color:#98731b}.feature-finance .puna-feature-icon{background:#e8f6ef;color:#25815e}.feature-news .puna-feature-icon{background:#f1eafd;color:#7651ad}.feature-events .puna-feature-icon{background:#e6f4f8;color:#247e9b}.feature-documents .puna-feature-icon{background:#fcecef;color:#ad5264}
+.puna-dashboard-analytics{margin-top:24px}.puna-dashboard-analytics .panel,.puna-dashboard-lower .panel{min-width:0}
+.puna-module-grid{margin-bottom:24px}.puna-institution-notice{margin-top:26px}
+@media(max-width:1050px){.puna-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.puna-hero-emblem{width:180px}}
+@media(max-width:760px){
+ .puna-dashboard{padding:0 14px 24px}
+ .puna-dashboard-hero{grid-template-columns:minmax(0,1fr);min-height:0;margin:18px 0 20px;padding:25px 21px;border-radius:0 0 20px 20px}
+ .puna-hero-copy h1{font-size:28px}.puna-hero-copy p{font-size:13px}.puna-hero-emblem{display:none}.puna-hero-actions{display:grid;grid-template-columns:1fr}.puna-primary-action,.puna-secondary-action{width:100%}
+ .puna-dashboard .puna-smart-tools{margin-bottom:25px}.puna-section-heading{align-items:flex-start;flex-direction:column;margin:27px 0 14px}.puna-section-heading h2{font-size:19px}
+ .puna-live-note{font-size:10px}.puna-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.puna-feature-card{min-height:155px;padding:15px}.puna-feature-card b{font-size:12px}.puna-feature-card small{font-size:10px}
+ .puna-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .puna-dashboard-analytics,.puna-dashboard-lower{grid-template-columns:minmax(0,1fr);gap:14px}
+ .puna-dashboard .module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(max-width:390px){.puna-dashboard{padding-inline:11px}.puna-feature-grid,.puna-dashboard-stats,.puna-dashboard .module-grid{grid-template-columns:minmax(0,1fr)}.puna-feature-card{min-height:130px}}
