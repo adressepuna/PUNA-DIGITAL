@@ -1,4 +1,4 @@
-/* Navigation publique PUNA DIGITAL — tiroir mobile accessible */
+/* Navigation publique PUNA DIGITAL — panneau mobile stable */
 document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.querySelector(".mobile-menu-toggle");
   const nav = document.getElementById("public-navigation");
@@ -21,20 +21,20 @@ document.addEventListener("DOMContentLoaded", () => {
   toggle.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    isOpen() ? close() : open();
+    if (isOpen()) close(); else open();
   });
 
   nav.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", (event) => {
       const href = link.getAttribute("href") || "";
       close();
-      const targetMatch = href.match(/^\/(?:#)([A-Za-z0-9_-]+)$/) || href.match(/^#([A-Za-z0-9_-]+)$/);
-      if (targetMatch) {
-        const target = document.getElementById(targetMatch[1]);
+      const match = href.match(/^\/(?:#)([A-Za-z0-9_-]+)$/) || href.match(/^#([A-Za-z0-9_-]+)$/);
+      if (match) {
+        const target = document.getElementById(match[1]);
         if (target) {
           event.preventDefault();
-          history.pushState(null, "", "/#" + targetMatch[1]);
-          target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+          history.pushState(null, "", "/#" + match[1]);
+          target.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
         }
       }
     });
