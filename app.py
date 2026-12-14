@@ -1134,19 +1134,21 @@ def public_home():
             [row[0].lower() for row in defaults]
         )
     ).order_by(PartyOfficial.id.asc()).all()]
-    # La page publique n'affiche que les deux fiches institutionnelles validées.
+    # Conserver les représentants historiques et tous ceux ajoutés depuis l'administration.
+    # Les deux personnalités fondatrices restent toujours en tête, les autres suivent par nom.
     canonical_names = [row[0] for row in defaults]
+    active_officials = PartyOfficial.query.filter_by(active=True).all()
     officials = []
     for official_name in canonical_names:
-        official = PartyOfficial.query.filter(
-            db.func.lower(db.func.trim(PartyOfficial.full_name)) == official_name.lower()
-        ).order_by(PartyOfficial.id.asc()).first()
+        official = next((item for item in active_officials
+                         if item.full_name.strip().lower() == official_name.lower()), None)
         if official:
-            official.active = True
             officials.append(official)
-    for other in PartyOfficial.query.filter_by(active=True).all():
-        if other.full_name.strip().lower() not in [n.lower() for n in canonical_names]:
-            other.active = False
+    additional_officials = [item for item in active_officials
+                            if item.full_name.strip().lower() not in
+                            [name.lower() for name in canonical_names]]
+    additional_officials.sort(key=lambda item: (item.full_name or "").casefold())
+    officials.extend(additional_officials)
     db.session.commit()
     news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
