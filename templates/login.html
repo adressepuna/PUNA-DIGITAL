@@ -4,8 +4,8 @@
 <body class="login-page"><main class="login-shell"><section class="login-visual">
 <a class="login-brand" href="/"><img src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Logo PUNA"><span><b>PUNA</b><small>PARTI DE L’UNITÉ NATIONALE</small></span></a>
 <div class="login-visual-copy"><span class="login-kicker">PLATEFORME INSTITUTIONNELLE</span><h1>La gestion du PUNA,<br><em>en toute confiance.</em></h1><p>Un environnement numérique dédié aux personnes dûment habilitées pour administrer les activités et les ressources de la plateforme.</p></div>
-<div class="login-seal"><span>PAIX</span><i></i><span>AMOUR</span><i></i><span>TRAVAIL</span></div><div class="login-visual-foot">RÉPUBLIQUE DÉMOCRATIQUE DU CONGO <span>•</span> PUNA DIGITAL</div></section>
-<section class="login-panel"><div class="login-panel-inner"><div class="login-lock">✦</div><div class="login-overline">ACCÈS ADMINISTRATEUR</div><h2>Bienvenue</h2><p class="login-intro">Connectez-vous pour accéder à votre espace de gestion sécurisé.</p>
+<div class="login-visual-foot">RÉPUBLIQUE DÉMOCRATIQUE DU CONGO <span>•</span> PUNA DIGITAL</div></section>
+<section class="login-panel"><div class="login-panel-inner"><div class="login-overline">ACCÈS ADMINISTRATEUR</div><h2>Bienvenue</h2><p class="login-intro">Connectez-vous pour accéder à votre espace de gestion sécurisé.</p>
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="login-alerts" role="alert">{% for category, message in messages %}<div class="login-alert {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
 {% if setup_missing %}<div class="login-setup-warning"><b>Configuration requise</b><p>L’accès administrateur n’est pas configuré. Définissez ADMIN_USERNAME et ADMIN_PASSWORD_HASH dans les variables secrètes du serveur.</p></div>{% endif %}
 <form method="post" action="{{ url_for('admin_login') }}" class="login-form" autocomplete="on"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.args.get('next','') }}">
