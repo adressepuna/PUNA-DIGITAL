@@ -39,6 +39,7 @@
       {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> Campagnes e-mail</a>{% endif %}
     </nav>
     <div class="sidebar-bottom">
+      <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 Mon mot de passe</a>
       <div class="secure-dot"></div>
       <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small>{{ role|replace('_',' ')|title }}</small></div>
     </div>
