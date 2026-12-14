@@ -1879,11 +1879,28 @@ def dashboard():
     if not can_view_news: recent_news=[]
     if session.get("admin_role","super_admin")=="super_admin":
         modules.append(("clipboard-list","Journal d’audit","Traçabilité des accès et opérations","audit"))
+    membership_status_counts=[]
+    if can_view_members:
+        membership_status_counts=[
+            MembershipApplication.query.filter_by(status="approved").count(),
+            MembershipApplication.query.filter_by(status="pending").count(),
+            MembershipApplication.query.filter_by(status="rejected").count()]
+    finance_chart={"labels":["CDF","USD"],"income":[],"expense":[]}
+    if _module_access("finances"):
+        for currency in ("CDF","USD"):
+            finance_chart["income"].append(finance_summary[currency]["income"])
+            finance_chart["expense"].append(finance_summary[currency]["expense"])
+    dashboard_kpis=[]
+    preferred_labels=("Candidatures reçues","Adhésions validées","Dossiers en attente","Structures enregistrées")
+    for label in preferred_labels:
+        item=next((row for row in stats if row["label"]==label),None)
+        if item: dashboard_kpis.append(item)
     return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,
         month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,
         finance_summary=finance_summary,can_view_members=can_view_members,
         can_view_structures=can_view_structures,can_view_activities=can_view_activities,
-        can_view_news=can_view_news)
+        can_view_news=can_view_news,membership_status_counts=membership_status_counts,
+        finance_chart=finance_chart,dashboard_kpis=dashboard_kpis)
 
 def _audit(action,entity,entity_id=None,detail=""):
     db.session.add(AuditLog(actor=session.get("admin_username","admin"),action=action,entity=entity,entity_id=str(entity_id or ""),detail=(detail or "")[:500]))
