@@ -1760,28 +1760,32 @@ def dashboard_search_api():
         return jsonify({"results":[],"answer":"Saisissez au moins deux caractères."})
     like="%"+query.replace("%","\\%").replace("_","\\_")+"%"
     results=[]
+    def can_search(section):
+        role=session.get("admin_role","super_admin")
+        allowed={"super_admin":{"*"},"secretariat":{"structures","membres","responsables","activites","actualites","documents"},"organisation":{"structures","responsables","activites","membres"},"communication":{"actualites","documents","activites"},"finances":{"finances"},"lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}}
+        return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
     def add(items,kind,url,title_fn,detail_fn):
         for item in items:
             results.append({"type":kind,"title":title_fn(item),"detail":detail_fn(item),"url":url(item)})
-    if _module_access("membres"):
+    if can_search("membres"):
         rows=MembershipApplication.query.filter(db.or_(MembershipApplication.first_name.ilike(like),MembershipApplication.last_name.ilike(like),MembershipApplication.reference.ilike(like),MembershipApplication.phone.ilike(like),MembershipApplication.email.ilike(like))).order_by(MembershipApplication.created_at.desc()).limit(5).all()
         add(rows,"Membre",lambda x:"/membres",lambda x:f"{x.first_name} {x.last_name}",lambda x:f"{x.reference} · {x.status}")
-    if _module_access("structures"):
+    if can_search("structures"):
         rows=OrganizationalUnit.query.filter(OrganizationalUnit.active.is_(True),db.or_(OrganizationalUnit.name.ilike(like),OrganizationalUnit.province.ilike(like),OrganizationalUnit.location.ilike(like))).limit(5).all()
         add(rows,"Structure",lambda x:"/structures",lambda x:x.name,lambda x:f"{x.level} · {x.province or x.location or 'Localisation non précisée'}")
-    if _module_access("responsables"):
+    if can_search("responsables"):
         rows=PartyOfficial.query.filter(PartyOfficial.active.is_(True),db.or_(PartyOfficial.full_name.ilike(like),PartyOfficial.title.ilike(like))).limit(5).all()
         add(rows,"Responsable",lambda x:"/responsables",lambda x:x.full_name,lambda x:x.title)
-    if _module_access("activites"):
+    if can_search("activites"):
         rows=PartyEvent.query.filter(db.or_(PartyEvent.title.ilike(like),PartyEvent.description.ilike(like),PartyEvent.location.ilike(like))).order_by(PartyEvent.starts_at.desc()).limit(5).all()
         add(rows,"Activité",lambda x:"/activites",lambda x:x.title,lambda x:f"{x.starts_at.strftime('%d/%m/%Y %H:%M')} · {x.location or 'Lieu à préciser'}")
-    if _module_access("actualites"):
+    if can_search("actualites"):
         rows=PartyNews.query.filter(db.or_(PartyNews.title.ilike(like),PartyNews.summary.ilike(like),PartyNews.content.ilike(like))).order_by(PartyNews.created_at.desc()).limit(5).all()
         add(rows,"Actualité",lambda x:"/actualites",lambda x:x.title,lambda x:"Publiée" if x.is_published else "Brouillon")
-    if _module_access("documents"):
+    if can_search("documents"):
         rows=PartyDocument.query.filter(db.or_(PartyDocument.title.ilike(like),PartyDocument.category.ilike(like),PartyDocument.description.ilike(like),PartyDocument.filename.ilike(like))).order_by(PartyDocument.uploaded_at.desc()).limit(5).all()
         add(rows,"Document",lambda x:"/documents",lambda x:x.title,lambda x:f"{x.category} · {x.filename}")
-    if _module_access("finances"):
+    if can_search("finances"):
         rows=ContributionRequest.query.filter(db.or_(ContributionRequest.reference.ilike(like),ContributionRequest.member_reference.ilike(like),ContributionRequest.payer_phone.ilike(like))).order_by(ContributionRequest.created_at.desc()).limit(5).all()
         add(rows,"Cotisation",lambda x:"/finances/cotisations",lambda x:x.reference,lambda x:f"{x.amount} {x.currency} · {x.status}")
         rows=FinanceEntry.query.filter(db.or_(FinanceEntry.category.ilike(like),FinanceEntry.description.ilike(like),FinanceEntry.reference.ilike(like))).order_by(FinanceEntry.occurred_at.desc()).limit(5).all()
@@ -1792,19 +1796,19 @@ def dashboard_search_api():
     q=query.casefold()
     answer="Je peux vous aider à retrouver les informations PUNA et à comprendre les modules. Pour une réponse précise, formulez une question sur les adhésions, les structures, les cotisations, les finances, les activités, les actualités ou les documents."
     suggestions=[]
-    if any(k in q for k in ("adhésion","adhesion","membre","membres","candidature")) and _module_access("membres"):
+    if any(k in q for k in ("adhésion","adhesion","membre","membres","candidature")) and can_search("membres"):
         total=MembershipApplication.query.count(); approved=MembershipApplication.query.filter_by(status="approved").count(); pending=MembershipApplication.query.filter_by(status="pending").count()
         answer=f"État des adhésions enregistré dans PUNA DIGITAL : {total} dossier(s), dont {approved} adhésion(s) validée(s) et {pending} en attente. Ces chiffres proviennent des dossiers enregistrés."
         suggestions=[{"label":"Ouvrir les membres","url":"/membres"}]
-    elif any(k in q for k in ("cotisation","cotisations","paiement")) and _module_access("finances"):
+    elif any(k in q for k in ("cotisation","cotisations","paiement")) and can_search("finances"):
         pending=ContributionRequest.query.filter_by(status="pending").count(); total=ContributionRequest.query.count()
         answer=f"Les données de cotisation indiquent {total} demande(s) au total, dont {pending} en attente de vérification. Une demande en attente ne doit pas être considérée comme un paiement confirmé."
         suggestions=[{"label":"Voir les cotisations","url":"/finances/cotisations"}]
-    elif any(k in q for k in ("structure","province","fédération","federation","organisation")) and _module_access("structures"):
+    elif any(k in q for k in ("structure","province","fédération","federation","organisation")) and can_search("structures"):
         total=OrganizationalUnit.query.filter_by(active=True).count()
         answer=f"La plateforme compte {total} structure(s) active(s) enregistrée(s). Vous pouvez consulter leurs niveaux et rattachements dans le module Structures."
         suggestions=[{"label":"Ouvrir les structures","url":"/structures"}]
-    elif any(k in q for k in ("finance","recette","dépense","depense","trésorerie","tresorerie")) and _module_access("finances"):
+    elif any(k in q for k in ("finance","recette","dépense","depense","trésorerie","tresorerie")) and can_search("finances"):
         lines=[]
         for currency in ("CDF","USD"):
             income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar() or 0
@@ -1812,15 +1816,15 @@ def dashboard_search_api():
             lines.append(f"{currency} : recettes {income}, dépenses {expense}")
         answer="Synthèse des opérations financières saisies (distincte des paiements en attente) : "+" ; ".join(lines)+"."
         suggestions=[{"label":"Ouvrir les finances","url":"/finances"}]
-    elif any(k in q for k in ("activité","activite","agenda","événement","evenement")) and _module_access("activites"):
+    elif any(k in q for k in ("activité","activite","agenda","événement","evenement")) and can_search("activites"):
         total=PartyEvent.query.count()
         answer=f"{total} activité(s) sont enregistrées dans le calendrier PUNA."
         suggestions=[{"label":"Voir les activités","url":"/activites"}]
-    elif any(k in q for k in ("actualité","actualite","publication","communiqué","communique")) and _module_access("actualites"):
+    elif any(k in q for k in ("actualité","actualite","publication","communiqué","communique")) and can_search("actualites"):
         total=PartyNews.query.count(); published=PartyNews.query.filter_by(is_published=True).count()
         answer=f"{total} publication(s) sont enregistrées, dont {published} publiée(s)."
         suggestions=[{"label":"Ouvrir les actualités","url":"/actualites"}]
-    elif any(k in q for k in ("document","statut","règlement","reglement","archive")) and _module_access("documents"):
+    elif any(k in q for k in ("document","statut","règlement","reglement","archive")) and can_search("documents"):
         total=PartyDocument.query.count()
         answer=f"{total} document(s) sont enregistrés dans le référentiel documentaire."
         suggestions=[{"label":"Ouvrir les documents","url":"/documents"}]
