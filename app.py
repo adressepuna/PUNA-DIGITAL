@@ -104,7 +104,9 @@ def _send_contribution_receipt(contribution, member):
 
 @app.context_processor
 def inject_branding():
-    return {"branding": _brand_values()}
+    social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
+    social_links = {key: _brand_setting("social_" + key, "").strip() for key in social_keys}
+    return {"branding": _brand_values(), "social_links": social_links}
 
 
 @app.after_request
@@ -916,6 +918,17 @@ def manage_brand_identity():
                 db.session.add(ApplicationSetting(key="brand_" + key, value=value))
             else:
                 setting.value = value
+        social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
+        for social_key in social_keys:
+            social_url = request.form.get("social_" + social_key, "").strip()[:300]
+            if social_url and not re.match(r"^https://", social_url, re.I):
+                flash("Lien invalide pour " + social_key.capitalize() + " : utilisez une adresse HTTPS complète.", "error")
+                return redirect(url_for("manage_brand_identity"))
+            setting = ApplicationSetting.query.filter_by(key="social_" + social_key).first()
+            if setting is None:
+                db.session.add(ApplicationSetting(key="social_" + social_key, value=social_url))
+            else:
+                setting.value = social_url
         for key in keys:
             upload = request.files.get("logo_" + key)
             if not upload or not upload.filename:
@@ -950,7 +963,7 @@ def manage_brand_identity():
         flash("Les paramètres de l’identité visuelle ont été enregistrés.", "success")
         return redirect(url_for("manage_brand_identity"))
     assets = {key: BrandAsset.query.filter_by(key=key).first() for key in keys}
-    return render_template("branding_admin.html", branding=_brand_values(), assets=assets)
+    return render_template("branding_admin.html", branding=_brand_values(), assets=assets, social_links={key: _brand_setting("social_" + key, "") for key in ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")})
 
 
 @app.route("/identite/logo/<key>")
