@@ -1,30 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Tableau de bord · PUNA DIGITAL{% endblock %}
 {% block content %}
-<section class="welcome"><div><div class="eyebrow">PLATEFORME INSTITUTIONNELLE · RDC</div><h1>Bienvenue dans <em>PUNA DIGITAL</em></h1><p>Le centre de pilotage administratif et organisationnel du Parti de l’Unité Nationale. Suivez les activités, les structures, les adhésions et les ressources depuis un espace unique.</p><div class="welcome-actions">{% if can_view_structures %}<a class="btn-primary" href="/structures">Gérer les structures <span>→</span></a>{% endif %}{% if can_view_members %}<a class="btn-quiet" href="/membres">Examiner les adhésions</a>{% endif %}</div></div><div class="welcome-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="monogram">PUNA<span>PAIX · AMOUR · TRAVAIL</span></div><div class="art-chip">RDC · NATIONAL</div></div></section>
+<div class="puna-dashboard">
+  <section class="puna-dashboard-hero">
+    <div class="puna-hero-copy">
+      <span class="puna-hero-kicker">PARTI DE L’UNITÉ NATIONALE · RDC</span>
+      <h1>Bienvenue dans <em>PUNA DIGITAL</em></h1>
+      <p>Votre espace de pilotage administratif et organisationnel. Retrouvez les adhésions, les structures, les cotisations et les activités du Parti dans un environnement unique.</p>
+      <div class="puna-hero-actions">
+        {% if can_view_members %}<a class="puna-primary-action" href="/membres">Suivre les adhésions <span>→</span></a>{% endif %}
+        {% if can_view_structures %}<a class="puna-secondary-action" href="/structures">Explorer les structures</a>{% endif %}
+      </div>
+    </div>
+    <div class="puna-hero-emblem" aria-hidden="true"><div class="puna-emblem-ring"><span>PUNA</span><b>PAIX · UNITÉ · TRAVAIL</b></div><i>RDC</i></div>
+    <div class="puna-hero-glow"></div>
+  </section>
 
-<section class="puna-smart-tools" aria-label="Recherche et assistance PUNA">
-  <div class="puna-tool-heading"><div><span class="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div><span class="puna-tool-mark">PUNA</span></div>
-  <div class="puna-tool-tabs" role="tablist" aria-label="Mode de recherche">
-    <button type="button" class="is-active" data-search-mode="quick" role="tab" aria-selected="true">⌕ Recherche automatique</button>
-    <button type="button" data-search-mode="assistant" role="tab" aria-selected="false">✦ Assistance intelligente</button>
+  <section class="puna-smart-tools" aria-label="Recherche et assistance PUNA">
+    <div class="puna-tool-heading"><div><span class="eyebrow">CENTRE DE RECHERCHE</span><h2>Que recherchez-vous ?</h2></div><span class="puna-tool-mark">PUNA</span></div>
+    <div class="puna-tool-tabs" role="tablist" aria-label="Mode de recherche">
+      <button type="button" class="is-active" data-search-mode="quick" role="tab" aria-selected="true">⌕ Recherche automatique</button>
+      <button type="button" data-search-mode="assistant" role="tab" aria-selected="false">✦ Assistance intelligente</button>
+    </div>
+    <form id="puna-smart-form" class="puna-smart-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="puna-sr-only" for="puna-smart-query">Votre recherche ou question</label>
+      <input id="puna-smart-query" name="query" type="search" minlength="2" maxlength="100" placeholder="Nom, référence, structure, document…" autocomplete="off" required>
+      <button type="submit" id="puna-smart-submit">Rechercher <span>→</span></button>
+    </form>
+    <p id="puna-smart-hint" class="puna-smart-hint">Retrouvez immédiatement un membre, une structure, une cotisation ou un document.</p>
+    <div id="puna-smart-response" class="puna-smart-response" aria-live="polite"></div>
+  </section>
+
+  <section class="puna-section-heading"><div><span class="puna-section-kicker">VOTRE ORGANISATION EN UN COUP D’ŒIL</span><h2>Vue d’ensemble</h2></div><span class="puna-live-note"><i></i> Données de la plateforme</span></section>
+  <div class="stats puna-dashboard-stats">{% for s in stats %}<article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>{% endfor %}</div>
+
+  <section class="puna-section-heading puna-feature-heading"><div><span class="puna-section-kicker">VOS OUTILS ESSENTIELS</span><h2>Accès rapides</h2></div></section>
+  <div class="puna-feature-grid">
+    {% if can_view_members %}<a class="puna-feature-card feature-members" href="/membres"><span class="puna-feature-icon">♙</span><b>Adhésions & membres</b><small>Consulter et suivre les dossiers des membres</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
+    {% if can_view_structures %}<a class="puna-feature-card feature-structures" href="/structures"><span class="puna-feature-icon">⌂</span><b>Structures du Parti</b><small>Accéder aux structures et à leur organisation</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
+    {% if finance_summary %}<a class="puna-feature-card feature-finance" href="/cotisations"><span class="puna-feature-icon">◇</span><b>Cotisations & finances</b><small>Suivre les opérations et les contributions</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
+    {% if can_view_news %}<a class="puna-feature-card feature-news" href="/actualites"><span class="puna-feature-icon">▤</span><b>Communication</b><small>Publications et actualités institutionnelles</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
+    {% if can_view_activities %}<a class="puna-feature-card feature-events" href="/activites"><span class="puna-feature-icon">◷</span><b>Agenda & activités</b><small>Retrouver les prochaines activités</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
+    {% if can_view_documents %}<a class="puna-feature-card feature-documents" href="/documents"><span class="puna-feature-icon">▧</span><b>Documents</b><small>Consulter les ressources et documents</small><span class="puna-feature-arrow">↗</span></a>{% endif %}
   </div>
-  <form id="puna-smart-form" class="puna-smart-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="puna-sr-only" for="puna-smart-query">Votre recherche ou question</label>
-    <input id="puna-smart-query" name="query" type="search" minlength="2" maxlength="100" placeholder="Nom, référence, structure, document…" autocomplete="off" required>
-    <button type="submit" id="puna-smart-submit">Rechercher <span>→</span></button>
-  </form>
-  <p id="puna-smart-hint" class="puna-smart-hint">Retrouvez immédiatement un membre, une structure, une cotisation ou un document.</p>
-  <div id="puna-smart-response" class="puna-smart-response" aria-live="polite"></div>
-</section>
+
+  {% if can_view_members or finance_summary %}
+  <section class="dashboard-grid puna-dashboard-analytics">
+    {% if can_view_members %}<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">ÉVOLUTION</span><h2>Demandes d’adhésion</h2></div><span class="chart-subtitle">6 derniers mois</span></div><div class="chart-canvas"><canvas id="membershipChart" aria-label="Évolution des demandes d’adhésion"></canvas></div></div>{% endif %}
+    {% if finance_summary %}<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">SUIVI FINANCIER</span><h2>Recettes & dépenses</h2></div><span class="chart-subtitle">Par devise</span></div><div class="finance-mini">{% for currency,values in finance_summary.items() %}<div class="finance-mini-row"><b>{{ currency }}</b><span>Recettes <strong>{{ '%.2f'|format(values.income) }}</strong></span><span>Dépenses <strong>{{ '%.2f'|format(values.expense) }}</strong></span></div>{% endfor %}</div><p class="chart-footnote">Synthèse des opérations enregistrées. Les paiements non confirmés ne sont pas comptabilisés comme recettes.</p></div>{% endif %}
+  </section>{% endif %}
+
+  <section class="puna-section-heading"><div><span class="puna-section-kicker">TOUS LES ESPACES AUTORISÉS</span><h2>Modules de gestion</h2></div></section>
+  <div class="module-grid puna-module-grid">{% for icon,name,desc,slug in modules %}<a class="module-card" href="/{{ slug }}"><div class="module-icon">{{ icon[:2]|upper }}</div><div class="module-title">{{ name }}</div><p>{{ desc }}</p><div class="module-link">Ouvrir le module <span>↗</span></div></a>{% endfor %}</div>
+
+  {% if can_view_activities or can_view_news %}
+  <section class="dashboard-grid dashboard-lower puna-dashboard-lower">
+    {% if can_view_activities %}<div class="panel"><div class="panel-heading"><div><span class="eyebrow">AGENDA</span><h2>Prochaines activités</h2></div><a href="/activites">Voir tout →</a></div>{% for e in upcoming_events %}<div class="dashboard-list-row"><div class="date-tile"><b>{{ e.starts_at.strftime('%d') }}</b><span>{{ e.starts_at.strftime('%b')|upper }}</span></div><div><b>{{ e.title }}</b><small>{{ e.location or 'Lieu à préciser' }} · {{ e.starts_at.strftime('%H:%M') }}</small></div></div>{% else %}<p class="muted">Aucune activité planifiée.</p>{% endfor %}</div>{% endif %}
+    {% if can_view_news %}<div class="panel"><div class="panel-heading"><div><span class="eyebrow">COMMUNICATION</span><h2>Publications récentes</h2></div><a href="/actualites">Voir tout →</a></div>{% for n in recent_news %}<div class="dashboard-news-row"><b>{{ n.title }}</b><small>{{ n.category }} · {{ n.created_at.strftime('%d/%m/%Y') }} · {{ 'Publié' if n.is_published else 'Brouillon' }}</small></div>{% else %}<p class="muted">Aucune publication enregistrée.</p>{% endfor %}</div>{% endif %}
+  </section>{% endif %}
+  <div class="notice puna-institution-notice"><div class="notice-icon">i</div><div><b>Référence institutionnelle obligatoire</b><p>Les structures, fonctions, décisions, montants et règles de gestion doivent être saisis à partir des documents et décisions officiels validés du PUNA. Les données de démonstration ne doivent pas être confondues avec des données institutionnelles réelles.</p></div></div>
+</div>
 <script>
 (()=> {
  const form=document.getElementById('puna-smart-form'); if(!form)return;
  const input=document.getElementById('puna-smart-query'), output=document.getElementById('puna-smart-response');
  const hint=document.getElementById('puna-smart-hint'), submit=document.getElementById('puna-smart-submit');
  const tabs=[...document.querySelectorAll('[data-search-mode]')]; let mode='quick';
- const esc=(s)=>String(s??'');
+ const addLink=(parent,label,url)=>{const a=document.createElement('a');a.href=url;a.textContent=label;parent.appendChild(a)};
  tabs.forEach(tab=>tab.addEventListener('click',()=>{
    mode=tab.dataset.searchMode;
    tabs.forEach(t=>{const active=t===tab;t.classList.toggle('is-active',active);t.setAttribute('aria-selected',String(active))});
@@ -33,7 +76,6 @@
    hint.textContent=mode==='quick'?'Retrouvez immédiatement un membre, une structure, une cotisation ou un document.':'Posez une question sur les données et les modules auxquels votre compte est autorisé à accéder.';
    output.replaceChildren();
  }));
- const addLink=(parent,label,url)=>{const a=document.createElement('a');a.href=url;a.textContent=label;parent.appendChild(a)};
  form.addEventListener('submit',async e=>{
    e.preventDefault(); const query=input.value.trim(); if(query.length<2)return;
    submit.disabled=true; submit.textContent='Recherche…'; output.replaceChildren();
@@ -42,28 +84,13 @@
      const data=await response.json(); if(!response.ok)throw new Error(data.error||'Recherche indisponible.');
      if(data.answer){const p=document.createElement('p');p.className='puna-assistant-answer';p.textContent=data.answer;output.appendChild(p)}
      (data.suggestions||[]).forEach(x=>addLink(output,x.label,x.url));
-     if((data.results||[]).length){
-       const list=document.createElement('div');list.className='puna-search-results';
-       data.results.forEach(item=>{const a=document.createElement('a');a.className='puna-search-result';a.href=item.url;const b=document.createElement('b');b.textContent=item.title;const small=document.createElement('small');small.textContent=item.type+' · '+item.detail;a.append(b,small);list.appendChild(a)});
-       output.appendChild(list);
-     } else if(mode==='quick'&&!data.answer){const p=document.createElement('p');p.className='puna-smart-empty';p.textContent='Aucun résultat trouvé. Essayez un nom, une référence ou un autre terme.';output.appendChild(p)}
+     if((data.results||[]).length){const list=document.createElement('div');list.className='puna-search-results';data.results.forEach(item=>{const a=document.createElement('a');a.className='puna-search-result';a.href=item.url;const strong=document.createElement('b');strong.textContent=item.title;const small=document.createElement('small');small.textContent=item.type+' · '+item.detail;a.append(strong,small);list.appendChild(a)});output.appendChild(list)}
+     else if(mode==='quick'&&!data.answer){const p=document.createElement('p');p.className='puna-smart-empty';p.textContent='Aucun résultat trouvé. Essayez un nom, une référence ou un autre terme.';output.appendChild(p)}
    }catch(err){const p=document.createElement('p');p.className='puna-smart-error';p.textContent=err.message||'Une erreur est survenue.';output.appendChild(p)}
    finally{submit.disabled=false;submit.innerHTML=mode==='quick'?'Rechercher <span>→</span>':'Demander <span>→</span>'}
  });
 })();
 </script>
-
-<section class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Indicateurs de gestion</h2></div><span class="muted">Chiffres issus des enregistrements de la plateforme</span></section>
-<div class="stats">{% for s in stats %}<article class="stat-card"><div class="stat-label">{{ s.label }}</div><div class="stat-value">{{ s.value }}</div><div class="stat-note">{{ s.note }}</div></article>{% endfor %}</div>
-{% if can_view_members or finance_summary %}<section class="dashboard-grid">
-{% if can_view_members %}<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">ÉVOLUTION</span><h2>Demandes d’adhésion</h2></div><span class="chart-subtitle">6 derniers mois</span></div><div class="chart-canvas"><canvas id="membershipChart" aria-label="Évolution des demandes d’adhésion"></canvas></div></div>{% endif %}
-{% if finance_summary %}<div class="panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">TRÉSORERIE</span><h2>Recettes & dépenses</h2></div><span class="chart-subtitle">Par devise</span></div><div class="finance-mini">{% for currency,values in finance_summary.items() %}<div class="finance-mini-row"><b>{{ currency }}</b><span>Recettes <strong>{{ '%.2f'|format(values.income) }}</strong></span><span>Dépenses <strong>{{ '%.2f'|format(values.expense) }}</strong></span></div>{% endfor %}</div><p class="chart-footnote">Synthèse des opérations enregistrées. Les demandes de paiement non confirmées ne sont pas comptabilisées comme recettes.</p></div>{% endif %}
-</section>{% endif %}
-<section class="section-head modules-head"><div><div class="eyebrow">ESPACE DE TRAVAIL</div><h2>Modules de gestion</h2></div></section>
-<div class="module-grid">{% for icon,name,desc,slug in modules %}<a class="module-card" href="/{{ slug }}"><div class="module-icon">{{ icon[:2]|upper }}</div><div class="module-title">{{ name }}</div><p>{{ desc }}</p><div class="module-link">Ouvrir le module <span>↗</span></div></a>{% endfor %}</div>
-{% if can_view_activities or can_view_news %}<section class="dashboard-grid dashboard-lower">{% if can_view_activities %}<div class="panel"><div class="panel-heading"><div><span class="eyebrow">AGENDA</span><h2>Prochaines activités</h2></div><a href="/activites">Voir tout →</a></div>{% for e in upcoming_events %}<div class="dashboard-list-row"><div class="date-tile"><b>{{ e.starts_at.strftime('%d') }}</b><span>{{ e.starts_at.strftime('%b')|upper }}</span></div><div><b>{{ e.title }}</b><small>{{ e.location or 'Lieu à préciser' }} · {{ e.starts_at.strftime('%H:%M') }}</small></div></div>{% else %}<p class="muted">Aucune activité planifiée.</p>{% endfor %}</div>{% endif %}
-{% if can_view_news %}<div class="panel"><div class="panel-heading"><div><span class="eyebrow">COMMUNICATION</span><h2>Publications récentes</h2></div><a href="/actualites">Voir tout →</a></div>{% for n in recent_news %}<div class="dashboard-news-row"><b>{{ n.title }}</b><small>{{ n.category }} · {{ n.created_at.strftime('%d/%m/%Y') }} · {{ 'Publié' if n.is_published else 'Brouillon' }}</small></div>{% else %}<p class="muted">Aucune publication enregistrée.</p>{% endfor %}</div>{% endif %}</section>{% endif %}
-<div class="notice"><div class="notice-icon">i</div><div><b>Référence institutionnelle obligatoire</b><p>Les structures, fonctions, décisions, montants et règles de gestion doivent être saisis à partir des documents et décisions officiels validés du PUNA. Les données de démonstration ne doivent pas être confondues avec des données institutionnelles réelles.</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
 (()=>{const el=document.getElementById('membershipChart');if(!el||!window.Chart)return;new Chart(el,{type:'line',data:{labels:{{ month_labels|tojson }},datasets:[{label:'Demandes reçues',data:{{ month_counts|tojson }},borderColor:'#234b9e',backgroundColor:'rgba(35,75,158,.12)',fill:true,tension:.35,borderWidth:3,pointRadius:4,pointBackgroundColor:'#d7b447'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#edf1f7'}},x:{grid:{display:false}}}}});})();
