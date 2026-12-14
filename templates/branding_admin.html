@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Identité visuelle · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div><span class="eyebrow">PERSONNALISATION DE LA PLATEFORME</span><h1>Identité visuelle</h1><p>Gérez les logos et les éléments institutionnels sans modifier le code de l’application.</p></div></section>
+<form method="post" enctype="multipart/form-data" class="branding-admin">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<section class="branding-panel"><header><div><h2>Logos de la plateforme</h2><p>Importez une image depuis votre téléphone ou votre ordinateur. Formats PNG, JPG et WebP, 5 Mo maximum par image.</p></div></header>
+<div class="branding-grid">
+{% for key,label,description in [('primary','Logo principal','Affiché dans l’en-tête public, le pied de page et l’espace de gestion.'),('admin','Logo Administration','Affiché sur le raccourci Administration du site public.'),('login','Logo de connexion','Utilisé sur la page de connexion administrateur.') ] %}
+<article class="branding-logo-card"><div class="branding-preview"><img src="{{ url_for('brand_logo', key=key) }}?v={{ assets[key].updated_at.timestamp()|int if assets[key] else 0 }}" alt="Aperçu {{ label }}"></div><h3>{{ label }}</h3><p>{{ description }}</p><label class="branding-upload">Choisir une image<input type="file" name="logo_{{ key }}" accept="image/png,image/jpeg,image/webp"></label>{% if assets[key] %}<small class="branding-status">Image personnalisée enregistrée</small>{% else %}<small class="branding-status">Logo par défaut actuellement utilisé</small>{% endif %}</article>
+{% endfor %}
+</div></section>
+<section class="branding-panel"><header><div><h2>Informations institutionnelles</h2><p>Ces textes seront repris automatiquement dans les zones principales de l’application.</p></div></header>
+<div class="branding-fields">
+<label>Nom de la plateforme<input name="platform_name" maxlength="80" value="{{ branding.platform_name }}" required></label>
+<label>Dénomination du parti<input name="party_name" maxlength="120" value="{{ branding.party_name }}" required></label>
+<label class="branding-wide">Devise / slogan<input name="slogan" maxlength="160" value="{{ branding.slogan }}"></label>
+<label>Couleur principale<input type="color" name="primary_color" value="{{ branding.primary_color }}"></label>
+<label>Couleur secondaire<input type="color" name="secondary_color" value="{{ branding.secondary_color }}"></label>
+</div></section>
+<div class="branding-actions"><button class="btn-primary" type="submit">Enregistrer les paramètres</button><span>Les changements seront appliqués après l’enregistrement.</span></div>
+</form>
+{% endblock %}
