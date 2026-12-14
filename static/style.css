@@ -157,3 +157,44 @@
 .branding-actions .btn-primary:hover{background:#0b2459!important;box-shadow:0 7px 18px rgba(16,43,103,.26)!important}
 .branding-actions .btn-primary:focus-visible{outline:3px solid var(--brand-secondary,#c49a2c)!important;outline-offset:3px!important}
 @media(max-width:760px){.branding-actions .btn-primary{width:100%!important;min-width:0!important;min-height:52px!important;font-size:14px!important}}
+
+
+
+/* PUNA DIGITAL — système de formulaires premium global */
+:root{--puna-field-border:#d9e1ef;--puna-field-focus:#1745b8;--puna-field-ink:#172b50;--puna-field-muted:#71809a;--puna-field-gold:#d7b84e}
+form:not(.logout-form) label{display:block;margin:0 0 7px;color:#263b60;font:700 13px/1.45 'DM Sans',sans-serif}
+form:not(.logout-form) input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]),
+form:not(.logout-form) select,
+form:not(.logout-form) textarea{
+ display:block;width:100%;max-width:100%;min-width:0;min-height:48px;padding:12px 14px;
+ border:1px solid var(--puna-field-border);border-radius:11px;background:#fff;color:var(--puna-field-ink);
+ font:500 14px/1.5 'DM Sans',sans-serif;box-shadow:0 2px 5px rgba(16,38,77,.025);
+ transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;outline:none
+}
+form:not(.logout-form) textarea{min-height:116px;resize:vertical}
+form:not(.logout-form) input::placeholder,form:not(.logout-form) textarea::placeholder{color:#9aa7bb;opacity:1}
+form:not(.logout-form) input:focus,form:not(.logout-form) select:focus,form:not(.logout-form) textarea:focus{
+ border-color:var(--puna-field-focus);background:#fff;box-shadow:0 0 0 4px rgba(23,69,184,.11)
+}
+form:not(.logout-form) input:disabled,form:not(.logout-form) select:disabled,form:not(.logout-form) textarea:disabled{background:#f2f5fa;color:#8a96aa;cursor:not-allowed}
+form:not(.logout-form) input[aria-invalid=true],form:not(.logout-form) select[aria-invalid=true],form:not(.logout-form) textarea[aria-invalid=true]{border-color:#d34b58;background:#fffafa}
+form:not(.logout-form) input[type=checkbox],form:not(.logout-form) input[type=radio]{width:17px;height:17px;accent-color:#173fa9;vertical-align:middle}
+form:not(.logout-form) input[type=file]{display:block;width:100%;max-width:100%;padding:10px;border:1px dashed #b9c6dc;border-radius:11px;background:#f8faff;color:#425574;font:600 12px 'DM Sans',sans-serif}
+form:not(.logout-form) button[type=submit],form:not(.logout-form) input[type=submit]{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:12px 20px;
+ border:1px solid #123b9d;border-radius:11px;background:linear-gradient(110deg,#102f86,#1a49bd);
+ color:#fff;font:800 13px 'DM Sans',sans-serif;letter-spacing:.01em;box-shadow:0 7px 17px rgba(16,47,134,.17);
+ cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease
+}
+form:not(.logout-form) button[type=submit]:hover,form:not(.logout-form) input[type=submit]:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(16,47,134,.23);filter:brightness(1.04)}
+form:not(.logout-form) button[type=submit]:focus-visible{outline:3px solid rgba(215,184,78,.65);outline-offset:3px}
+form:not(.logout-form) button[type=submit]:disabled{opacity:.55;cursor:not-allowed;transform:none}
+form:not(.logout-form) fieldset{min-width:0;margin:16px 0;padding:18px;border:1px solid #e1e7f1;border-radius:14px;background:#fbfcff}
+form:not(.logout-form) legend{padding:0 8px;color:#17366f;font:800 13px 'Manrope',sans-serif}
+form:not(.logout-form) .form-hint,form:not(.logout-form) small{color:var(--puna-field-muted);font-size:11px;line-height:1.55}
+form:not(.logout-form) .form-row,form:not(.logout-form) .form-grid{min-width:0}
+@media(max-width:760px){
+ form:not(.logout-form) input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]),form:not(.logout-form) select,form:not(.logout-form) textarea{min-height:49px;font-size:16px}
+ form:not(.logout-form) button[type=submit],form:not(.logout-form) input[type=submit]{width:100%;min-height:50px}
+ form:not(.logout-form) fieldset{padding:14px}
+}
