@@ -1,4 +1,4 @@
-const CACHE='puna-adhesion-shell-v2';
+const CACHE='puna-adhesion-shell-v3';
 self.addEventListener('install',event=>event.waitUntil((async()=>{await caches.open(CACHE);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('puna-adhesion-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
@@ -20,9 +20,15 @@ self.addEventListener('fetch',event=>{
   return;
  }
  if(u.pathname.startsWith('/static/'))event.respondWith((async()=>{
-  const cache=await caches.open(CACHE),hit=await cache.match(event.request);
-  if(hit)return hit;
-  try{const r=await fetch(event.request);if(r.ok)await cache.put(event.request,r.clone());return r;}
-  catch(_){return Response.error();}
+  const cache=await caches.open(CACHE);
+  /* Network-first : ne jamais conserver indéfiniment un ancien JS/CSS après un déploiement. */
+  try{
+   const fresh=await fetch(event.request,{cache:'no-store'});
+   if(fresh.ok)await cache.put(event.request,fresh.clone());
+   return fresh;
+  }catch(_){
+   const cached=await cache.match(event.request);
+   return cached||Response.error();
+  }
  })());
 });
