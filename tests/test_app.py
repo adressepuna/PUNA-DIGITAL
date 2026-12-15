@@ -213,8 +213,8 @@ def test_dashboard_has_live_kpis_and_chart(monkeypatch):
     _login_admin(client, "test-admin-dashboard", "Test-Password-123!")
     response = client.get("/gestion")
     assert response.status_code == 200
-    assert b"membershipChart" in response.data
-    assert b"Indicateurs de gestion" in response.data
+    assert b"punaMembershipBars" in response.data
+    assert b"Centre de pilotage" in response.data
 
 
 def test_management_modules_are_operational_and_role_limited():
