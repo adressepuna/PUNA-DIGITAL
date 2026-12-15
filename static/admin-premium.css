@@ -324,3 +324,43 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
 
 
 @media(min-width:761px){.admin-nav-heading{display:none!important}}
+
+
+
+/* PUNA DIGITAL — identité du compte connecté, commune à toutes les pages admin */
+.top-actions{display:flex;align-items:center;gap:14px;min-width:0}
+.env-tag{display:inline-flex!important;align-items:center;gap:8px}
+.env-status-dot,.sidebar-online-indicator,.account-presence-copy i{
+ display:inline-block;width:8px;height:8px;border-radius:50%;background:#19c77a;
+ box-shadow:0 0 0 4px rgba(25,199,122,.13),0 0 12px rgba(25,199,122,.48)
+}
+.account-presence{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 12px 5px 6px;border:1px solid rgba(31,55,96,.09);border-radius:16px;background:linear-gradient(135deg,#fff,#f5f8ff);box-shadow:0 5px 18px rgba(18,39,78,.06)}
+.profile-photo-form{margin:0;line-height:0}
+.profile-avatar{position:relative;display:grid;place-items:center;width:46px;height:46px;overflow:visible;border-radius:50%;border:2px solid #e1c66a;background:linear-gradient(145deg,#163d91,#0c214e);color:#fff;cursor:pointer;box-shadow:0 0 0 3px rgba(219,190,91,.14)}
+.profile-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}
+.profile-avatar-fallback{font:800 14px/1 Manrope,sans-serif;letter-spacing:.04em}
+.profile-online-indicator{position:absolute;right:-2px;bottom:0;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#16c784;box-shadow:0 0 0 2px rgba(22,199,132,.18);z-index:3}
+.profile-photo-edit{position:absolute;right:-4px;top:-4px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#e7c75e;color:#122a59;font:800 12px/1 Arial;z-index:4}
+.account-presence-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.account-presence-copy strong{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#182d53;font:800 12px/1.2 Manrope,sans-serif}
+.account-presence-copy span{display:flex;align-items:center;gap:7px;color:#16845b;font:700 10px/1.2 'DM Sans',sans-serif}
+.account-presence-copy i{width:7px;height:7px;box-shadow:0 0 0 3px rgba(25,199,122,.1)}
+.logout-button{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:0 15px!important;border:1px solid rgba(193,61,75,.22)!important;border-radius:13px!important;background:linear-gradient(135deg,#fff4f3,#ffe7e5)!important;color:#b42335!important;font:800 12px/1 'DM Sans',sans-serif!important;box-shadow:0 5px 16px rgba(180,35,53,.09)!important;transition:transform .18s ease,box-shadow .18s ease,background .18s ease!important}
+.logout-button span{font-size:19px!important;line-height:1!important}
+.logout-button:hover{transform:translateY(-2px);background:linear-gradient(135deg,#ffefed,#ffd9d5)!important;box-shadow:0 9px 22px rgba(180,35,53,.16)!important}
+.sidebar-bottom small{display:flex;align-items:center;gap:7px}
+.sidebar-online-indicator{width:7px;height:7px;box-shadow:0 0 0 3px rgba(25,199,122,.12)}
+@media(max-width:760px){
+ .topbar{height:auto!important;min-height:66px!important;padding:10px 0!important;align-items:center!important}
+ .top-actions{gap:7px!important;flex-wrap:nowrap!important}
+ .env-tag{display:none!important}
+ .account-presence{gap:7px;padding:3px 7px 3px 3px;border-radius:14px}
+ .profile-avatar{width:39px;height:39px}
+ .account-presence-copy strong{max-width:86px;font-size:11px}
+ .account-presence-copy span{font-size:9px}
+ .logout-button{min-height:39px!important;padding:0 10px!important;border-radius:11px!important;font-size:10px!important;gap:5px!important}
+ .logout-button span{font-size:17px!important}
+ .crumb{font-size:10px!important;white-space:nowrap}
+}
+@media(max-width:380px){.account-presence-copy{display:none}.logout-button b{display:inline}.top-actions{gap:6px!important}}
+@media(prefers-reduced-motion:reduce){.logout-button{transition:none!important}}
