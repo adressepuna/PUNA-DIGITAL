@@ -2635,6 +2635,15 @@ def edit_module_record(entity,item_id):
         if not title or not category: flash("Titre et catégorie obligatoires.","error"); return redirect(url_for("documents_module"))
         item.title=title; item.category=category[:80]; item.description=form.get("description","").strip()[:500]
         item.is_public=form.get("is_public")=="yes"
+        replacement=request.files.get("file")
+        if replacement and replacement.filename:
+            data=replacement.read(10*1024*1024+1)
+            allowed={"application/pdf","image/jpeg","image/png","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/msword"}
+            if len(data)>10*1024*1024 or replacement.mimetype not in allowed:
+                flash("Nouveau fichier refusé : PDF, JPG, PNG ou Word de 10 Mo maximum.","error")
+                return redirect(url_for("documents_module"))
+            item.file_data=data; item.mimetype=replacement.mimetype
+            item.filename=replacement.filename.rsplit("/",1)[-1].rsplit("\\",1)[-1][:255]
     _audit("modification",entity,item.id,getattr(item,"title",getattr(item,"name",getattr(item,"full_name",""))))
     db.session.commit()
     flash("Modification enregistrée.","success")
@@ -2656,6 +2665,25 @@ def archive_module_record(entity,item_id):
     flash("Élément archivé ou retiré de la publication.","success")
     return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
 
+
+
+@app.route("/gestion/<entity>/<int:item_id>/restaurer",methods=["POST"])
+@admin_required
+def restore_module_record(entity,item_id):
+    models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
+    role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
+    if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    item=db.session.get(models[entity],item_id) or abort(404)
+    if entity in {"structures","responsables"}: item.active=True
+    elif entity=="activites":
+        if item.status=="cancelled": item.status="planned"
+    elif entity=="actualites":
+        item.is_published=False; item.published_at=None
+    elif entity=="documents": item.is_public=False
+    _audit("restauration",entity,item.id)
+    db.session.commit()
+    flash("Élément restauré dans le référentiel. Sa visibilité publique reste désactivée.","success")
+    return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
 
 @app.route("/audit",methods=["GET"])
 @role_required("super_admin")
