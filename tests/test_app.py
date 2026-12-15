@@ -803,4 +803,4 @@ def test_language_switch_supports_lingala_and_rejects_external_redirect():
     page = client.get("/")
     assert page.status_code == 200
     assert b'<html lang="ln">' in page.data
-    assert "Etando ya nimero".encode("utf-8") in page.data
+    assert "Kokota na parti".encode("utf-8") in page.data
