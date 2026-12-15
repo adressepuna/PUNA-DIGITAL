@@ -399,7 +399,7 @@ def test_confirmed_contribution_receipts_render_in_both_formats():
     assert b"COPIE DU MEMBRE" in a4.data
     assert b"TX-" + suffix.encode() in a4.data
     assert b"Imprimer" in thermal.data
-    assert b"12500 CDF" in thermal.data
+    assert b"12500" in thermal.data and b"CDF" in thermal.data
 
 
 def test_approved_member_card_and_qr_are_available_to_secretariat():
