@@ -10,6 +10,7 @@
     {% if local_mode %}<a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a>{% endif %}
   </header>
   {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+  <script type="application/json" id="rdc-geo-data">{{ geo_data|tojson }}</script>
   <form method="post" enctype="multipart/form-data" class="public-form premium-form puna-electronic-form" id="puna-membership-form" data-sync-url="{{ url_for('local_membership') if local_mode else url_for('adhesion') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="puna-form-section">
