@@ -88,7 +88,7 @@ def _send_membership_document(member, title, subject, filename):
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, subject,
-        f"Bonjour {member.first_name},\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
+        f"Bonjour {member.first_name},\\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
         filename, pdf)
 
 
@@ -100,7 +100,7 @@ def _send_contribution_receipt(contribution, member):
         ("Canal", contribution.method), ("Transaction", contribution.provider_transaction or "Validation administrative"),
         ("Statut", "PAIEMENT CONFIRMÉ"), ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, "PUNA DIGITAL - Reçu de cotisation confirmé",
-        f"Bonjour {member.first_name},\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
+        f"Bonjour {member.first_name},\\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
         f"Recu-{contribution.reference}.pdf", pdf)
 
 SUPPORTED_LANGUAGES = ("fr", "en", "ln")
@@ -1678,7 +1678,7 @@ def manage_contributions():
         else:
             if member:
                 _send_member_email(member.email, "PUNA DIGITAL - Demande de cotisation non confirmée",
-                    f"Bonjour {member.first_name},\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
+                    f"Bonjour {member.first_name},\\nLa demande {contribution.reference} n’a pas été confirmée. Contactez le secrétariat.",
                     f"Statut-{contribution.reference}.pdf",
                     _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
             flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
@@ -2596,7 +2596,7 @@ def gestion_membres():
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
             if temporary_password:
                 sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\nVotre adhésion a été validée. Identifiant : {account.username}\nMot de passe provisoire : {temporary_password}\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
                     None, None)
                 if sent:
                     flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
@@ -2624,7 +2624,7 @@ def gestion_membres():
                 "PUNA DIGITAL - Votre adhésion est validée", f"Validation-adhesion-{member.member_number}.pdf")
         elif action == "reject":
             _send_member_email(member.email, "PUNA DIGITAL - Décision sur votre demande d’adhésion",
-                f"Bonjour {member.first_name},\nVotre demande n’a pas été retenue. Motif : {member.review_note or 'Veuillez contacter le secrétariat.'}",
+                f"Bonjour {member.first_name},\\nVotre demande n’a pas été retenue. Motif : {member.review_note or 'Veuillez contacter le secrétariat.'}",
                 f"Decision-{member.reference}.pdf",
                 _pdf_document("DÉCISION SUR LA DEMANDE D’ADHÉSION", [("Référence",member.reference),("Nom",f"{member.last_name} {member.first_name}"),("Décision","Rejetée"),("Motif",member.review_note)]))
         return redirect(url_for("gestion_membres"))
