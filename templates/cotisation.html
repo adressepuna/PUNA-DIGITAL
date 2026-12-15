@@ -4,25 +4,25 @@
 <section class="public-section form-page puna-membership payment-page">
   <div class="membership-heading">
     <div class="section-kicker">ESPACE MEMBRE · CONTRIBUTIONS</div>
-    <h1>Votre cotisation, en toute simplicité.</h1>
-    <p class="form-intro">Enregistrez une demande de cotisation en utilisant votre référence PUNA. La transaction ne sera considérée comme payée qu’après confirmation par le canal officiel.</p>
+    <h1>{{ tr('Votre cotisation, en toute simplicité.') }}</h1>
+    <p class="form-intro">{{ tr('Enregistrez une demande de cotisation en utilisant votre référence PUNA. La transaction ne sera considérée comme payée qu’après confirmation par le canal officiel.') }}</p>
     <div class="membership-steps"><span class="active">01 Identification</span><span>02 Paiement</span><span>03 Confirmation</span></div>
   </div>
   {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
   <form method="post" class="public-form premium-form" id="puna-payment-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <section class="form-step">
-      <div class="step-title"><span>01</span><div><h2>Identification du membre</h2><p>La cotisation est réservée aux membres dont l’adhésion a été validée.</p></div></div>
-      <label class="payment-reference-field">Référence d’adhésion <em>*</em><input name="member_reference" required maxlength="24" pattern="PUNA-[A-Fa-f0-9]{10}" placeholder="PUNA-XXXXXXXXXX" autocomplete="off" autocapitalize="characters"><small>Utilisez la référence reçue après l’enregistrement de votre fiche d’adhésion.</small></label>
+      <div class="step-title"><span>01</span><div><h2>{{ tr('Identification du membre') }}</h2><p>La cotisation est réservée aux membres dont l’adhésion a été validée.</p></div></div>
+      <label class="payment-reference-field">{{ tr('Référence d’adhésion') }} <em>*</em><input name="member_reference" required maxlength="24" pattern="PUNA-[A-Fa-f0-9]{10}" placeholder="PUNA-XXXXXXXXXX" autocomplete="off" autocapitalize="characters"><small>Utilisez la référence reçue après l’enregistrement de votre fiche d’adhésion.</small></label>
     </section>
     <section class="form-step">
-      <div class="step-title"><span>02</span><div><h2>Détails de la cotisation</h2><p>Indiquez le montant et le moyen de paiement souhaité.</p></div></div>
+      <div class="step-title"><span>02</span><div><h2>{{ tr('Détails de la cotisation') }}</h2><p>{{ tr('Indiquez le montant et le moyen de paiement souhaité.') }}</p></div></div>
       <div class="form-grid">
-        <label>Montant de la cotisation <em>*</em><input name="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required placeholder="Ex. 1.00"></label>
-        <label>Devise <em>*</em><select name="currency" required><option value="USD">Dollar américain (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>
-        <label class="full-field">Téléphone du payeur <em>*</em><input type="tel" name="payer_phone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+243 000 000 000"><small>Pour Mobile Money, utilisez le numéro associé au compte opérateur. Le débit n’est initié qu’après votre action de confirmation.</small></label>
+        <label>{{ tr('Montant de la cotisation') }} <em>*</em><input name="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required placeholder="Ex. 1.00"></label>
+        <label>{{ tr('Devise') }} <em>*</em><select name="currency" required><option value="USD">Dollar américain (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>
+        <label class="full-field">{{ tr('Téléphone du payeur') }} <em>*</em><input type="tel" name="payer_phone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+243 000 000 000"><small>Pour Mobile Money, utilisez le numéro associé au compte opérateur. Le débit n’est initié qu’après votre action de confirmation.</small></label>
       </div>
-      <div class="payment-method-heading">Canal de paiement souhaité <em>*</em></div>
+      <div class="payment-method-heading">{{ tr('Canal de paiement souhaité') }} <em>*</em></div>
       <div class="payment-method-grid">
         <label class="payment-method"><input type="radio" name="method" value="mpesa" required><span class="method-symbol">M</span><span><b>M-Pesa</b><small>{% if malipo_enabled %}Paiement via Malipo après confirmation{% else %}Prestataire à configurer{% endif %}</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>Demande enregistrée uniquement</small></span></label>
@@ -31,8 +31,8 @@
         <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Visa / Mastercard · portail sécurisé du prestataire</small></span></label>
       </div>
     </section>
-    <div class="payment-disclaimer"><b>Information importante</b><p>{% if malipo_enabled %}Les paiements Mobile Money et cartes Visa / Mastercard sont proposés via la passerelle Malipo. La confirmation est effectuée côté serveur après vérification auprès du prestataire. {% else %}La passerelle automatique n’est pas encore activée sur ce serveur. Le formulaire enregistre une demande et aucun débit ne sera effectué tant que les identifiants du prestataire ne sont pas configurés. {% endif %} Le virement bancaire reste soumis à vérification manuelle. Ne communiquez jamais votre PIN ou votre CVV par message.</p></div>
-    <div class="form-submit-row"><p>Vérifiez les informations avant l’envoi. Votre demande restera en attente de vérification par le service financier.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
+    <div class="payment-disclaimer"><b>{{ tr('Information importante') }}</b><p>{% if malipo_enabled %}Les paiements Mobile Money et cartes Visa / Mastercard sont proposés via la passerelle Malipo. La confirmation est effectuée côté serveur après vérification auprès du prestataire. {% else %}La passerelle automatique n’est pas encore activée sur ce serveur. Le formulaire enregistre une demande et aucun débit ne sera effectué tant que les identifiants du prestataire ne sont pas configurés. {% endif %} Le virement bancaire reste soumis à vérification manuelle. Ne communiquez jamais votre PIN ou votre CVV par message.</p></div>
+    <div class="form-submit-row"><p>Vérifiez les informations avant l’envoi. Votre demande restera en attente de vérification par le service financier.</p><button class="btn-gold" type="submit">{{ tr('Transmettre ma demande') }} <span>→</span></button></div>
   </form>
 </section>
 <script>
