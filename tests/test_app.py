@@ -829,17 +829,14 @@ def test_contribution_page_uses_selected_language():
     assert b"Contribution amount" in page.data
 
 
-def test_organization_module_translates_statutory_structure_controls():
+
+def test_organization_module_translates_statutory_structure_controls(monkeypatch):
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "translation-test-admin")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Translation-Test-123!"))
     client = app.test_client()
     client.get("/lang/en?next=/")
-    login = client.get("/connexion")
-    import re
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', login.data).group(1).decode()
-    from werkzeug.security import generate_password_hash
-    import os
-    os.environ["ADMIN_USERNAME"] = "translation-test-admin"
-    os.environ["ADMIN_PASSWORD_HASH"] = generate_password_hash("Translation-Test-123!")
-    client.post("/connexion", data={"username":"translation-test-admin","password":"Translation-Test-123!","csrf_token":token})
+    _login_admin(client, "translation-test-admin", "Translation-Test-123!")
     page = client.get("/structures")
     assert page.status_code == 200
     assert b"Party territorial organization" in page.data
