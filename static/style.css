@@ -795,3 +795,31 @@ html body.login-page .login-panel-inner > .login-back{display:none!important}
   html body.login-page > footer.public-footer .footer-bottom p{font-size:9px!important}
   html body.login-page > footer.public-footer .footer-bottom > a{font-size:11px!important}
 }
+
+
+/* Identité visuelle unifiée : footer reprend exactement le dégradé de l'entête */
+html body.login-page > footer.public-footer{
+  background:
+    radial-gradient(circle at 82% 72%,#2854cf 0,transparent 34%),
+    linear-gradient(145deg,#061e6e,#0b329e 58%,#123fc4)!important;
+  background-color:#0b329e!important;
+  color:#ffffff!important;
+  border-top:1px solid #ffffff22!important;
+}
+html body.login-page > footer.public-footer .login-language{
+  background:#ffffff18!important;
+  border-color:#ffffff65!important;
+}
+html body.login-page > footer.public-footer .login-language select{
+  background:transparent!important;
+  color:#ffffff!important;
+  -webkit-text-fill-color:#ffffff!important;
+}
+html body.login-page > footer.public-footer .footer-bottom p{
+  color:#e5edff!important;
+  -webkit-text-fill-color:#e5edff!important;
+}
+html body.login-page > footer.public-footer .footer-bottom > a{
+  color:#ffed00!important;
+  -webkit-text-fill-color:#ffed00!important;
+}
