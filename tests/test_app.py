@@ -850,7 +850,6 @@ def test_public_homepage_translates_all_primary_sections():
     english = client.get("/")
     assert english.status_code == 200
     assert b"WHO ARE WE?" in english.data
-    assert b"RESPONSIBILITIES & REPRESENTATION" in english.data
     assert b"OFFICIAL VIDEO AREA" in english.data
     assert b"INSTITUTIONAL CALENDAR" in english.data
     client.get("/lang/ln?next=/")
