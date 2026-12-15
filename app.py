@@ -1132,7 +1132,9 @@ def admin_login():
             db_user=AdminUser(username=username,password_hash=password_hash,role="super_admin",active=True,must_change_password=True)
             db.session.add(db_user)
             db.session.flush()
+        selected_language = session.get("language", "fr")
         session.clear()
+        session["language"] = selected_language
         session["admin_authenticated"] = True
         session["admin_username"] = username
         session["admin_role"] = db_user.role
@@ -1289,7 +1291,9 @@ def member_login():
         account = MemberAccount.query.filter_by(username=username, active=True).first()
         member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first() if account else None
         if account and member and check_password_hash(account.password_hash, password):
+            selected_language = session.get("language", "fr")
             session.clear()
+            session["language"] = selected_language
             session["member_account_id"] = account.id
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
@@ -1304,7 +1308,9 @@ def member_login():
 @app.route("/espace-membre/deconnexion", methods=["POST"])
 @member_required
 def member_logout():
+    selected_language = session.get("language", "fr")
     session.clear()
+    session["language"] = selected_language
     flash("Vous êtes déconnecté de votre espace membre.", "success")
     return redirect(url_for("member_login"))
 
