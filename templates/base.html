@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') + '?v=4' }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=9?v=6">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=10">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
@@ -44,13 +44,34 @@
     <div class="sidebar-bottom">
       <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 Mon mot de passe</a>
       <div class="secure-dot"></div>
-      <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small>{{ role|replace('_',' ')|title }}</small></div>
+      <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small><i class="sidebar-online-indicator"></i> En ligne · {{ role|replace('_',' ')|title }}</small></div>
     </div>
   </aside>
   <main class="main">
     <header class="topbar">
       <div class="crumb">PUNA <span>/</span> Espace numérique</div>
-      <div class="top-actions"><span class="env-tag">ESPACE SÉCURISÉ</span><div class="avatar">AD</div><form method="post" action="{{ url_for('admin_logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><span aria-hidden="true">⏻</span></button></form></div>
+      <div class="top-actions">
+        <span class="env-tag"><span class="env-status-dot"></span> ESPACE SÉCURISÉ</span>
+        <div class="account-presence" aria-label="Compte {{ session.get('admin_username','administrateur') }} connecté, en ligne">
+          <form method="post" action="{{ url_for('admin_profile_photo_upload') }}" enctype="multipart/form-data" class="profile-photo-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="profile-avatar" for="admin-profile-photo" title="Modifier ma photo de profil">
+              {% if session.get('admin_user_id') %}
+                <img src="{{ url_for('admin_profile_photo') }}?v={{ session.get('admin_user_id') }}" alt="Photo de profil" onerror="this.remove()">
+              {% endif %}
+              <span class="profile-avatar-fallback">{{ (session.get('admin_username','AD')[:2])|upper }}</span>
+              <i class="profile-online-indicator" aria-label="En ligne"></i>
+              <span class="profile-photo-edit" aria-hidden="true">✎</span>
+            </label>
+            <input id="admin-profile-photo" name="profile_photo" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="this.form.submit()">
+          </form>
+          <div class="account-presence-copy"><strong>{{ session.get('admin_username','Compte autorisé') }}</strong><span><i></i> En ligne · {{ role|replace('_',' ')|title }}</span></div>
+        </div>
+        <form method="post" action="{{ url_for('admin_logout') }}" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-button"><span aria-hidden="true">↪</span><b>Déconnexion</b></button>
+        </form>
+      </div>
     </header>
     {% block content %}{% endblock %}
 
