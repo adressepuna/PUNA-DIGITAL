@@ -102,11 +102,78 @@ def _send_contribution_receipt(contribution, member):
         f"Bonjour {member.first_name},\\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
         f"Recu-{contribution.reference}.pdf", pdf)
 
+SUPPORTED_LANGUAGES = ("fr", "en", "ln")
+LANGUAGE_LABELS = {"fr": "Français", "en": "English", "ln": "Lingála"}
+UI_TRANSLATIONS = {
+    "en": {
+        "ESPACE DE GESTION":"MANAGEMENT AREA","Menu":"Menu","Tableau de bord":"Dashboard",
+        "ORGANISATION":"ORGANIZATION","Structures":"Structures","Membres":"Members",
+        "Responsables":"Officials","Paramètres des représentants":"Representatives settings",
+        "ACTIVITÉS & RESSOURCES":"ACTIVITIES & RESOURCES","Activités":"Activities",
+        "Actualités":"News","Documents":"Documents","FINANCES":"FINANCE",
+        "Finances":"Finance","Cotisations":"Membership dues","Tarification":"Pricing",
+        "SYSTÈME":"SYSTEM","Administration":"Administration","Identité visuelle":"Visual identity",
+        "Carrousel d’accueil":"Home carousel","Journal d’audit":"Audit log",
+        "Campagnes e-mail":"Email campaigns","Mon profil":"My profile",
+        "Mon mot de passe":"My password","Déconnexion":"Log out","En ligne":"Online",
+        "Espace numérique":"Digital platform","Accueil":"Home","Adhésion":"Membership",
+        "Suivi":"Tracking","Suivre ma demande":"Track my application","Cotisation":"Contribution",
+        "Contact":"Contact","Le parti":"The party","Vision & identité":"Vision & identity",
+        "Retrouvez le PUNA":"Connect with PUNA","Tous droits réservés.":"All rights reserved.",
+        "Veuillez patienter…":"Please wait…","Langue":"Language","Choisir la langue":"Choose language",
+        "Espace public":"Public area","Espace membre":"Member area","Connexion":"Sign in",
+        "Paramètres":"Settings","Rechercher":"Search","Ajouter":"Add","Modifier":"Edit",
+        "Supprimer":"Delete","Enregistrer":"Save","Annuler":"Cancel","Fermer":"Close",
+        "Valider":"Approve","Exporter":"Export","Imprimer":"Print","Aucun résultat":"No results",
+        "Nom":"Last name","Prénom":"First name","Téléphone":"Phone","Province":"Province",
+        "Statut":"Status","Date":"Date","Actions":"Actions","Montant":"Amount",
+    },
+    "ln": {
+        "ESPACE DE GESTION":"ESIKA YA BOYANGELI","Tableau de bord":"Etando ya bokambi",
+        "ORGANISATION":"EBONGISELI","Structures":"Biteni ya ebongiseli","Membres":"Bandimi",
+        "Responsables":"Bakambi","ACTIVITÉS & RESSOURCES":"MISALA MPE BILOKO",
+        "Activités":"Misala","Actualités":"Nsango","Documents":"Mikanda",
+        "FINANCES":"MBONGO","Finances":"Boyangeli ya mbongo","Cotisations":"Makabo ya bandimi",
+        "SYSTÈME":"SISTEME","Administration":"Boyangeli","Mon profil":"Profil na ngai",
+        "Mon mot de passe":"Mot de sekele na ngai","Déconnexion":"Kobima",
+        "En ligne":"Na internet","Espace numérique":"Etando ya nimero",
+        "Accueil":"Ndako","Adhésion":"Kokota na parti","Suivi":"Kolandela",
+        "Suivre ma demande":"Landela bosengi na ngai","Cotisation":"Likabo",
+        "Contact":"Kosolola","Le parti":"Parti","Documents":"Mikanda",
+        "Retrouvez le PUNA":"Bokutana na PUNA","Langue":"Lokota",
+        "Choisir la langue":"Pona lokota","Espace public":"Etando ya bato nyonso",
+        "Espace membre":"Etando ya mondimi","Connexion":"Kokota",
+        "Paramètres":"Bobongisi","Rechercher":"Koluka","Ajouter":"Kobakisa",
+        "Modifier":"Kobongola","Supprimer":"Kolongola","Enregistrer":"Kobomba",
+        "Annuler":"Kolongola","Fermer":"Kokanga","Valider":" Kondimisa",
+        "Exporter":"Kobimisa","Imprimer":"Konyata","Aucun résultat":"Eyano ezali te",
+        "Nom":"Kombo ya libota","Prénom":"Kombo","Téléphone":"Telefone",
+        "Province":"Etuka","Statut":"Ezalela","Date":"Mokolo","Actions":"Misala",
+        "Montant":"Motango",
+    },
+}
+
+def translate_ui(message):
+    language = session.get("language", "fr")
+    return UI_TRANSLATIONS.get(language, {}).get(message, message)
+
+@app.route("/lang/<language>")
+def set_language(language):
+    language = (language or "").lower()
+    if language not in SUPPORTED_LANGUAGES:
+        abort(404)
+    session["language"] = language
+    session.permanent = True
+    target = request.args.get("next", "/")
+    if not target.startswith("/") or target.startswith("//"):
+        target = "/"
+    return redirect(target)
+
 @app.context_processor
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
     social_links = {key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in social_keys}
-    return {"branding": _brand_values(), "social_links": social_links}
+    return {"branding": _brand_values(), "social_links": social_links, "tr": translate_ui, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
 
 
 @app.after_request
