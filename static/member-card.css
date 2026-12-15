@@ -4,3 +4,23 @@
 .puna-id-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 @media(max-width:520px){.member-card-qr{width:58px;height:58px}.puna-id-card footer{font-size:8px;gap:5px}}
 @media print{.member-card-qr{width:16mm;height:16mm}}
+
+/* Carte PVC PUNA recto-verso : deux faces séparées pour impression duplex */
+.puna-id-card-back{width:min(100%,650px);min-height:340px;margin:20px auto;border:2px solid #183a7a;border-radius:22px;overflow:hidden;background:#fff;color:#152b55;box-shadow:0 15px 40px rgba(15,38,77,.10);padding:24px;position:relative}
+.puna-id-card-back:before{content:"";position:absolute;inset:9px;border:1px solid #d5a52b;border-radius:14px;pointer-events:none}
+.puna-id-card-back header{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px;background:#10264d;color:#fff;border-bottom:4px solid #f1d000;border-radius:10px}
+.puna-id-card-back header strong{font-size:15px;letter-spacing:.08em}.puna-id-card-back header small{color:#f2d34b;letter-spacing:.16em}
+.card-back-content{position:relative;z-index:1;display:grid;gap:25px;padding:26px 12px}.card-back-content>div:first-child{border:1px solid #dce3ef;border-radius:12px;padding:18px;background:#f8fbff}.card-back-content b{color:#102b67;letter-spacing:.08em}.card-back-content p{line-height:1.7;color:#334155}
+.card-signatures{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card-signatures span{border-top:1px solid #64748b;padding-top:8px;text-align:center;font-size:11px}
+.puna-id-card-back footer{position:relative;z-index:1;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #dbe3ee;padding:12px 4px;font-size:10px;color:#475569}
+@media print{
+ @page{size:85.6mm 54mm;margin:0}
+ .puna-id-card{break-after:page;page-break-after:always}
+ .puna-id-card-back{width:85.6mm;height:54mm;min-height:54mm;margin:0;border:0;border-radius:0;box-shadow:none;padding:4mm;break-before:page;page-break-before:always}
+ .puna-id-card-back:before{inset:2mm;border-radius:2mm}
+ .puna-id-card-back header{padding:2mm;border-bottom-width:1mm;border-radius:1mm}
+ .puna-id-card-back header strong{font-size:7pt}.puna-id-card-back header small{font-size:5pt}
+ .card-back-content{gap:4mm;padding:4mm 2mm}.card-back-content>div:first-child{padding:3mm;border-radius:1mm}.card-back-content b{font-size:6pt}.card-back-content p{font-size:6pt;line-height:1.35;margin:2mm 0}
+ .card-signatures{gap:5mm}.card-signatures span{font-size:5pt;padding-top:1mm}
+ .puna-id-card-back footer{font-size:5pt;padding:2mm 0}
+}
