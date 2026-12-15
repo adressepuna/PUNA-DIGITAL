@@ -24,7 +24,7 @@
         <label>État civil <em>*</em><select name="civil_status" required><option value="">Sélectionner</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
       </div>
       <aside class="puna-photo-card"><div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
-        <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">Importer depuis la galerie</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">Prendre une photo</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" required hidden><input type="file" id="camera-photo" accept="image/jpeg,image/png,image/webp" capture="user" hidden></div>
+        <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">Importer depuis la galerie</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">Prendre une photo</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" data-camera-capture="user" required hidden></div>
         <label class="puna-photo-zoom">Recadrer / zoomer<input type="range" id="photo-zoom" min="1" max="3" step=".05" value="1" disabled></label>
         <small>Importation ou capture directe · JPG, PNG, WEBP · jusqu’à 10 Mo avant optimisation automatique.</small>
       </aside></div>
@@ -32,7 +32,7 @@
     <div class="puna-form-section">
       <div class="puna-form-section-title"><span>02</span><div><h2>Adresse et rattachement géographique</h2><p>Les subdivisions proposées changent automatiquement selon la province.</p></div></div>
       <div class="puna-form-fields">
-        <label>Province <em>*</em><select id="province-select" name="province" data-selected="{{ data.get('province','')|e }}" required><option value="">Chargement…</option></select></label>
+        <label>Province <em>*</em><select id="province-select" name="province" data-source="{{ url_for('static', filename='data/rdc-administrative.json') }}" data-selected="{{ data.get('province','')|e }}" required><option value="">Chargement…</option></select></label>
         <label>Chef-lieu <input id="capital-field" name="capital" readonly value="{{ data.get('capital','') }}" placeholder="Sélection automatique"></label>
         <label id="district-wrap" hidden>District <em>*</em><select id="district-select" name="district" data-selected="{{ data.get('district','')|e }}"><option value="">Choisir le district</option></select></label>
         <label id="territory-wrap">Territoire <em>*</em><select id="territory-select" name="territory" data-selected="{{ data.get('territory','')|e }}"><option value="">Choisir le territoire</option></select></label>
@@ -70,6 +70,7 @@
   </form>
 </section>
 <style>
+[hidden]{display:none!important}
 .puna-form-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:0 auto 30px;max-width:760px}
 .puna-form-brand img{display:block;width:112px;height:112px;object-fit:contain;object-position:center;margin:0 auto 8px}
 .puna-electronic-form{max-width:1040px;margin:0 auto}
