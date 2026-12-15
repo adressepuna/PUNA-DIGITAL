@@ -639,3 +639,54 @@ body.login-page>.public-footer .footer-bottom a{display:none!important}
   html body.login-page .login-panel h2{font-size:28px!important}
   html body.login-page .login-tools{margin-bottom:15px!important}
 }
+
+
+/* Sélecteur de langue intégré proprement au pied de page */
+body.login-page .login-panel .login-tools{display:none!important}
+body.login-page>.public-footer{
+  width:100%!important;max-width:none!important;
+  margin:0!important;padding:16px 20px!important;
+  background:#0c1e3a!important;color:#d7dfed!important;
+}
+body.login-page>.public-footer .footer-inner{
+  width:min(1080px,100%)!important;margin:0 auto!important;
+  display:block!important;
+}
+body.login-page>.public-footer .footer-bottom{
+  width:100%!important;display:flex!important;
+  flex-direction:column!important;align-items:center!important;
+  justify-content:center!important;gap:9px!important;
+  padding:0!important;border:0!important;text-align:center!important;
+}
+body.login-page>.public-footer .footer-language{
+  display:flex!important;justify-content:center!important;
+  width:100%!important;margin:0 auto 2px!important;
+}
+body.login-page>.public-footer .login-language{
+  display:inline-flex!important;align-items:center!important;
+  justify-content:center!important;gap:8px!important;
+  padding:7px 13px!important;border:1px solid #ffffff35!important;
+  border-radius:999px!important;background:#ffffff0c!important;
+  color:#e5c77d!important;margin:0 auto!important;
+}
+body.login-page>.public-footer .login-language>span{font-size:14px!important}
+body.login-page>.public-footer .login-language select{
+  max-width:140px!important;border:0!important;outline-offset:3px!important;
+  background:transparent!important;color:#fff!important;
+  font:600 11px 'DM Sans',sans-serif!important;text-align:center!important;
+}
+body.login-page>.public-footer .login-language select option{color:#14265c;background:#fff}
+body.login-page>.public-footer .footer-bottom p{
+  margin:0!important;color:#aebbd0!important;
+  font-size:9px!important;letter-spacing:.04em!important;text-align:center!important;
+}
+body.login-page>.public-footer .footer-bottom>a{
+  display:inline-block!important;color:#e5c77d!important;
+  font-size:10px!important;text-decoration:none!important;
+}
+@media(max-width:760px){
+  body.login-page>.public-footer{padding:13px 12px 15px!important}
+  body.login-page>.public-footer .footer-bottom{gap:8px!important}
+  body.login-page>.public-footer .login-language{padding:6px 12px!important}
+  body.login-page>.public-footer .footer-bottom p{font-size:8px!important}
+}
