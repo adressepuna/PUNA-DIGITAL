@@ -6,7 +6,8 @@ from PIL import Image, ImageOps
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file, jsonify, get_flashed_messages as _flask_get_flashed_messages
-from itsdangerous import URLSafeSerializer, BadSignature
+from itsdangerous import URLSafeSerializer, URLSafeTimedSerializer, BadSignature, SignatureExpired
+import hashlib
 import qrcode
 from functools import wraps
 from urllib.parse import urlparse
@@ -1168,6 +1169,107 @@ def admin_login():
         return redirect(url_for("dashboard"))
     has_db_admin=AdminUser.query.filter_by(active=True).first() is not None
     return render_template("login.html", setup_missing=not (configured_user and password_hash) and not has_db_admin)
+
+
+
+def _admin_password_reset_serializer():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="puna-admin-password-reset-v1")
+
+
+def _admin_password_reset_account(token, max_age=1800):
+    try:
+        payload = _admin_password_reset_serializer().loads(token, max_age=max_age)
+    except (BadSignature, SignatureExpired):
+        return None
+    if not isinstance(payload, dict) or not payload.get("id") or not payload.get("credential"):
+        return None
+    account = db.session.get(AdminUser, payload["id"])
+    if not account or not account.active:
+        return None
+    current_credential = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
+    if not secrets.compare_digest(str(payload["credential"]), current_credential):
+        return None
+    return account
+
+
+@app.route("/mot-de-passe-oublie", methods=["GET", "POST"])
+def admin_forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if email and re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+            account = AdminUser.query.filter(
+                db.func.lower(AdminUser.email) == email,
+                AdminUser.active.is_(True)
+            ).first()
+            if account:
+                credential = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
+                token = _admin_password_reset_serializer().dumps({
+                    "id": account.id,
+                    "credential": credential
+                })
+                base_url = os.environ.get(
+                    "PUBLIC_BASE_URL",
+                    "https://puna-digital-production-2ce27fab.up.railway.app"
+                ).strip().rstrip("/")
+                reset_url = base_url + url_for("admin_reset_password", token=token)
+                greeting = account.display_name or account.username
+                message = (
+                    f"Bonjour {greeting},\\n\\n"
+                    "Une demande de réinitialisation du mot de passe de votre compte PUNA DIGITAL a été reçue.\\n\\n"
+                    f"Pour choisir un nouveau mot de passe, ouvrez ce lien sécurisé :\\n{reset_url}\\n\\n"
+                    "Ce lien expire dans 30 minutes et ne peut plus être utilisé après le changement du mot de passe. "
+                    "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\\n\\n"
+                    "PUNA DIGITAL — Parti de l’Unité Nationale"
+                )
+                _send_member_email(
+                    account.email,
+                    "PUNA DIGITAL — Réinitialisation de votre mot de passe",
+                    message,
+                    None,
+                    None
+                )
+        flash(
+            "Si un compte actif est associé à cette adresse, un lien de réinitialisation sera envoyé. "
+            "Vérifiez aussi vos courriers indésirables.",
+            "success"
+        )
+        return redirect(url_for("admin_forgot_password"))
+    return render_template("login.html", recovery_mode="request", setup_missing=False)
+
+
+@app.route("/mot-de-passe-reinitialiser/<token>", methods=["GET", "POST"])
+def admin_reset_password(token):
+    account = _admin_password_reset_account(token)
+    if account is None:
+        flash("Ce lien est invalide ou a expiré. Demandez un nouveau lien de réinitialisation.", "error")
+        return redirect(url_for("admin_forgot_password"))
+    if request.method == "POST":
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if len(new_password) < 14:
+            flash("Le nouveau mot de passe doit contenir au moins 14 caractères.", "error")
+        elif new_password != confirm_password:
+            flash("La confirmation du mot de passe ne correspond pas.", "error")
+        elif check_password_hash(account.password_hash, new_password):
+            flash("Choisissez un mot de passe différent de l'ancien.", "error")
+        else:
+            account.password_hash = generate_password_hash(new_password)
+            account.must_change_password = False
+            _audit(
+                "réinitialisation mot de passe",
+                "administrateur",
+                account.id,
+                "Mot de passe réinitialisé par lien sécurisé"
+            )
+            db.session.commit()
+            flash("Votre mot de passe a été réinitialisé. Vous pouvez vous connecter.", "success")
+            return redirect(url_for("admin_login"))
+    return render_template(
+        "login.html",
+        recovery_mode="reset",
+        reset_token=token,
+        setup_missing=False
+    )
 
 
 @app.route("/administration/mot-de-passe", methods=["GET","POST"])
