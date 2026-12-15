@@ -7,14 +7,20 @@ def _login_admin(client, username, password):
     response = client.post("/connexion", data={
         "username": username, "password": password, "csrf_token": token
     })
-    if response.status_code == 302 and "/administration/mot-de-passe" in response.headers.get("Location", ""):
-        change_page = client.get(response.headers["Location"])
-        change_token = re.search(rb'name="csrf_token" value="([^"]+)"', change_page.data).group(1).decode()
-        response = client.post("/administration/mot-de-passe", data={
-            "new_password": "PUNA-Test-Password-2026!Secure",
-            "confirm_password": "PUNA-Test-Password-2026!Secure",
-            "csrf_token": change_token
-        })
+
+    # The login endpoint may first redirect to the requested dashboard.
+    # Visiting a protected page lets admin_required enforce the mandatory
+    # first-login password change before the test continues.
+    if response.status_code == 302:
+        gate = client.get("/gestion")
+        if gate.status_code == 302 and "/administration/mot-de-passe" in gate.headers.get("Location", ""):
+            change_page = client.get(gate.headers["Location"])
+            change_token = re.search(rb'name="csrf_token" value="([^"]+)"', change_page.data).group(1).decode()
+            response = client.post("/administration/mot-de-passe", data={
+                "new_password": "PUNA-Test-Password-2026!Secure",
+                "confirm_password": "PUNA-Test-Password-2026!Secure",
+                "csrf_token": change_token
+            })
     return response
 
 
