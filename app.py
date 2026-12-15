@@ -155,6 +155,17 @@ UI_TRANSLATIONS = {
 
 
 UI_TRANSLATIONS["en"].update({
+"Un environnement numérique dédié aux personnes dûment habilitées pour administrer les activités et les ressources de la plateforme.":"A digital environment for duly authorized people to administer platform activities and resources.",
+"L’accès administrateur n’est pas configuré. Définissez ADMIN_USERNAME et ADMIN_PASSWORD_HASH dans les variables secrètes du serveur.":"Administrator access is not configured. Set ADMIN_USERNAME and ADMIN_PASSWORD_HASH in the server's secret variables.",
+"Consultez l’état de votre dossier à l’aide de votre référence et du numéro de téléphone utilisés lors de l’inscription.":"Check your application status using your reference and the phone number used during registration.",
+"Votre demande a été enregistrée sous la référence ci-dessous. La confirmation de paiement n’est acquise qu’après vérification officielle.":"Your request has been recorded under the reference below. Payment is confirmed only after official verification.",
+"Protégez votre compte et gardez votre mot de passe confidentiel.":"Protect your account and keep your password confidential.",
+"Bienvenue dans votre espace membre PUNA.":"Welcome to your PUNA member area.",
+"SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE":"GENERAL SECRETARIAT · APPLICATION RECORDED",
+"DEMANDE ENREGISTRÉE · SECRÉTARIAT FINANCIER":"REQUEST RECORDED · FINANCE SECRETARIAT",
+"Votre demande est enregistrée.":"Your request has been recorded."
+});
+UI_TRANSLATIONS["en"].update({
 "PLATEFORME INSTITUTIONNELLE":"INSTITUTIONAL PLATFORM","INFORMATION · ORGANISATION · TRANSPARENCE":"INFORMATION · ORGANIZATION · TRANSPARENCY",
 "QUI SOMMES-NOUS ?":"WHO ARE WE?","Le Parti de":"The Party of","l’Unité Nationale":"National Unity",
 "Le PUNA est un parti politique de la République démocratique du Congo. Cet espace numérique a vocation à présenter son identité institutionnelle, ses textes de référence, son organisation et ses activités.":"PUNA is a political party in the Democratic Republic of the Congo. This digital space presents its institutional identity, reference documents, organization and activities.",
