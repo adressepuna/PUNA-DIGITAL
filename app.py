@@ -413,6 +413,43 @@ UI_TRANSLATIONS["ln"].update({
 "Coordonnées officielles à confirmer":"Makambo ya kosolola esengeli kondimisama","Accès espace de gestion réservé":"Kokota ya boyangeli ezali mpo na bato oyo bandimami"
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"Enregistrer un responsable":"Register an official","Membre validé (recommandé)":"Approved member (recommended)",
+"Ancien responsable / saisie manuelle":"Former official / manual entry","Nom complet (si non membre)":"Full name (if not a member)",
+"Fonction / mandat":"Position / mandate","Importer le portrait (JPG, PNG, WEBP · 2 Mo max.)":"Upload portrait (JPG, PNG, WEBP · 2 MB max.)",
+"Date début":"Start date","Date fin":"End date","Biographie":"Biography","Responsabilités & représentation":"Responsibilities & representation",
+"Modifier / archiver":"Edit / archive","Membre validé":"Approved member","Nom (si non membre)":"Name (if not a member)",
+"Fonction":"Position","Remplacer le portrait (JPG, PNG, WEBP · 2 Mo max.)":"Replace portrait (JPG, PNG, WEBP · 2 MB max.)",
+"Début":"Start","Fin":"End","Planifier une activité":"Schedule an activity","Intitulé":"Title","Catégorie":"Category",
+"Ajouter au calendrier":"Add to calendar","Calendrier des activités":"Activity calendar","Rédiger une publication":"Write a post",
+"Titre":"Title","Image (URL)":"Image (URL)","Résumé":"Summary","Contenu":"Content","Publier sur le site public":"Publish on public website",
+"Enregistrer la publication":"Save publication","Publications":"Posts","Ajouter un document institutionnel":"Add an institutional document",
+"Déposer le document":"Upload document","Référentiel documentaire":"Document repository","Enregistrer une opération comptable":"Record an accounting transaction",
+"Type":"Type","Nature / catégorie":"Type / category","Préciser la nature":"Specify type","Membre concerné (facultatif)":"Related member (optional)",
+"Payeur / bénéficiaire":"Payer / beneficiary","Devise":"Currency","Moyen de paiement":"Payment method","Référence de pièce":"Document reference",
+"Description / motif":"Description / reason","Enregistrer l’opération":"Record transaction","Registre de trésorerie":"Cash ledger",
+"Demandes de cotisation en ligne":"Online contribution requests","Créer un compte de gestion":"Create a management account",
+"Comptes habilités":"Authorized accounts","Journal d’audit":"Audit log"
+});
+UI_TRANSLATIONS["ln"].update({
+"Enregistrer un responsable":"Kokoma mokambi","Membre validé (recommandé)":"Mondimi oyo andimami (malamu)",
+"Ancien responsable / saisie manuelle":"Mokambi ya kala / kokoma na maboko","Nom complet (si non membre)":"Kombo mobimba (soki azali mondimi te)",
+"Fonction / mandat":"Mosala / mandat","Date début":"Mokolo ya kobanda","Date fin":"Mokolo ya kosilisa","Biographie":"Lisolo ya bomoi",
+"Responsabilités & représentation":"Mikumba mpe bamonisi","Modifier / archiver":"Kobongola / kobomba na archive",
+"Membre validé":"Mondimi andimami","Nom (si non membre)":"Kombo (soki azali mondimi te)","Fonction":"Mosala",
+"Début":"Ebandeli","Fin":"Nsuka","Planifier une activité":"Kobongisa mosala","Intitulé":"Motó ya mosala","Catégorie":"Lolenge",
+"Ajouter au calendrier":"Kobakisa na manaka","Calendrier des activités":"Manaka ya misala","Rédiger une publication":"Kokoma mokanda",
+"Titre":"Motó","Résumé":"Na mokuse","Contenu":"Makambo","Publier sur le site public":"Kobimisa na site ya bato nyonso",
+"Enregistrer la publication":"Kobomba mokanda","Publications":"Mikanda","Ajouter un document institutionnel":"Kobakisa mokanda ya PUNA",
+"Déposer le document":"Kotinda mokanda","Référentiel documentaire":"Mikanda ya PUNA","Enregistrer une opération comptable":"Kokoma mosala ya mbongo",
+"Type":"Lolenge","Nature / catégorie":"Lolenge / eteni","Membre concerné (facultatif)":"Mondimi oyo etali (soki esengeli)",
+"Payeur / bénéficiaire":"Moto oyo afuti / azwi","Devise":"Mbongo","Moyen de paiement":"Nzela ya kofuta","Référence de pièce":"Nimero ya mokanda",
+"Description / motif":"Ndimbola / ntina","Enregistrer l’opération":"Kobomba mosala ya mbongo","Registre de trésorerie":"Kaye ya mbongo",
+"Demandes de cotisation en ligne":"Masengi ya makabo na internet","Créer un compte de gestion":"Kosala compte ya boyangeli",
+"Comptes habilités":"Ba compte oyo endimami","Journal d’audit":"Mokanda ya botali"
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
