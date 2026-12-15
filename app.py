@@ -365,6 +365,7 @@ class PartyOfficial(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     full_name=db.Column(db.String(180),nullable=False)
     title=db.Column(db.String(160),nullable=False)
+    member_id=db.Column(db.Integer,db.ForeignKey("membership_application.id"),nullable=True,index=True)
     unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"))
     portrait_url=db.Column(db.String(500))
     portrait_data=db.Column(db.LargeBinary)
@@ -375,6 +376,7 @@ class PartyOfficial(db.Model):
     active=db.Column(db.Boolean,nullable=False,default=True)
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
     unit=db.relationship("OrganizationalUnit")
+    member=db.relationship("MembershipApplication")
 
 class PartyEvent(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -511,6 +513,8 @@ with app.app_context():
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     official_columns={c["name"] for c in inspect(db.engine).get_columns("party_official")}
     with db.engine.begin() as conn:
+        if "member_id" not in official_columns:
+            conn.execute(text('ALTER TABLE party_official ADD COLUMN member_id INTEGER REFERENCES membership_application(id)'))
         if "portrait_data" not in official_columns:
             conn.execute(text('ALTER TABLE party_official ADD COLUMN portrait_data BYTEA' if db.engine.dialect.name=="postgresql" else 'ALTER TABLE party_official ADD COLUMN portrait_data BLOB'))
         if "portrait_mimetype" not in official_columns:
@@ -2472,19 +2476,51 @@ def _module_access(section):
 @admin_required
 def structures_module():
     if not _module_access("structures"): abort(403)
+    statutory_levels={"national","comite_executif_provincial","comite_urbain","comite_communal_territorial","comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}
+    allowed_levels=statutory_levels|{"province","federation","section"}
     if request.method=="POST":
+        if request.form.get("action")=="seed_provinces":
+            try:
+                with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: province_names=[p["name"] for p in json.load(geo_file)["provinces"]]
+                created=0
+                for province_name in province_names:
+                    exists=OrganizationalUnit.query.filter_by(level="comite_executif_provincial",province=province_name).first()
+                    if not exists:
+                        unit=OrganizationalUnit(name="Comité Exécutif Provincial — "+province_name,level="comite_executif_provincial",province=province_name,location=province_name,description="Organe provincial prévu par les Statuts du PUNA.")
+                        db.session.add(unit); created+=1
+                db.session.flush()
+                _audit("initialisation","structures","26 provinces",str(created)+" comités exécutifs provinciaux créés")
+                db.session.commit()
+                flash(f"{created} Comité(s) Exécutif(s) Provincial(aux) créé(s). Les structures déjà présentes ont été conservées.","success")
+            except Exception:
+                db.session.rollback(); app.logger.exception("Initialisation des comités provinciaux impossible.")
+                flash("Impossible d’initialiser les comités provinciaux. Aucune donnée existante n’a été supprimée.","error")
+            return redirect(url_for("structures_module"))
         name=request.form.get("name","").strip(); level=request.form.get("level","").strip()
-        if not name or level not in {"national","province","federation","section","cellule"}:
-            flash("Nom et niveau de structure obligatoires.","error")
+        province=request.form.get("province","").strip()[:100]
+        parent_id=request.form.get("parent_id",type=int) or None
+        parent=db.session.get(OrganizationalUnit,parent_id) if parent_id else None
+        valid_parent=True
+        if level=="comite_urbain": valid_parent=bool(parent and parent.level=="comite_executif_provincial" and parent.province==province)
+        elif level=="comite_communal_territorial": valid_parent=bool(parent and parent.level in {"comite_urbain","comite_executif_provincial"} and parent.province==province)
+        elif level in {"comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}: valid_parent=bool(parent and parent.province==province)
+        if not name or level not in allowed_levels or not valid_parent:
+            flash("Vérifiez le nom, le niveau et le rattachement hiérarchique de la structure.","error")
         else:
-            unit=OrganizationalUnit(name=name,level=level,province=request.form.get("province","").strip()[:100],
-                location=request.form.get("location","").strip()[:180],parent_id=request.form.get("parent_id",type=int) or None,
-                description=request.form.get("description","").strip()[:2000])
-            db.session.add(unit); db.session.flush(); _audit("création","structure",unit.id,name); db.session.commit()
-            flash("Structure enregistrée.","success")
+            duplicate=OrganizationalUnit.query.filter_by(level=level,province=province,name=name).first()
+            if duplicate: flash("Cette structure existe déjà dans cette province.","error")
+            else:
+                unit=OrganizationalUnit(name=name,level=level,province=province,
+                    location=request.form.get("location","").strip()[:180],parent_id=parent_id,
+                    description=request.form.get("description","").strip()[:2000])
+                db.session.add(unit); db.session.flush(); _audit("création","structure",unit.id,name); db.session.commit()
+                flash("Structure enregistrée.","success")
         return redirect(url_for("structures_module"))
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.level,OrganizationalUnit.name).all()
-    return render_template("module.html",module="structures",title="Structures",description="Organisation nationale et territoriale. Les rattachements suivent les textes validés du parti.",units=units)
+    try:
+        with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: provinces=[p["name"] for p in json.load(geo_file)["provinces"]]
+    except Exception: provinces=[]
+    return render_template("module.html",module="structures",title="Structures",description="Organisation nationale et territoriale conformément aux Statuts du PUNA.",units=units,provinces=provinces)
 
 @app.route("/responsables/<int:official_id>/portrait")
 def official_portrait(official_id):
@@ -2822,7 +2858,7 @@ def edit_module_record(entity,item_id):
     if entity=="structures":
         name=form.get("name","").strip(); level=form.get("level","").strip()
         parent_id=form.get("parent_id",type=int) or None
-        if not name or level not in {"national","province","federation","section","cellule"} or parent_id==item.id:
+        if not name or level not in {"national","province","federation","section","cellule","comite_executif_provincial","comite_urbain","comite_communal_territorial","comite_secteurs_cites","comite_groupements_quartiers_localites"} or parent_id==item.id:
             flash("Vérifiez le nom, le niveau et le rattachement de la structure.","error")
             return redirect(url_for("structures_module"))
         item.name=name; item.level=level; item.province=form.get("province","").strip()[:100]
