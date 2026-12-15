@@ -10,11 +10,28 @@
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false;last=null;}));
  $('clear-signature').addEventListener('click',()=>{ctx.clearRect(0,0,canvas.width,canvas.height);signed=false;hidden.value='';placeholder.hidden=false;status.textContent='En attente';});
  const photo=$('member-photo'),camera=$('camera-photo'),preview=$('photo-preview'),zoom=$('photo-zoom'),crop=document.createElement('canvas');crop.width=600;crop.height=600;
- let source=null,sourceUrl=null;
+ let source=null,sourceUrl=null,panX=0,panY=0,dragPoint=null;
+ preview.style.touchAction='none';
+ preview.style.cursor='grab';
+ preview.addEventListener('pointerdown',e=>{
+  if(!source)return;
+  e.preventDefault();dragPoint={x:e.clientX,y:e.clientY};
+  preview.setPointerCapture(e.pointerId);preview.style.cursor='grabbing';
+ });
+ preview.addEventListener('pointermove',e=>{
+  if(!dragPoint||!source)return;
+  const w=source.naturalWidth,h=source.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1);
+  const maxX=Math.max(1,(w-600/scale)/2),maxY=Math.max(1,(h-600/scale)/2);
+  const displayScale=(preview.clientWidth||600)/600*scale;
+  panX=Math.max(-1,Math.min(1,panX+(e.clientX-dragPoint.x)/Math.max(1,displayScale)/maxX));
+  panY=Math.max(-1,Math.min(1,panY+(e.clientY-dragPoint.y)/Math.max(1,displayScale)/maxY));
+  dragPoint={x:e.clientX,y:e.clientY};drawCrop();
+ });
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>preview.addEventListener(ev,()=>{dragPoint=null;preview.style.cursor='grab';}));
  $('choose-photo').addEventListener('click',()=>{photo.removeAttribute('capture');photo.click();});
  $('take-photo').addEventListener('click',()=>{photo.setAttribute('capture','user');photo.click();});
- function acceptPhoto(file){if(!file)return;if(file.size>10*1024*1024){photo.value='';alert('La photo dépasse la limite de 10 Mo.');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)){photo.value='';alert('Format accepté : JPG, PNG ou WEBP.');return;}const transfer=new DataTransfer();transfer.items.add(file);photo.files=transfer.files;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);source=new Image();source.onload=()=>{zoom.disabled=false;zoom.value='1';drawCrop();};source.onerror=()=>{photo.value='';alert('Impossible de lire cette photo.');};source.src=sourceUrl;}
- function drawCrop(){if(!source)return;const w=source.naturalWidth,h=source.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1),sw=600/scale,sh=600/scale,cx=crop.getContext('2d');cx.clearRect(0,0,600,600);cx.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh,0,0,600,600);const im=document.createElement('img');im.alt='Aperçu de la photo recadrée';im.src=crop.toDataURL('image/jpeg',.88);preview.replaceChildren(im);}
+ function acceptPhoto(file){if(!file)return;if(file.size>10*1024*1024){photo.value='';alert('La photo dépasse la limite de 10 Mo.');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)){photo.value='';alert('Format accepté : JPG, PNG ou WEBP.');return;}const transfer=new DataTransfer();transfer.items.add(file);photo.files=transfer.files;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);source=new Image();source.onload=()=>{zoom.disabled=false;zoom.value='1';panX=0;panY=0;drawCrop();};source.onerror=()=>{photo.value='';alert('Impossible de lire cette photo.');};source.src=sourceUrl;}
+ function drawCrop(){if(!source)return;const w=source.naturalWidth,h=source.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1),sw=600/scale,sh=600/scale,maxX=(w-sw)/2,maxY=(h-sh)/2,sx=maxX*(1-panX),sy=maxY*(1-panY),cx=crop.getContext('2d');cx.clearRect(0,0,600,600);cx.drawImage(source,sx,sy,sw,sh,0,0,600,600);const im=document.createElement('img');im.alt='Aperçu de la photo recadrée';im.src=crop.toDataURL('image/jpeg',.88);preview.replaceChildren(im);}
  photo.addEventListener('change',()=>{photo.removeAttribute('capture');acceptPhoto(photo.files[0]);});
  zoom.addEventListener('input',drawCrop);
  const province=$('province-select'),capital=$('capital-field'),districtWrap=$('district-wrap'),district=$('district-select'),territoryWrap=$('territory-wrap'),territory=$('territory-select'),communeWrap=$('commune-wrap'),commune=$('commune-select');
