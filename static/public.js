@@ -1,24 +1,6 @@
+/* Le menu public est piloté exclusivement par navigation.js.
+   Éviter un second gestionnaire de clic qui inversait deux fois son état. */
 document.addEventListener("DOMContentLoaded", () => {
-  const toggle = document.querySelector(".mobile-menu-toggle");
-  const nav = document.querySelector("#public-navigation");
-  if (toggle && nav) {
-    toggle.addEventListener("click", () => {
-      const open = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
-    });
-    nav.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
-      nav.classList.remove("open");
-      toggle.setAttribute("aria-expanded", "false");
-    }));
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape") {
-        nav.classList.remove("open");
-        toggle.setAttribute("aria-expanded", "false");
-      }
-    });
-  }
-
   const carousel = document.querySelector("[data-carousel]");
   if (carousel) {
     const slides = [...carousel.querySelectorAll(".carousel-slide")];
