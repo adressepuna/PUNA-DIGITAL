@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') + '?v=4' }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=10">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=11">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
@@ -69,7 +69,7 @@
         </div>
         <form method="post" action="{{ url_for('admin_logout') }}" class="logout-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="logout-button"><span aria-hidden="true">↪</span><b>Déconnexion</b></button>
+          <button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg><b>Déconnexion</b></button>
         </form>
       </div>
     </header>
