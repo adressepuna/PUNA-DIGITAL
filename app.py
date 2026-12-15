@@ -450,6 +450,22 @@ UI_TRANSLATIONS["ln"].update({
 "Comptes habilités":"Ba compte oyo endimami","Journal d’audit":"Mokanda ya botali"
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"SÉCURISATION DU COMPTE":"ACCOUNT SECURITY","Un espace privé,":"A private space,","un accès personnel.":"personal access.",
+"Remplacez votre mot de passe provisoire avant de poursuivre.":"Replace your temporary password before continuing.",
+"NOUVEAU MOT DE PASSE":"NEW PASSWORD","Première connexion":"First sign-in","Modifier mon accès":"Change my access",
+"Choisissez au moins 10 caractères. Évitez de réutiliser un mot de passe déjà utilisé ailleurs.":"Choose at least 10 characters. Do not reuse a password used elsewhere.",
+"Confirmer le mot de passe":"Confirm password","Enregistrer mon mot de passe":"Save my password"
+});
+UI_TRANSLATIONS["ln"].update({
+"SÉCURISATION DU COMPTE":"BOBATELI YA COMPTE","Un espace privé,":"Esika ya sekele,","un accès personnel.":"kokota ya yo moko.",
+"Remplacez votre mot de passe provisoire avant de poursuivre.":"Bongola mot de sekele ya ntango moke liboso ya kokoba.",
+"NOUVEAU MOT DE PASSE":"MOT DE SEKELE YA SIKA","Première connexion":"Kokota ya liboso","Modifier mon accès":"Kobongola kokota na ngai",
+"Choisissez au moins 10 caractères. Évitez de réutiliser un mot de passe déjà utilisé ailleurs.":"Pona bilembo 10 to koleka. Salela lisusu te mot de sekele oyo osalelaka esika mosusu.",
+"Confirmer le mot de passe":"Kondimisa mot de sekele","Enregistrer mon mot de passe":"Kobomba mot de sekele na ngai"
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
