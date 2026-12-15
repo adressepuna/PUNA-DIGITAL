@@ -1055,6 +1055,7 @@ def manage_home_carousel():
         if action=="delete":
             slide=db.session.get(HomeCarouselSlide,int(request.form.get("slide_id",0))) or abort(404)
             db.session.delete(slide)
+            _audit("suppression diapositive", "carrousel", slide.id, slide.title)
             db.session.commit()
             flash("Diapositive supprimée.", "success")
             return redirect(url_for("manage_home_carousel"))
@@ -1062,6 +1063,7 @@ def manage_home_carousel():
             slide=db.session.get(HomeCarouselSlide,int(request.form.get("slide_id",0))) if request.form.get("slide_id") else None
             if action=="toggle" and slide:
                 slide.active=not slide.active
+                _audit("visibilité diapositive", "carrousel", slide.id, "Visible" if slide.active else "Masquée")
             elif action in ("up","down") and slide:
                 slides=HomeCarouselSlide.query.order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
                 idx=slides.index(slide)
@@ -1103,6 +1105,9 @@ def manage_home_carousel():
                     slide.image_data=raw
                     slide.image_mimetype={"PNG":"image/png","JPEG":"image/jpeg","WEBP":"image/webp"}[fmt]
                     slide.image_filename=upload.filename[:180]
+            if action=="save":
+                _audit("enregistrement carrousel", "carrousel", slide.id if slide else None,
+                    (slide.title if slide else "Nouvelle diapositive"))
             db.session.commit()
             flash("Carrousel mis à jour.", "success")
         return redirect(url_for("manage_home_carousel"))
@@ -1136,6 +1141,12 @@ def manage_brand_identity():
             if not re.fullmatch(r"#[0-9a-fA-F]{6}", values[key]):
                 flash("Couleur invalide : utilisez le format hexadécimal #RRGGBB.", "error")
                 return redirect(url_for("manage_brand_identity"))
+        social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
+        social_values = {social_key: request.form.get("social_" + social_key, "").strip()[:300] for social_key in social_keys}
+        for social_key, social_url in social_values.items():
+            if social_url and not re.match(r"^https://", social_url, re.I):
+                flash("Lien invalide pour " + social_key.capitalize() + " : utilisez une adresse HTTPS complète.", "error")
+                return redirect(url_for("manage_brand_identity"))
         for key, value in values.items():
             if not value and key in ("platform_name", "party_name"):
                 flash("Le nom de la plateforme et celui du parti sont obligatoires.", "error")
@@ -1145,12 +1156,7 @@ def manage_brand_identity():
                 db.session.add(ApplicationSetting(key="brand_" + key, value=value))
             else:
                 setting.value = value
-        social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
-        for social_key in social_keys:
-            social_url = request.form.get("social_" + social_key, "").strip()[:300]
-            if social_url and not re.match(r"^https://", social_url, re.I):
-                flash("Lien invalide pour " + social_key.capitalize() + " : utilisez une adresse HTTPS complète.", "error")
-                return redirect(url_for("manage_brand_identity"))
+        for social_key, social_url in social_values.items():
             setting = ApplicationSetting.query.filter_by(key="social_" + social_key).first()
             if setting is None:
                 db.session.add(ApplicationSetting(key="social_" + social_key, value=social_url))
