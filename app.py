@@ -2133,7 +2133,7 @@ def dashboard():
             finance_chart["income"].append(finance_summary[currency]["income"])
             finance_chart["expense"].append(finance_summary[currency]["expense"])
     dashboard_kpis=[]
-    preferred_labels=("Candidatures reçues","Adhésions validées","Dossiers en attente","Structures enregistrées")
+    preferred_labels=("Candidatures reçues","Adhésions validées","Dossiers en attente","Demandes rejetées","Cotisations à vérifier","Structures enregistrées")
     for label in preferred_labels:
         item=next((row for row in stats if row["label"]==label),None)
         if item: dashboard_kpis.append(item)
