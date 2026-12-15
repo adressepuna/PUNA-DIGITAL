@@ -1846,6 +1846,43 @@ def suivi_demande():
             flash("Aucun dossier correspondant. Vérifiez la référence et le numéro de téléphone utilisés lors de la demande.","error")
     return render_template("tracking.html",application=application)
 
+
+@app.route("/membres/adhesion-locale", methods=["GET","POST"])
+@role_required("super_admin","secretariat","organisation")
+def local_membership():
+    if request.method=="POST":
+        first=request.form.get("first_name","").strip()[:100]
+        last=request.form.get("last_name","").strip()[:120]
+        post_nom=request.form.get("post_nom","").strip()[:120]
+        phone=request.form.get("phone","").strip()[:40]
+        province=request.form.get("province","").strip()[:100]
+        city=request.form.get("city","").strip()[:100]
+        category=request.form.get("category","effectif").strip().lower()
+        email=request.form.get("email","").strip()[:180]
+        if not all((first,last,phone,province,city)) or category not in {"effectif","sympathisant"}:
+            flash("Complétez le nom, le prénom, le téléphone, la province, la ville et la catégorie.", "error")
+            return render_template("local_membership.html"),400
+        duplicate=MembershipApplication.query.filter(
+            db.func.lower(MembershipApplication.first_name)==first.lower(),
+            db.func.lower(MembershipApplication.last_name)==last.lower(),
+            MembershipApplication.phone==phone).first()
+        if duplicate:
+            flash("Un dossier similaire existe déjà pour ce nom et ce numéro. Vérifiez le dossier existant.", "error")
+            return render_template("local_membership.html"),409
+        member=MembershipApplication(reference="PUNA-"+secrets.token_hex(5).upper(),
+            first_name=first,last_name=last,post_nom=post_nom,email=email,phone=phone,
+            province=province,city=city,category=category,nationality="Congolaise",consent=True,
+            physical_address=city,status="pending")
+        db.session.add(member)
+        db.session.flush()
+        _audit("enregistrement local adhésion","adhésion",member.id,
+            f"{member.reference} · {member.last_name} {member.first_name}")
+        db.session.commit()
+        flash("Dossier local enregistré. Il est transmis au circuit de validation du Secrétariat ; la carte définitive sera disponible après approbation.", "success")
+        return redirect(url_for("gestion_membres"))
+    return render_template("local_membership.html")
+
+
 @app.route("/membres", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def gestion_membres():
