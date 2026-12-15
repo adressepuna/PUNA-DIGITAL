@@ -835,8 +835,8 @@ def test_organization_module_translates_statutory_structure_controls(monkeypatch
     monkeypatch.setenv("ADMIN_USERNAME", "translation-test-admin")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Translation-Test-123!"))
     client = app.test_client()
-    client.get("/lang/en?next=/")
     _login_admin(client, "translation-test-admin", "Translation-Test-123!")
+    client.get("/lang/en?next=/gestion")
     page = client.get("/structures")
     assert page.status_code == 200
     assert b"Party territorial organization" in page.data
