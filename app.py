@@ -609,7 +609,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre")):
+    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
