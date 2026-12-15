@@ -11,13 +11,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') + '?v=4' }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=13">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=14">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
   {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
   <script defer src="{{ url_for('static', filename='admin-navigation.js') }}?v=2"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=2">
+  <script defer src="{{ url_for('static', filename='admin-data-tools.js') }}?v=1"></script>
 </head>
 <body id="top" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <div class="app-shell">
