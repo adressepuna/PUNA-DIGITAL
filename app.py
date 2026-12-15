@@ -2535,8 +2535,18 @@ def responsables_module():
     if not _module_access("responsables"): abort(403)
     if request.method=="POST":
         name=request.form.get("full_name","").strip(); title=request.form.get("title","").strip()
-        if not name or not title: flash("Le nom et la fonction sont obligatoires.","error")
+        member_id=request.form.get("member_id",type=int)
+        member=db.session.get(MembershipApplication,member_id) if member_id else None
+        unit_id=request.form.get("unit_id",type=int) or None
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        if member_id and (not member or member.status!="approved"):
+            flash("Sélectionnez un membre dont l’adhésion est validée.","error")
+        elif member and unit and unit.province and member.province!=unit.province:
+            flash("Le membre doit appartenir à la même province que la structure de rattachement.","error")
+        elif not title or (not name and not member):
+            flash("Sélectionnez un membre ou saisissez un nom historique, puis indiquez la fonction.","error")
         else:
+            if member: name=" ".join(x for x in [member.last_name,member.post_nom,member.first_name] if x)
             portrait=request.files.get("portrait")
             portrait_bytes=None
             portrait_mime=None
@@ -2556,7 +2566,8 @@ def responsables_module():
                 db.session.add(item)
             item.full_name=name
             item.title=title
-            item.unit_id=request.form.get("unit_id",type=int) or None
+            item.unit_id=unit_id
+            item.member_id=member.id if member else None
             if portrait_bytes:
                 item.portrait_url=""
                 item.portrait_data=portrait_bytes
@@ -2569,8 +2580,9 @@ def responsables_module():
             flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
-    units=OrganizationalUnit.query.order_by(OrganizationalUnit.name).all()
-    return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units)
+    units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
+    members=MembershipApplication.query.filter_by(status="approved").order_by(MembershipApplication.province,MembershipApplication.last_name).all()
+    return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
 
 @app.route("/parametres/representants")
 @admin_required
@@ -2865,8 +2877,16 @@ def edit_module_record(entity,item_id):
         item.location=form.get("location","").strip()[:180]; item.description=form.get("description","").strip()[:2000]; item.parent_id=parent_id
     elif entity=="responsables":
         name=form.get("full_name","").strip(); title=form.get("title","").strip()
-        if not name or not title: flash("Nom et fonction obligatoires.","error"); return redirect(url_for("responsables_module"))
-        item.full_name=name; item.title=title; item.unit_id=form.get("unit_id",type=int) or None
+        member_id=form.get("member_id",type=int)
+        member=db.session.get(MembershipApplication,member_id) if member_id else None
+        unit_id=form.get("unit_id",type=int) or None
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        if not title or (member_id and (not member or member.status!="approved")) or (not name and not member):
+            flash("Sélectionnez un membre validé ou conservez un nom historique, et indiquez la fonction.","error"); return redirect(url_for("responsables_module"))
+        if member and unit and unit.province and member.province!=unit.province:
+            flash("Le membre et la structure doivent relever de la même province.","error"); return redirect(url_for("responsables_module"))
+        if member: name=" ".join(x for x in [member.last_name,member.post_nom,member.first_name] if x)
+        item.full_name=name; item.title=title; item.unit_id=unit_id; item.member_id=member.id if member else None
         portrait=request.files.get("portrait")
         if portrait and portrait.filename:
             portrait_bytes=portrait.read(2*1024*1024+1)
