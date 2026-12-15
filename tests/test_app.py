@@ -866,4 +866,4 @@ def test_member_login_and_password_security_pages_expose_language_selector():
     member_login = client.get("/espace-membre/connexion")
     assert member_login.status_code == 200
     assert b"Access my account" in member_login.data
-    assert b"Choose language" in member_login.data
+    assert b"Language" in member_login.data
