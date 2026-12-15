@@ -1859,8 +1859,19 @@ def local_membership():
         city=request.form.get("city","").strip()[:100]
         category=request.form.get("category","effectif").strip().lower()
         email=request.form.get("email","").strip()[:180]
-        if not all((first,last,phone,province,city)) or category not in {"effectif","sympathisant"}:
-            flash("Complétez le nom, le prénom, le téléphone, la province, la ville et la catégorie.", "error")
+        birth_date=request.form.get("birth_date","").strip()
+        nationality=request.form.get("nationality","").strip()
+        if not all((first,last,phone,province,city,birth_date,nationality)) or category not in {"effectif","sympathisant"}:
+            flash("Complétez les champs obligatoires, y compris la date de naissance et la nationalité.", "error")
+            return render_template("local_membership.html"),400
+        try:
+            born=date.fromisoformat(birth_date)
+            today=date.today()
+            age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
+            if born>today or (category=="effectif" and (age<18 or nationality.lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"})):
+                raise ValueError
+        except ValueError:
+            flash("Vérifiez la date de naissance et les conditions de la catégorie membre effectif.", "error")
             return render_template("local_membership.html"),400
         duplicate=MembershipApplication.query.filter(
             db.func.lower(MembershipApplication.first_name)==first.lower(),
@@ -1871,7 +1882,7 @@ def local_membership():
             return render_template("local_membership.html"),409
         member=MembershipApplication(reference="PUNA-"+secrets.token_hex(5).upper(),
             first_name=first,last_name=last,post_nom=post_nom,email=email,phone=phone,
-            province=province,city=city,category=category,nationality="Congolaise",consent=True,
+            province=province,city=city,category=category,nationality=nationality,birth_date=birth_date,consent=True,
             physical_address=city,status="pending")
         db.session.add(member)
         db.session.flush()
