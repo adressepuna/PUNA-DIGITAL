@@ -27,6 +27,7 @@
 
     <section class="login-panel">
       <div class="login-panel-inner">
+        <div class="login-topbar" aria-label="Environnement institutionnel"><span class="login-secure-label"><i></i>{{ tr('Accès sécurisé PUNA') }}</span></div>
         <div class="login-tools">
           <span class="login-secure-label"><i></i>{{ tr('Plateforme sécurisée') }}</span>
           <label class="language-switch login-language">
@@ -93,10 +94,10 @@
         {% endif %}
       </div>
     </section>
-  </main>
-  <footer class="login-page-footer">
-    <span>© 2026 PUNA DIGITAL · PARTI DE L’UNITÉ NATIONALE</span>
-    <a href="/">{{ tr('Retour au site institutionnel') }}</a>
+  </main><footer class="public-footer">
+    <div class="footer-inner">
+      <div class="footer-bottom"><p>© 2026 PUNA DIGITAL · PARTI DE L’UNITÉ NATIONALE</p><a href="/">{{ tr('Retour au site institutionnel') }}</a></div>
+    </div>
   </footer>
   <script>
     document.querySelector('.password-toggle')?.addEventListener('click', function () {
