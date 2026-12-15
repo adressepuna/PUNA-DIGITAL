@@ -344,6 +344,9 @@ class AdminUser(db.Model):
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
     profile_photo_data=db.Column(db.LargeBinary)
     profile_photo_mimetype=db.Column(db.String(80))
+    display_name=db.Column(db.String(140))
+    email=db.Column(db.String(180))
+    phone=db.Column(db.String(40))
     last_seen_at=db.Column(db.DateTime(timezone=True),nullable=True)
 
 class OrganizationalUnit(db.Model):
@@ -452,6 +455,12 @@ with app.app_context():
             conn.execute(text('ALTER TABLE admin_user ADD COLUMN profile_photo_mimetype VARCHAR(80)'))
         if "last_seen_at" not in admin_columns:
             conn.execute(text('ALTER TABLE admin_user ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
+        if "display_name" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN display_name VARCHAR(140)'))
+        if "email" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN email VARCHAR(180)'))
+        if "phone" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN phone VARCHAR(40)'))
     account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
@@ -649,6 +658,53 @@ def admin_change_password():
     return render_template("admin_change_password.html",first_change=account.must_change_password)
 
 
+
+
+@app.route("/gestion/profil", methods=["GET","POST"])
+@admin_required
+def admin_profile():
+    account_id=session.get("admin_user_id")
+    account=db.session.get(AdminUser,account_id) if account_id else None
+    if not account: abort(403)
+    if request.method=="POST":
+        username=request.form.get("username","").strip()
+        display_name=request.form.get("display_name","").strip()
+        email=request.form.get("email","").strip().lower()
+        phone=request.form.get("phone","").strip()
+        if len(username)<4 or len(username)>80:
+            flash("L’identifiant doit contenir entre 4 et 80 caractères.","error")
+            return redirect(url_for("admin_profile"))
+        duplicate=AdminUser.query.filter(AdminUser.username==username,AdminUser.id!=account.id).first()
+        if duplicate:
+            flash("Cet identifiant est déjà utilisé par un autre compte.","error")
+            return redirect(url_for("admin_profile"))
+        if email and ("@" not in email or len(email)>180):
+            flash("Vérifiez l’adresse e-mail renseignée.","error")
+            return redirect(url_for("admin_profile"))
+        upload=request.files.get("profile_photo")
+        if upload and upload.filename:
+            try:
+                image=Image.open(upload.stream)
+                image=ImageOps.exif_transpose(image).convert("RGB")
+                image.thumbnail((640,640))
+                output=BytesIO()
+                image.save(output,format="JPEG",quality=86,optimize=True)
+                account.profile_photo_data=output.getvalue()
+                account.profile_photo_mimetype="image/jpeg"
+            except Exception:
+                flash("Photo invalide. Utilisez une image JPG, PNG ou WebP.","error")
+                return redirect(url_for("admin_profile"))
+        account.username=username
+        account.display_name=display_name[:140] or None
+        account.email=email[:180] or None
+        account.phone=phone[:40] or None
+        session["admin_username"]=username
+        db.session.commit()
+        _audit("mise à jour profil","administrateur",account.id,"Informations personnelles modifiées")
+        db.session.commit()
+        flash("Votre profil a été mis à jour.","success")
+        return redirect(url_for("admin_profile"))
+    return render_template("admin_profile.html",account=account)
 
 @app.route("/gestion/profil/photo", methods=["POST"])
 @admin_required
