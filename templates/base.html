@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ current_language|default('fr') }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,32 +27,32 @@
       <img class="brand-logo" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
       <div><strong>{{ branding.platform_name|e }}</strong><span>{{ branding.party_name|e }}</span></div>
     </div>
-    <div class="side-caption">ESPACE DE GESTION</div>
+    <div class="side-caption">{{ tr('ESPACE DE GESTION') }}</div>
     <button class="admin-menu-toggle" type="button" aria-controls="admin-navigation" aria-expanded="false" aria-label="Ouvrir le menu"><span></span><span></span><span></span><b>Menu</b></button>
     {% set role = session.get('admin_role','super_admin') %}
     <nav id="admin-navigation" aria-label="Navigation principale">
-      <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> Tableau de bord</a>
+      <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> {{ tr('Tableau de bord') }}</a>
       {% if role in ['super_admin','secretariat','organisation','lecture'] %}<div class="side-caption nav-caption">ORGANISATION</div>
-      <a href="/structures"><span>⌘</span> Structures</a>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> Membres</a><a href="/responsables"><span>♧</span> Responsables</a><a href="/parametres/representants"><span>⚙</span> Paramètres des représentants</a>{% endif %}
+      <a href="/structures"><span>⌘</span> {{ tr('Structures') }}</a>{% endif %}
+      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> {{ tr('Membres') }}</a><a href="/responsables"><span>♧</span> {{ tr('Responsables') }}</a><a href="/parametres/representants"><span>⚙</span> {{ tr('Paramètres des représentants') }}</a>{% endif %}
       {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<div class="side-caption nav-caption">ACTIVITÉS & RESSOURCES</div>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> Activités</a>{% endif %}
-      {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> Actualités</a><a href="/documents"><span>▱</span> Documents</a>{% endif %}
-      {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">FINANCES</div><a href="/finances"><span>◈</span> Finances</a><a href="/finances/cotisations"><span>¤</span> Cotisations</a><a href="/parametres/tarifs"><span>¤</span> Tarification</a>{% endif %}
-      {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> Administration</a><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/parametres/carrousel"><span>▧</span> Carrousel d’accueil</a><a href="/audit"><span>▤</span> Journal d’audit</a>{% endif %}
-      {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> Campagnes e-mail</a>{% endif %}
-      <div class="nav-account-actions"><a href="{{ url_for('admin_profile') }}"><span>◉</span> Mon profil</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg></button></form></div>
+      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> {{ tr('Activités') }}</a>{% endif %}
+      {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> {{ tr('Actualités') }}</a><a href="/documents"><span>▱</span> {{ tr('Documents') }}</a>{% endif %}
+      {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">FINANCES</div><a href="/finances"><span>◈</span> {{ tr('Finances') }}</a><a href="/finances/cotisations"><span>¤</span> {{ tr('Cotisations') }}</a><a href="/parametres/tarifs"><span>¤</span> {{ tr('Tarification') }}</a>{% endif %}
+      {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> {{ tr('Administration') }}</a><a href="/parametres/identite"><span>✦</span> {{ tr('Identité visuelle') }}</a><a href="/parametres/carrousel"><span>▧</span> {{ tr('Carrousel d’accueil') }}</a><a href="/audit"><span>▤</span> {{ tr('Journal d’audit') }}</a>{% endif %}
+      {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> {{ tr('Campagnes e-mail') }}</a>{% endif %}
+      <div class="nav-account-actions"><a href="{{ url_for('admin_profile') }}"><span>◉</span> {{ tr('Mon profil') }}</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg></button></form></div>
     </nav>
     <div class="sidebar-bottom">
-      <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 Mon mot de passe</a>
+      <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 {{ tr('Mon mot de passe') }}</a>
       <div class="secure-dot"></div>
       <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small><i class="sidebar-online-indicator"></i> En ligne · {{ role|replace('_',' ')|title }}</small></div>
     </div>
   </aside>
   <main class="main">
     <header class="topbar">
-      <div class="crumb">PUNA <span>/</span> Espace numérique</div>
-      <div class="top-actions">
+      <div class="crumb">PUNA <span>/</span> {{ tr('Espace numérique') }}</div>
+      <div class="top-actions"><label class="language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
           <span class="top-profile-avatar">
             {% if session.get('admin_user_id') %}<img src="{{ url_for('admin_profile_photo') }}?v={{ session.get('admin_user_id') }}" alt="">{% endif %}
@@ -76,7 +76,7 @@
     <nav class="footer-navigation" aria-label="Navigation de pied de page">
       <a href="/">Accueil</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivi</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a>
     </nav>
-    <div class="footer-social"><h2>Retrouvez le PUNA</h2><div class="footer-social-links">
+    <div class="footer-social"><h2>{{ tr('Retrouvez le PUNA') }}</h2><div class="footer-social-links">
       {% if social_links.facebook %}<a href="{{ social_links.facebook|e }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg></a>{% endif %}
       {% if social_links.instagram %}<a href="{{ social_links.instagram|e }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="1.2"/></svg></a>{% endif %}
       {% if social_links.youtube %}<a href="{{ social_links.youtube|e }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.5v-7l6 3.5z"/></svg></a>{% endif %}
@@ -85,7 +85,7 @@
       {% if social_links.linkedin %}<a href="{{ social_links.linkedin|e }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zm6.2 0h3.6v1.6h.1A4 4 0 0 1 16.8 8c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6.5c0-1.6 0-3.6-2.2-3.6s-2.5 1.7-2.5 3.5V21H9.5z"/></svg></a>{% endif %}
       {% if social_links.whatsapp %}<a href="{{ social_links.whatsapp|e }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6a11.8 11.8 0 0 0 14-18.4ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Z"/></svg></a>{% endif %}
     </div></div>
-    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/">Espace public</a></div>
+    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. {{ tr('Tous droits réservés.') }}</p><a href="/">Espace public</a></div>
   </div>
 </footer>
 
@@ -97,7 +97,7 @@
   </div>
   <p class="puna-loader-brand">PUNA DIGITAL</p>
   <p class="puna-loader-caption">Parti de l’Unité Nationale</p>
-  <p class="puna-loader-status">Veuillez patienter…</p>
+  <p class="puna-loader-status">{{ tr('Veuillez patienter…') }}</p>
   <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-leopard-run.svg') }}" alt="Léopard courant vers la droite"><div class="puna-loader-fill"></div></div>
   <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
  </div>
