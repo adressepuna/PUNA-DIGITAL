@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') + '?v=4' }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-card.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=11">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=12">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=2"></script>
@@ -40,6 +40,7 @@
       {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">FINANCES</div><a href="/finances"><span>◈</span> Finances</a><a href="/finances/cotisations"><span>¤</span> Cotisations</a><a href="/parametres/tarifs"><span>¤</span> Tarification</a>{% endif %}
       {% if role == 'super_admin' %}<div class="side-caption nav-caption">SYSTÈME</div><a href="/administration"><span>⚙</span> Administration</a><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/parametres/carrousel"><span>▧</span> Carrousel d’accueil</a><a href="/audit"><span>▤</span> Journal d’audit</a>{% endif %}
       {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> Campagnes e-mail</a>{% endif %}
+      <div class="nav-account-actions"><a href="{{ url_for('admin_profile') }}"><span>◉</span> Mon profil</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg></button></form></div>
     </nav>
     <div class="sidebar-bottom">
       <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 Mon mot de passe</a>
@@ -51,26 +52,13 @@
     <header class="topbar">
       <div class="crumb">PUNA <span>/</span> Espace numérique</div>
       <div class="top-actions">
-        <span class="env-tag"><span class="env-status-dot"></span> ESPACE SÉCURISÉ</span>
-        <div class="account-presence" aria-label="Compte {{ session.get('admin_username','administrateur') }} connecté, en ligne">
-          <form method="post" action="{{ url_for('admin_profile_photo_upload') }}" enctype="multipart/form-data" class="profile-photo-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label class="profile-avatar" for="admin-profile-photo" title="Modifier ma photo de profil">
-              {% if session.get('admin_user_id') %}
-                <img src="{{ url_for('admin_profile_photo') }}?v={{ session.get('admin_user_id') }}" alt="Photo de profil" onerror="this.remove()">
-              {% endif %}
-              <span class="profile-avatar-fallback">{{ (session.get('admin_username','AD')[:2])|upper }}</span>
-              <i class="profile-online-indicator" aria-label="En ligne"></i>
-              <span class="profile-photo-edit" aria-hidden="true">✎</span>
-            </label>
-            <input id="admin-profile-photo" name="profile_photo" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="this.form.submit()">
-          </form>
-          <div class="account-presence-copy"><strong>{{ session.get('admin_username','Compte autorisé') }}</strong><span><i></i> En ligne · {{ role|replace('_',' ')|title }}</span></div>
-        </div>
-        <form method="post" action="{{ url_for('admin_logout') }}" class="logout-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg><b>Déconnexion</b></button>
-        </form>
+        <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
+          <span class="top-profile-avatar">
+            {% if session.get('admin_user_id') %}<img src="{{ url_for('admin_profile_photo') }}?v={{ session.get('admin_user_id') }}" alt="">{% endif %}
+            <i></i>
+          </span>
+          <span class="top-profile-name">{{ session.get('admin_username','Compte') }}</span>
+        </a>
       </div>
     </header>
     {% block content %}{% endblock %}
