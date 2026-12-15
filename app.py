@@ -169,6 +169,79 @@ def set_language(language):
         target = "/"
     return redirect(target)
 
+
+UI_TRANSLATIONS["en"].update({
+    "Adhésion électronique":"Electronic membership","Nouvelle adhésion locale":"New local membership",
+    "Identification personnelle":"Personal identification","Renseignez vos informations essentielles.":"Enter your essential information.",
+    "Nom":"Last name","Post-nom":"Middle name","Prénom":"First name","Lieu de naissance":"Place of birth",
+    "Date de naissance":"Date of birth","Nationalité":"Nationality","État civil":"Marital status",
+    "Sélectionner":"Select","Congolaise":"Congolese","Autre":"Other","Célibataire":"Single",
+    "Marié(e)":"Married","Divorcé(e)":"Divorced","Veuf / Veuve":"Widowed",
+    "PHOTO":"PHOTO","D’IDENTITÉ":"ID","Importer depuis la galerie":"Upload from gallery",
+    "Prendre une photo":"Take a photo","Recadrer / zoomer":"Crop / zoom",
+    "Adresse et rattachement géographique":"Address and geographic affiliation",
+    "Les subdivisions proposées changent automatiquement selon la province.":"Available subdivisions update automatically based on the province.",
+    "Province":"Province","Chef-lieu":"Provincial capital","District":"District","Territoire":"Territory",
+    "Commune":"Municipality","Adresse physique":"Physical address","Téléphone":"Phone",
+    "E-mail":"Email","Choisir le district":"Choose district","Choisir le territoire":"Choose territory",
+    "Choisir la commune":"Choose municipality","Sélectionner une province":"Select a province",
+    "Sélection automatique":"Automatic selection","Quartier, avenue, numéro, référence":"Neighborhood, street, number, reference",
+    "Parcours et rattachement politique":"Background and political affiliation",
+    "Renseignements utiles au dossier d’adhésion.":"Information required for the membership application.",
+    "Niveau(x) d’études":"Education level(s)","Primaire":"Primary","Secondaire":"Secondary",
+    "1er cycle":"First cycle","2ème cycle":"Second cycle","3ème cycle":"Third cycle",
+    "Fédération de rattachement":"Affiliated federation","Votre fédération":"Your federation",
+    "Catégorie sollicitée":"Requested category","Membre effectif":"Full member",
+    "Membre sympathisant":"Sympathizer member","Déclaration et signature":"Declaration and signature",
+    "Confirmez l’exactitude de votre demande.":"Confirm that your application details are accurate.",
+    "Signature du candidat":"Applicant signature","Signez avec le doigt, un stylet ou la souris.":"Sign with your finger, a stylus, or the mouse.",
+    "Effacer":"Clear","Signez ici":"Sign here","Signature électronique":"Electronic signature",
+    "Je confirme l’exactitude des renseignements et autorise leur utilisation pour l’instruction et le suivi administratif de ma demande.":"I confirm that the information is accurate and authorize its use to process and administratively track my application.",
+    "Retour aux membres":"Back to members","Enregistrer":"Save","Transmettre ma demande":"Submit my application",
+    "Votre cotisation, en toute simplicité.":"Your contribution, made simple.",
+    "Enregistrez une demande de cotisation en utilisant votre référence PUNA. La transaction ne sera considérée comme payée qu’après confirmation par le canal officiel.":"Submit a contribution request using your PUNA reference. The transaction is considered paid only after confirmation through the official channel.",
+    "Identification du membre":"Member identification","La cotisation est réservée aux membres dont l’adhésion a été validée.":"Contributions are reserved for members whose membership has been approved.",
+    "Référence d’adhésion":"Membership reference","Détails de la cotisation":"Contribution details",
+    "Indiquez le montant et le moyen de paiement souhaité.":"Enter the amount and your preferred payment method.",
+    "Montant de la cotisation":"Contribution amount","Devise":"Currency","Dollar américain (USD)":"US dollar (USD)",
+    "Franc congolais (CDF)":"Congolese franc (CDF)","Téléphone du payeur":"Payer phone number",
+    "Canal de paiement souhaité":"Preferred payment channel","Demande enregistrée uniquement":"Request recorded only",
+    "Virement bancaire":"Bank transfer","Carte bancaire":"Bank card","Information importante":"Important information",
+    "Transmettre ma demande":"Submit my request","Mon compte":"My account","Mon statut":"My status",
+    "Sécurité":"Security","Protégez votre compte et gardez votre mot de passe confidentiel.":"Protect your account and keep your password confidential.",
+    "Changer mon mot de passe":"Change my password","Ma fiche de membre":"My member profile",
+    "Mes cotisations":"My contributions","Centre de notifications":"Notification center",
+    "En ligne":"Online","Hors ligne":"Offline","Déconnexion":"Log out","Mettre à jour la photo":"Update photo",
+    "Enregistrer mes coordonnées":"Save my contact details","Aucune demande de cotisation enregistrée.":"No contribution requests recorded.",
+    "Publications réservées aux membres":"Members-only publications","Aucune publication n’est disponible pour le moment.":"No publications are available at this time."
+})
+UI_TRANSLATIONS["ln"].update({
+    "Adhésion électronique":"Kokoma mondimi na nzela ya internet","Nouvelle adhésion locale":"Kokoma mondimi na biro",
+    "Identification personnelle":"Komimanyisa","Nom":"Kombo ya libota","Post-nom":"Kombo ya libota ya mibale",
+    "Prénom":"Kombo","Lieu de naissance":"Esika obotami","Date de naissance":"Mokolo ya mbotama",
+    "Nationalité":"Ekolo","État civil":"Libala","Sélectionner":"Pona","Congolaise":"Congolaise",
+    "Autre":"Mosusu","Célibataire":"Monzemba","Marié(e)":"Abalaki","Divorcé(e)":"Aboma libala",
+    "Veuf / Veuve":"Mobali to mwasi oyo molongani akufi","Adresse et rattachement géographique":"Adresi mpe etuka",
+    "Province":"Etuka","Chef-lieu":"Engumba-mokonzi ya etuka","District":"Distrike",
+    "Territoire":"Teritware","Commune":"Komine","Adresse physique":"Adresi ya ndako",
+    "Téléphone":"Telefone","E-mail":"Email","Choisir le district":"Pona distrike",
+    "Choisir le territoire":"Pona teritware","Choisir la commune":"Pona komine",
+    "Parcours et rattachement politique":"Mateya mpe boyokani na parti",
+    "Niveau(x) d’études":"Kelasi osali","Primaire":"Eteyelo ya yambo","Secondaire":"Eteyelo ya mibale",
+    "Fédération de rattachement":"Federasio na yo","Catégorie sollicitée":"Lolenge ya mondimi",
+    "Membre effectif":"Mondimi ya solo","Membre sympathisant":"Mondimi oyo azali kosunga",
+    "Déclaration et signature":"Liyebisi mpe sinyatire","Signature du candidat":"Sinyatire ya mokomi",
+    "Effacer":"Kolongola","Signez ici":"Tia sinyatire awa","Enregistrer":"Kobomba",
+    "Transmettre ma demande":"Tinda bosengi na ngai","Montant de la cotisation":"Motango ya likabo",
+    "Devise":"Mbongo","Téléphone du payeur":"Telefone ya moto oyo afuti",
+    "Canal de paiement souhaité":"Lolenge ya kofuta","Information importante":"Sango ya ntina",
+    "Mon compte":"Konti na ngai","Mon statut":"Ezalela na ngai","Sécurité":"Bobateli",
+    "Changer mon mot de passe":"Bobongola mot de sekele","Ma fiche de membre":"Lokasa na ngai ya mondimi",
+    "Mes cotisations":"Makabo na ngai","Centre de notifications":"Esika ya bansango",
+    "Déconnexion":"Kobima","Mettre à jour la photo":"Bongisa foto","Enregistrer mes coordonnées":"Bomba ba adresse na ngai"
+});
+
+
 @app.context_processor
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
