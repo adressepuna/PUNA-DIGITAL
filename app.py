@@ -5,7 +5,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 from email.message import EmailMessage
 from xml.sax.saxutils import escape
-from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file, jsonify
+from flask import Flask, abort, flash, redirect, render_template, request, url_for, session, send_file, jsonify, get_flashed_messages as _flask_get_flashed_messages
 from itsdangerous import URLSafeSerializer, BadSignature
 import qrcode
 from functools import wraps
@@ -257,6 +257,82 @@ UI_TRANSLATIONS["ln"].update({
 "Localisation":"Esika","Description":"Ndimbola","Enregistrer la structure":"Kobomba eteni ya ebongiseli"
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"Ce compte administrateur est désactivé. Contactez le responsable technique.":"This administrator account is disabled. Contact technical support.",
+"Aucun compte administrateur n’est configuré. Contactez le responsable technique.":"No administrator account is configured. Contact technical support.",
+"Identifiants incorrects. Veuillez réessayer.":"Incorrect credentials. Please try again.",
+"Le mot de passe actuel est incorrect.":"The current password is incorrect.",
+"Le nouveau mot de passe doit contenir au moins 14 caractères.":"The new password must contain at least 14 characters.",
+"La confirmation ne correspond pas.":"The confirmation does not match.",
+"Choisissez un mot de passe différent de l'ancien.":"Choose a password different from the old one.",
+"Votre nouveau mot de passe est enregistré. Vous pouvez continuer.":"Your new password has been saved. You may continue.",
+"Cet identifiant est déjà utilisé par un autre compte.":"This username is already used by another account.",
+"Votre profil a été mis à jour.":"Your profile has been updated.",
+"Vous êtes déconnecté de l’espace de gestion.":"You have signed out of the management area.",
+"Identifiant ou mot de passe incorrect, ou adhésion non validée.":"Incorrect username or password, or membership not approved.",
+"Vous êtes déconnecté de votre espace membre.":"You have signed out of your member area.",
+"Vos coordonnées personnelles ont été mises à jour.":"Your personal details have been updated.",
+"Les autorisations personnelles du membre ont été mises à jour.":"The member's personal permissions have been updated.",
+"Statut de publication mis à jour.":"Publication status updated.",
+"Le titre et le contenu sont obligatoires.":"Title and content are required.",
+"Publication mise à jour.":"Publication updated.",
+"Publication enregistrée.":"Publication saved.",
+"Cotisation confirmée et enregistrée en recettes.":"Contribution confirmed and recorded as income.",
+"Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.":"Contribution request rejected. No income was recorded.",
+"Carrousel mis à jour.":"Carousel updated.",
+"Les paramètres de l’identité visuelle ont été enregistrés.":"Visual identity settings saved.",
+"La grille tarifaire a été enregistrée.":"Pricing table saved.",
+"Le titre, l’objet et le message sont obligatoires.":"Title, subject and message are required.",
+"Brouillon créé. Aucun e-mail n’a encore été envoyé.":"Draft created. No email has been sent yet.",
+"SMTP n’est pas configuré. Ajoutez les variables SMTP dans Railway avant l’envoi.":"SMTP is not configured. Add the SMTP variables in Railway before sending.",
+"E-mail de test envoyé.":"Test email sent.",
+"Confirmez explicitement l’envoi.":"Please explicitly confirm sending.",
+"Décision enregistrée.":"Decision saved.",
+"Structure enregistrée.":"Organizational unit saved.",
+"Activité enregistrée.":"Activity saved.",
+"Document ajouté au référentiel.":"Document added to the repository.",
+"Écriture financière mise à jour.":"Financial entry updated.",
+"Opération annulée et conservée dans l'historique. Les totaux ont été recalculés.":"Operation cancelled and retained in history. Totals have been recalculated.",
+"Compte créé. Communiquez ses identifiants par un canal privé.":"Account created. Share its credentials through a private channel.",
+"Statut du compte mis à jour.":"Account status updated.",
+"Habilitation du compte mise à jour.":"Account authorization updated.",
+"Modification enregistrée.":"Changes saved."
+});
+UI_TRANSLATIONS["ln"].update({
+"Ce compte administrateur est désactivé. Contactez le responsable technique.":"Compte ya mokambi ekangami. Solola na moto ya tekiniki.",
+"Aucun compte administrateur n’est configuré. Contactez le responsable technique.":"Compte ya mokambi ebongisami te. Solola na moto ya tekiniki.",
+"Identifiants incorrects. Veuillez réessayer.":"Nkombo to mot de sekele ezali malamu te. Meká lisusu.",
+"Le mot de passe actuel est incorrect.":"Mot de sekele ya sikoyo ezali malamu te.",
+"Le nouveau mot de passe doit contenir au moins 14 caractères.":"Mot de sekele ya sika esengeli kozala na bilembo 14 to koleka.",
+"La confirmation ne correspond pas.":"Bondimisi ekokani te.",
+"Votre profil a été mis à jour.":"Profil na yo ebongisami.",
+"Vous êtes déconnecté de l’espace de gestion.":"Obimi na esika ya boyangeli.",
+"Identifiant ou mot de passe incorrect, ou adhésion non validée.":"Nkombo to mot de sekele ezali malamu te, to kokota na parti endimami naino te.",
+"Vous êtes déconnecté de votre espace membre.":"Obimi na esika ya bandimi.",
+"Vos coordonnées personnelles ont été mises à jour.":"Makambo na yo ebongisami.",
+"Statut de publication mis à jour.":"Ezalela ya mokanda ebongisami.",
+"Publication mise à jour.":"Mokanda ebongisami.",
+"Publication enregistrée.":"Mokanda ebombami.",
+"Cotisation confirmée et enregistrée en recettes.":"Likabo endimami mpe ekomami na mbongo oyo ekoti.",
+"Carrousel mis à jour.":"Carrousel ebongisami.",
+"La grille tarifaire a été enregistrée.":"Ntalo ebombami.",
+"Brouillon créé. Aucun e-mail n’a encore été envoyé.":"Mokanda ya liboso esalemi. Email etindami naino te.",
+"E-mail de test envoyé.":"Email ya komeka etindami.",
+"Décision enregistrée.":"Ekateli ebombami.",
+"Structure enregistrée.":"Eteni ya ebongiseli ebombami.",
+"Activité enregistrée.":"Mosala ebombami.",
+"Document ajouté au référentiel.":"Mokanda ebakisami na biloko ya PUNA.",
+"Compte créé. Communiquez ses identifiants par un canal privé.":"Compte esalemi. Pesa makambo ya kokota na nzela ya sekele.",
+"Statut du compte mis à jour.":"Ezalela ya compte ebongisami.",
+"Modification enregistrée.":"Mbongwana ebombami."
+});
+def translated_flash_messages(*args, **kwargs):
+    messages = _flask_get_flashed_messages(*args, **kwargs)
+    if kwargs.get("with_categories", False):
+        return [(category, translate_ui(message)) for category, message in messages]
+    return [translate_ui(message) for message in messages]
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
@@ -390,7 +466,7 @@ UI_TRANSLATIONS["ln"].update({
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
     social_links = {key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in social_keys}
-    return {"branding": _brand_values(), "social_links": social_links, "tr": translate_ui, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
+    return {"branding": _brand_values(), "social_links": social_links, "tr": translate_ui, "get_flashed_messages": translated_flash_messages, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
 
 
 @app.after_request
