@@ -3,16 +3,16 @@
 {% block content %}
 <div class="puna-control">
   <header class="control-heading">
-    <div><span class="control-eyebrow">PUNA DIGITAL / CENTRE DE PILOTAGE</span><h1>Centre de pilotage</h1><p>Vue synthétique des activités et des données institutionnelles.</p></div>
+    <div><span class="control-eyebrow">PUNA DIGITAL / {{ tr('Centre de pilotage') }}</span><h1>{{ tr('Centre de pilotage') }}</h1><p>{{ tr('Vue synthétique des activités et des données institutionnelles.') }}</p></div>
     <div class="control-date">{{ now_label if now_label is defined else "Espace de gestion sécurisé" }}</div>
   </header>
 
   <section class="control-kpis" aria-label="Indicateurs essentiels">
     {% for item in dashboard_kpis %}
     <article class="control-kpi control-kpi-{{ loop.index0 }}" style="--kpi-index:{{ loop.index0 }};--kpi-progress:{{ [88,72,54,94][loop.index0 % 4] }}%">
-      <div class="control-kpi-top"><span>{{ item.label }}</span><i aria-hidden="true">{% if loop.index0 == 0 %}↗{% elif loop.index0 == 1 %}✓{% elif loop.index0 == 2 %}◷{% else %}⌘{% endif %}</i></div>
+      <div class="control-kpi-top"><span>{{ tr(item.label) }}</span><i aria-hidden="true">{% if loop.index0 == 0 %}↗{% elif loop.index0 == 1 %}✓{% elif loop.index0 == 2 %}◷{% else %}⌘{% endif %}</i></div>
       <strong class="kpi-count" data-count="{{ item.value|int }}">0</strong>
-      <small>{{ item.note }}</small><div class="kpi-sparkline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <small>{{ tr(item.note) }}</small><div class="kpi-sparkline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     </article>
     {% endfor %}
   </section>
@@ -20,18 +20,18 @@
   <section class="control-charts">
     {% if can_view_members %}
     <article class="control-panel control-main-chart">
-      <div class="control-panel-head"><div><span class="control-eyebrow">ÉVOLUTION DES ADHÉSIONS</span><h2>Demandes reçues</h2></div><a href="/membres">Détails <span>↗</span></a></div>
+      <div class="control-panel-head"><div><span class="control-eyebrow">{{ tr('ÉVOLUTION DES ADHÉSIONS') }}</span><h2>{{ tr('Demandes reçues') }}</h2></div><a href="/membres">{{ tr('Détails') }} <span>↗</span></a></div>
       <div class="control-chart-area"><canvas id="punaMembershipBars" aria-label="Histogramme des demandes d’adhésion sur six mois"></canvas></div>
     </article>
     <article class="control-panel control-pie-panel">
-      <div class="control-panel-head"><div><span class="control-eyebrow">RÉPARTITION</span><h2>Statut des dossiers</h2></div></div>
+      <div class="control-panel-head"><div><span class="control-eyebrow">RÉPARTITION</span><h2>{{ tr('Statut des dossiers') }}</h2></div></div>
       <div class="control-pie-area"><canvas id="punaMembershipPie" aria-label="Répartition des adhésions par statut"></canvas></div>
       <div class="control-legend"><span><i class="legend-approved"></i>Validées</span><span><i class="legend-pending"></i>En attente</span><span><i class="legend-rejected"></i>Rejetées</span></div>
     </article>
     {% endif %}
     {% if finance_summary %}
     <article class="control-panel control-finance-panel">
-      <div class="control-panel-head"><div><span class="control-eyebrow">SUIVI FINANCIER</span><h2>Recettes et dépenses</h2></div><a href="/finances">Voir les finances <span>↗</span></a></div>
+      <div class="control-panel-head"><div><span class="control-eyebrow">{{ tr('SUIVI FINANCIER') }}</span><h2>{{ tr('Recettes et dépenses') }}</h2></div><a href="/finances">{{ tr('Voir les finances') }} <span>↗</span></a></div>
       <div class="control-finance-chart"><canvas id="punaFinanceBars" aria-label="Comparaison des recettes et dépenses par devise"></canvas></div>
       <p class="control-footnote">Montants cumulés des opérations enregistrées, présentés séparément par devise.</p>
     </article>
@@ -39,14 +39,14 @@
   </section>
 
   <section class="control-bottom">
-    {% if can_view_activities %}<article class="control-panel"><div class="control-panel-head"><div><span class="control-eyebrow">AGENDA</span><h2>Prochaines activités</h2></div><a href="/activites">Tout voir ↗</a></div>
-      {% for e in upcoming_events %}<div class="control-row"><div class="control-date-tile"><b>{{ e.starts_at.strftime('%d') }}</b><small>{{ e.starts_at.strftime('%b')|upper }}</small></div><div><b>{{ e.title }}</b><small>{{ e.location or 'Lieu à préciser' }} · {{ e.starts_at.strftime('%d/%m/%Y à %H:%M') }}</small></div></div>{% else %}<p class="control-empty">Aucune activité planifiée.</p>{% endfor %}
+    {% if can_view_activities %}<article class="control-panel"><div class="control-panel-head"><div><span class="control-eyebrow">AGENDA</span><h2>{{ tr('Prochaines activités') }}</h2></div><a href="/activites">{{ tr('Tout voir') }} ↗</a></div>
+      {% for e in upcoming_events %}<div class="control-row"><div class="control-date-tile"><b>{{ e.starts_at.strftime('%d') }}</b><small>{{ e.starts_at.strftime('%b')|upper }}</small></div><div><b>{{ e.title }}</b><small>{{ e.location or 'Lieu à préciser' }} · {{ e.starts_at.strftime('%d/%m/%Y à %H:%M') }}</small></div></div>{% else %}<p class="control-empty">{{ tr('Aucune activité planifiée.') }}</p>{% endfor %}
     </article>{% endif %}
-    {% if can_view_news %}<article class="control-panel"><div class="control-panel-head"><div><span class="control-eyebrow">COMMUNICATION</span><h2>Publications récentes</h2></div><a href="/actualites">Tout voir ↗</a></div>
-      {% for n in recent_news %}<div class="control-news-row"><b>{{ n.title }}</b><small>{{ n.category }} · {{ n.created_at.strftime('%d/%m/%Y') }} · {{ 'Publié' if n.is_published else 'Brouillon' }}</small></div>{% else %}<p class="control-empty">Aucune publication enregistrée.</p>{% endfor %}
+    {% if can_view_news %}<article class="control-panel"><div class="control-panel-head"><div><span class="control-eyebrow">COMMUNICATION</span><h2>{{ tr('Publications récentes') }}</h2></div><a href="/actualites">Tout voir ↗</a></div>
+      {% for n in recent_news %}<div class="control-news-row"><b>{{ n.title }}</b><small>{{ n.category }} · {{ n.created_at.strftime('%d/%m/%Y') }} · {{ 'Publié' if n.is_published else 'Brouillon' }}</small></div>{% else %}<p class="control-empty">{{ tr('Aucune publication enregistrée.') }}</p>{% endfor %}
     </article>{% endif %}
   </section>
-  <div class="control-note"><b>Référence institutionnelle</b><span>Les indicateurs reflètent les enregistrements de la plateforme. Les décisions et montants officiels doivent toujours être validés par les documents du PUNA.</span></div>
+  <div class="control-note"><b>{{ tr('Référence institutionnelle') }}</b><span>Les indicateurs reflètent les enregistrements de la plateforme. Les décisions et montants officiels doivent toujours être validés par les documents du PUNA.</span></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
