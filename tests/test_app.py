@@ -804,3 +804,26 @@ def test_language_switch_supports_lingala_and_rejects_external_redirect():
     assert page.status_code == 200
     assert b'<html lang="ln">' in page.data
     assert "Kokota na parti".encode("utf-8") in page.data
+
+
+def test_member_forms_render_in_english_and_lingala():
+    client = app.test_client()
+    client.get("/lang/en?next=/")
+    english = client.get("/adhesion")
+    assert english.status_code == 200
+    assert b"Personal identification" in english.data
+    assert b"Place of birth" in english.data
+    client.get("/lang/ln?next=/")
+    lingala = client.get("/adhesion")
+    assert lingala.status_code == 200
+    assert "Komimanyisa".encode("utf-8") in lingala.data
+    assert "Kombo ya libota".encode("utf-8") in lingala.data
+
+
+def test_contribution_page_uses_selected_language():
+    client = app.test_client()
+    client.get("/lang/en?next=/")
+    page = client.get("/cotisation")
+    assert page.status_code == 200
+    assert b"Member identification" in page.data
+    assert b"Contribution amount" in page.data
