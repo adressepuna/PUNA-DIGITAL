@@ -9,7 +9,11 @@
 
   <section class="control-kpis" aria-label="Indicateurs essentiels">
     {% for item in dashboard_kpis %}
-    <article class="control-kpi"><span>{{ item.label }}</span><strong>{{ item.value }}</strong><small>{{ item.note }}</small></article>
+    <article class="control-kpi control-kpi-{{ loop.index0 }}" style="--kpi-index:{{ loop.index0 }};--kpi-progress:{{ [88,72,54,94][loop.index0] }}%">
+      <div class="control-kpi-top"><span>{{ item.label }}</span><i aria-hidden="true">{% if loop.index0 == 0 %}↗{% elif loop.index0 == 1 %}✓{% elif loop.index0 == 2 %}◷{% else %}⌘{% endif %}</i></div>
+      <strong class="kpi-count" data-count="{{ item.value|int }}">0</strong>
+      <small>{{ item.note }}</small><div class="kpi-sparkline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </article>
     {% endfor %}
   </section>
 
@@ -47,8 +51,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
-(()=>{if(!window.Chart)return;
- const common={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#10264a',padding:12,cornerRadius:9}},animation:{duration:650}};
+(()=> {
+ const counters=[...document.querySelectorAll('.kpi-count')];
+ const countUp=(el)=>{const target=Math.max(0,Number(el.dataset.count)||0),duration=1250,start=performance.now();const tick=(now)=>{const p=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-p,4);el.textContent=Math.round(target*ease).toLocaleString('fr-FR');if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)};
+ if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){countUp(entry.target);observer.unobserve(entry.target)}}),{threshold:.35});counters.forEach(el=>observer.observe(el))}else counters.forEach(countUp);
+ if(!window.Chart)return;
+ const common={responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},plugins:{legend:{display:false},tooltip:{backgroundColor:'#10264a',padding:12,cornerRadius:11,displayColors:true}},animation:{duration:1350,easing:'easeOutQuart'}};
  const bar=(id,labels,datasets,opts={})=>{const el=document.getElementById(id);if(!el)return;new Chart(el,{type:'bar',data:{labels,datasets},options:{...common,...opts,scales:{x:{grid:{display:false},ticks:{color:'#75829a'}},y:{beginAtZero:true,grid:{color:'#edf1f7'},ticks:{color:'#75829a',precision:0}},...(opts.scales||{})}}})};
  {% if can_view_members %}
  bar('punaMembershipBars',{{ month_labels|tojson }},[{label:'Demandes',data:{{ month_counts|tojson }},backgroundColor:'#244b9a',hoverBackgroundColor:'#d6b64f',borderRadius:7,maxBarThickness:34}]);
