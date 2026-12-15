@@ -67,7 +67,7 @@
         <div class="payment-disclaimer"><b>Enregistrement présentiel</b><p>La demande suit le même contrôle d’identité, de majorité, de rattachement géographique, de photo et de signature que le formulaire public. Elle sera soumise à validation avant l’attribution du numéro et de la carte définitive.</p></div>
       {% endif %}
     </div>
-    <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">{{ "Enregistrer le dossier local" if local_mode else "{{ tr('Transmettre ma demande') }}" }} <span>→</span></button></div>
+    <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">{{ "Enregistrer le dossier local" if local_mode else tr('Transmettre ma demande') }} <span>→</span></button></div>
   </form>
 </section>
 <style>
