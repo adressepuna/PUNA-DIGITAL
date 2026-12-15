@@ -1,0 +1,88 @@
+/* PUNA DIGITAL — système chromatique institutionnel unifié
+   Palette de référence : bleu institutionnel + or PUNA + surfaces neutres.
+   Les couleurs sémantiques (succès, alerte, erreur) restent distinctes. */
+:root{
+  --puna-blue-950:#061e6e;
+  --puna-blue-900:#0b329e;
+  --puna-blue-800:#123fc4;
+  --puna-blue-700:#1747c9;
+  --puna-gold:#f4d66f;
+  --puna-gold-strong:#ffed00;
+  --puna-ink:#142544;
+  --puna-muted:#66758d;
+  --puna-line:#e3e9f3;
+  --puna-surface:#ffffff;
+  --puna-canvas:#f4f7fd;
+  --puna-brand-gradient:radial-gradient(circle at 82% 72%,#2854cf 0,transparent 34%),linear-gradient(145deg,#061e6e,#0b329e 58%,#123fc4);
+  --puna-brand-gradient-wide:linear-gradient(112deg,#061e6e 0%,#0b329e 58%,#123fc4 100%);
+}
+body:not(.login-page){color:var(--puna-ink);background:var(--puna-canvas)}
+.app-shell{background:var(--puna-canvas)}
+/* Navigation et surfaces institutionnelles */
+.sidebar{background:var(--puna-brand-gradient-wide)!important;color:#f7f9ff!important}
+.sidebar nav a.active{background:rgba(255,255,255,.14)!important;box-shadow:inset 3px 0 var(--puna-gold)!important}
+.sidebar nav a:hover{background:rgba(255,255,255,.09)!important}
+.sidebar .side-caption,.sidebar nav .side-caption{color:var(--puna-gold)!important}
+.brand-logo{border-color:var(--puna-gold)!important}
+.topbar{border-bottom-color:var(--puna-line)!important}
+.crumb{color:#52627c!important}
+.page-heading .eyebrow,.page-title .eyebrow,.section-kicker,.control-eyebrow{color:var(--puna-blue-900)!important}
+.page-heading h1,.page-title h1,.control-heading h1{color:var(--puna-blue-950)!important}
+.public-header{background:#fff!important;border-bottom:2px solid var(--puna-blue-900)!important}
+.public-header .public-brand b{color:var(--puna-blue-950)!important}
+.public-header .public-brand span{color:#92702a!important;-webkit-text-fill-color:#92702a!important}
+.public-nav a:hover,.public-nav a:focus-visible{color:var(--puna-blue-800)!important}
+.mobile-menu-toggle{border-color:#cbd6eb!important}
+.mobile-menu-toggle span{background:var(--puna-blue-900)!important}
+/* Grandes surfaces bleues et pieds de page */
+.hero-public,.join-band,.dark-section,.news-carousel,.login-visual,.login-page>.public-footer,.public-footer{
+  background:var(--puna-brand-gradient)!important;
+}
+.public-strip{background:#fff9d9!important;color:var(--puna-blue-950)!important}
+.public-strip i{background:var(--puna-gold)!important}
+.public-footer{color:#eef3ff!important;border-top:1px solid rgba(255,255,255,.2)!important}
+.public-footer a,.public-footer p{color:#e1eaff}
+.public-footer a:hover{color:var(--puna-gold)!important}
+.public-footer .footer-social h2,.public-footer .footer-brand span{color:var(--puna-gold)!important}
+.public-footer .footer-bottom{border-color:rgba(255,255,255,.25)!important}
+/* Boutons : un bleu principal, un accent or, les actions destructives restent rouges */
+.btn-primary,.login-submit,.home-showcase-button,.header-cta,.branding-upload{
+  background:var(--puna-brand-gradient-wide)!important;
+  border-color:var(--puna-blue-900)!important;color:#fff!important;
+}
+.btn-primary:hover,.login-submit:hover,.home-showcase-button:hover,.header-cta:hover{
+  filter:brightness(1.08)!important;
+}
+.btn-gold,.action-gold{
+  background:var(--puna-gold)!important;border-color:var(--puna-gold)!important;color:var(--puna-blue-950)!important;
+}
+.btn-secondary{background:#fff!important;border:1px solid var(--puna-blue-900)!important;color:var(--puna-blue-900)!important;}
+a:not(.public-brand):not(.footer-brand):not(.btn-primary):not(.btn-gold):not(.btn-quiet):not(.sidebar nav a){text-underline-offset:3px}
+.main a:not(.btn-primary):not(.btn-gold):not(.btn-quiet):not(.logout-button){color:var(--puna-blue-800)}
+.main a:hover{color:var(--puna-blue-950)}
+/* Cartes, formulaires, tableaux et états de focus */
+.panel,.stat-card,.module-card,.empty-panel,.control-panel,.control-kpi,.branding-panel,
+.premium-form,.public-news-card,.public-doc-card,.public-event-card,.leadership-card{
+  border-color:var(--puna-line)!important;
+}
+.panel,.stat-card,.module-card,.empty-panel,.control-panel,.control-kpi{box-shadow:0 8px 24px rgba(6,30,110,.055)}
+.module-icon,.resource-icon{background:#edf2ff!important;color:var(--puna-blue-900)!important}
+.stat-value,.kpi-count{color:var(--puna-blue-900)!important}
+.module-card:hover,.public-news-card:hover,.public-doc-card:hover,.public-event-card:hover{border-color:#9db4e9!important}
+.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus,
+.premium-form input:focus,.premium-form select:focus,.premium-form textarea:focus,
+form:not(.logout-form) input:focus,form:not(.logout-form) select:focus,form:not(.logout-form) textarea:focus{
+  border-color:var(--puna-blue-800)!important;box-shadow:0 0 0 3px rgba(18,63,196,.14)!important;
+}
+input[type=checkbox],input[type=radio]{accent-color:var(--puna-blue-900)!important}
+table th{background:#edf2ff!important;color:var(--puna-blue-950)!important}
+table td{border-bottom-color:var(--puna-line)!important}
+:focus-visible{outline-color:var(--puna-gold)!important}
+/* Les états métier gardent leurs couleurs de sens : vert, orange, rouge. */
+.alert-success,.form-alert.success,.login-alert.success,.status-success,.badge-success{color:#17623d}
+.alert-warning,.form-alert.warning,.login-alert.warning,.status-warning,.badge-warning{color:#805500}
+.alert-danger,.form-alert.error,.login-alert.error,.status-danger,.badge-danger{color:#a52835}
+@media(max-width:760px){
+  .public-footer{background:var(--puna-brand-gradient)!important}
+  .sidebar{background:var(--puna-brand-gradient-wide)!important}
+}
