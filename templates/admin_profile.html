@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Mon profil · PUNA DIGITAL{% endblock %}
+{% block content %}
+<div class="profile-page">
+  <header class="profile-page-heading">
+    <span class="control-eyebrow">ESPACE PERSONNEL</span>
+    <h1>Mon profil</h1>
+    <p>Gérez vos informations personnelles et votre photo de compte.</p>
+  </header>
+  <section class="profile-editor">
+    <div class="profile-editor-identity">
+      <div class="profile-editor-avatar">
+        {% if account.profile_photo_data %}<img src="{{ url_for('admin_profile_photo') }}?v={{ account.id }}-{{ account.profile_photo_data|length }}" alt="Photo actuelle">{% else %}<span>{{ (account.display_name or account.username)[:2]|upper }}</span>{% endif %}
+        <i aria-label="En ligne"></i>
+      </div>
+      <div><strong>{{ account.display_name or account.username }}</strong><small><i></i> En ligne · {{ account.role|replace('_',' ')|title }}</small></div>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="profile-edit-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="profile-form-section"><span class="control-eyebrow">INFORMATIONS DU COMPTE</span>
+        <div class="profile-form-grid">
+          <label>Nom complet<input name="display_name" value="{{ account.display_name or '' }}" maxlength="140" placeholder="Votre nom complet"></label>
+          <label>Identifiant<input name="username" value="{{ account.username }}" required minlength="4" maxlength="80"></label>
+          <label>Adresse e-mail<input type="email" name="email" value="{{ account.email or '' }}" maxlength="180" placeholder="nom@exemple.com"></label>
+          <label>Téléphone<input type="tel" name="phone" value="{{ account.phone or '' }}" maxlength="40" placeholder="+243 ..."></label>
+        </div>
+      </div>
+      <div class="profile-form-section"><span class="control-eyebrow">PHOTO DE PROFIL</span>
+        <label class="profile-upload-zone"><span class="profile-upload-symbol">＋</span><span><b>Importer une photo</b><small>JPG, PNG ou WebP · La photo sera recadrée automatiquement.</small></span><input type="file" name="profile_photo" accept="image/png,image/jpeg,image/webp"></label>
+      </div>
+      <div class="profile-form-actions"><a href="{{ url_for('dashboard') }}" class="btn-quiet">Annuler</a><button type="submit" class="btn-primary">Enregistrer les modifications</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}
