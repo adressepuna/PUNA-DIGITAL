@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · PUNA DIGITAL{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="section-kicker">{{ tr("ESPACE DE GESTION · PUNA DIGITAL") }}</div><h1>{{ title }}</h1><p>{{ description }}</p></section>
+<section class="page-heading"><div class="section-kicker">{{ tr("ESPACE DE GESTION · PUNA DIGITAL") }}</div><h1>{{ tr(title) }}</h1><p>{{ tr(description) }}</p></section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
 {% if module == "structures" %}
 <div class="panel premium-form"><h2>{{ tr("Organisation territoriale du parti") }}</h2><p>{{ tr("Les organes provinciaux sont administrés par les Comités Exécutifs Provinciaux.") }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="seed_provinces"><button class="btn-small" type="submit">{{ tr("Initialiser les 26 Comités Exécutifs Provinciaux") }}</button></form><p class="muted">{{ tr("Cette opération ajoute uniquement les comités provinciaux manquants et conserve les structures déjà enregistrées.") }}</p><hr><h3>{{ tr("Ajouter une structure") }}</h3><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-grid">
