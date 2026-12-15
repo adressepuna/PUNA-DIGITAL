@@ -4,27 +4,55 @@
 <section class="section-head"><div><div class="eyebrow">GESTION FINANCIÈRE</div><h1>Suivi des cotisations</h1><p>Confirmez uniquement les paiements effectivement vérifiés.</p></div><a class="btn-quiet" href="/finances">← Finances</a></section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
 <section class="local-collection-panel">
- <div><div class="eyebrow">CAISSE · PRÉSENTIEL</div><h2>Enregistrer une cotisation locale</h2><p>Réservé aux agents financiers. L’encaissement confirmé est automatiquement inscrit dans les recettes.</p></div>
- <form method="post" action="{{ url_for('record_local_contribution') }}" class="local-collection-form">
+ <div><div class="eyebrow">CAISSE · PRÉSENTIEL</div><h2>Enregistrer une opération locale</h2><p>Choisissez un membre existant ou déclarez un tiers. Les recettes et les dépenses sont inscrites dans la comptabilité ; une cotisation de membre confirmée produit aussi un reçu officiel.</p></div>
+ <form method="post" action="{{ url_for('record_local_contribution') }}" class="local-collection-form" id="local-finance-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Référence du membre <input name="member_reference" required maxlength="24" placeholder="PUNA-XXXXXXXXXX"></label>
-  <label>Montant <input name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal"></label>
-  <label>Devise <select name="currency" required><option value="USD">USD</option><option value="CDF">CDF</option></select></label>
-  <label>Référence caisse / preuve <input name="payment_reference" required maxlength="120" placeholder="Ex. CAISSE-2026-0001"></label>
-  <button class="btn-gold" type="submit">Enregistrer et imprimer le reçu</button>
+  <label>Type d’opération <select name="entry_type" required><option value="income">Entrée · Recette</option><option value="expense">Sortie · Dépense</option></select></label>
+  <label>Membre concerné (facultatif)<select name="member_reference" id="local-member-select"><option value="">Non membre / tiers</option>{% for m in approved_members %}<option value="{{ m.reference }}">{{ m.member_number or m.reference }} · {{ m.last_name }} {{ m.post_nom or '' }} {{ m.first_name }}</option>{% endfor %}</select></label>
+  <label>Payeur / bénéficiaire non membre<input name="counterparty_name" id="local-counterparty" maxlength="180" placeholder="Ex. Maître X, agent, donateur…"></label>
+  <label>Nature du paiement <select name="payment_nature" id="local-nature" required>{% for value,label in payment_natures %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label id="local-custom-nature-wrap" hidden>Préciser la nature<input name="custom_nature" id="local-custom-nature" maxlength="100" placeholder="Ex. achat de fournitures électorales"></label>
+  <label>Montant <input name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required inputmode="decimal"></label>
+  <label>Devise <select name="currency" required><option value="CDF">CDF · Franc congolais</option><option value="USD">USD · Dollar américain</option></select></label>
+  <label>Moyen de paiement <select name="payment_method" required>{% for value,label in payment_methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Référence caisse / preuve <input name="payment_reference" maxlength="120" placeholder="Générée automatiquement si vide"></label>
+  <label class="wide-field">Description / motif<textarea name="description" rows="2" maxlength="500" placeholder="Détail de l’opération, période concernée, bénéficiaire…"></textarea></label>
+  <button class="btn-gold" type="submit">Enregistrer l’opération</button>
  </form>
-</section>
-<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Référence</th><th>Membre</th><th>Montant</th><th>Canal</th><th>État</th><th>Reçu</th><th>Action</th></tr></thead><tbody>
+ <small>Une cotisation sélectionnant un membre validé est reliée à son dossier et génère un reçu. Les paiements à des tiers sont enregistrés comme écritures comptables, sans créer de fiche membre.</small>
+</section><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Référence</th><th>Membre</th><th>Montant</th><th>Canal</th><th>État</th><th>Reçu</th><th>Action</th></tr></thead><tbody>
 {% for item in contributions %}<tr><td>{{ item.reference }}</td><td>{{ item.member_reference }}</td><td>{{ item.amount }} {{ item.currency }}</td><td>{{ item.method }}</td><td>{{ item.status }}</td><td>{% if item.status == 'confirmed' %}<a href="{{ url_for('contribution_receipt',contribution_id=item.id,format='a4') }}" target="_blank">A4 · 2 copies</a> · <a href="{{ url_for('contribution_receipt',contribution_id=item.id,format='thermal') }}" target="_blank">Thermique</a>{% else %}—{% endif %}</td><td><form method="post" style="display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="contribution_id" value="{{ item.id }}">{% if item.status == 'pending' %}<input name="provider_transaction" maxlength="120" placeholder="Référence transaction (obligatoire pour confirmer)"><select name="status"><option value="confirmed">Confirmer le paiement</option><option value="rejected">Rejeter la demande</option></select><button class="review-approve" type="submit">Valider</button>{% else %}<span>Demande traitée</span>{% endif %}</form></td></tr>{% else %}<tr><td colspan="7">Aucune demande de cotisation.</td></tr>{% endfor %}
 </tbody></table></div>
+<script>
+(() => {
+ const form=document.getElementById('local-finance-form');
+ if(!form) return;
+ const nature=form.querySelector('#local-nature');
+ const customWrap=form.querySelector('#local-custom-nature-wrap');
+ const customInput=form.querySelector('#local-custom-nature');
+ const member=form.querySelector('#local-member-select');
+ const counterparty=form.querySelector('#local-counterparty');
+ function sync(){
+   const custom=nature.value==='autre';
+   customWrap.hidden=!custom;
+   customInput.required=custom;
+   counterparty.required=!member.value;
+   if(member.value) counterparty.placeholder='Facultatif : nom complémentaire';
+   else counterparty.placeholder='Ex. Maître X, agent, donateur…';
+ }
+ nature.addEventListener('change',sync); member.addEventListener('change',sync); sync();
+})();
+</script>
 <style>
 .local-collection-panel{margin:24px 0;padding:22px;border:1px solid #dbe4f0;border-radius:18px;background:linear-gradient(135deg,#f8fbff,#fff);display:grid;gap:18px}
 .local-collection-panel h2{margin:5px 0;color:#102b67;font-size:20px}.local-collection-panel p{margin:0;color:#64748b}
-.local-collection-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.local-collection-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
 .local-collection-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#334155}
-.local-collection-form input,.local-collection-form select{width:100%;min-width:0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white}
+.local-collection-form input,.local-collection-form select,.local-collection-form textarea{width:100%;min-width:0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white}
+.local-collection-form .wide-field{grid-column:1/-1}
 .local-collection-form button{grid-column:1/-1;justify-self:start}
-@media(max-width:760px){.local-collection-form{grid-template-columns:1fr 1fr}.local-collection-form button{width:100%}}
+.local-collection-panel>small{color:#64748b;line-height:1.5}
+@media(max-width:760px){.local-collection-form{grid-template-columns:1fr 1fr}.local-collection-form button,.local-collection-form .wide-field{width:100%;grid-column:1/-1}}
 @media(max-width:460px){.local-collection-form{grid-template-columns:1fr}}
 </style>
 {% endblock %}

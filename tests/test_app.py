@@ -659,3 +659,116 @@ def test_malipo_amount_units_follow_documented_currency_contract(monkeypatch):
     assert _malipo_is_sandbox()
     monkeypatch.setenv("MALIPO_API_KEY", "sk_live_example")
     assert not _malipo_is_sandbox()
+
+
+def test_local_membership_uses_full_electronic_form_and_persists_photo_signature_and_geo():
+    import base64, io, re, secrets
+    from PIL import Image
+    from app import db, MembershipApplication
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="test-secretariat"
+        sess["admin_role"]="secretariat"
+    page=client.get("/membres/adhesion-locale")
+    assert page.status_code==200
+    for field in (b"birth_place",b"civil_status",b"physical_address",b"federation",b"education_levels",b"signature-pad",b"member-photo"):
+        assert field in page.data
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    image=Image.new("RGB",(8,8),"white")
+    photo=io.BytesIO()
+    image.save(photo,format="PNG")
+    photo.seek(0)
+    signature="data:image/png;base64,"+base64.b64encode(b"signature-test").decode()
+    phone="+24381"+secrets.token_hex(4)[:7]
+    response=client.post("/membres/adhesion-locale",data={
+        "csrf_token":token,"last_name":"TestLocal","post_nom":"PUNA",
+        "first_name":"Adhesion","birth_place":"Kinshasa","birth_date":"1998-04-12",
+        "nationality":"Congolaise","civil_status":"Célibataire","province":"Kinshasa",
+        "capital":"Kinshasa","district":"Mont-Amba","commune":"Limete",
+        "physical_address":"7ème rue","phone":phone,"email":"",
+        "federation":"Fédération Kinshasa","category":"effectif",
+        "education_levels":["Secondaire","1er cycle"],"consent":"yes",
+        "signature_data":signature,"website_url":"",
+        "photo":(photo,"portrait.png","image/png")
+    },content_type="multipart/form-data")
+    assert response.status_code==302
+    assert "/membres" in response.headers["Location"]
+    with app.app_context():
+        member=MembershipApplication.query.filter_by(phone=phone).first()
+        assert member is not None
+        assert member.status=="pending"
+        assert member.birth_place=="Kinshasa"
+        assert member.civil_status=="Célibataire"
+        assert member.territory=="District Mont-Amba · Commune Limete"
+        assert member.physical_address=="7ème rue"
+        assert member.federation=="Fédération Kinshasa"
+        assert member.education_levels=="Secondaire, 1er cycle"
+        assert member.signature_data==signature
+        assert member.photo_data and member.photo_mimetype=="image/jpeg"
+
+
+def test_local_cash_register_accepts_nonmembers_member_dues_and_expenses():
+    import re, secrets
+    from app import db, FinanceEntry, MembershipApplication, ContributionRequest
+    client=app.test_client()
+    with app.app_context():
+        suffix=secrets.token_hex(4).upper()
+        member=MembershipApplication(reference="PUNA-"+suffix,first_name="Membre",
+            last_name="Test",email="",phone="+243811111111",province="Kinshasa",
+            city="Limete",category="effectif",consent=True,status="approved",
+            member_number="PUNA-M-"+suffix)
+        db.session.add(member); db.session.commit()
+        member_ref=member.reference
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="test-finances"
+        sess["admin_role"]="finances"
+    page=client.get("/finances/cotisations")
+    assert page.status_code==200
+    assert b"Non membre / tiers" in page.data and b"Honoraires d’avocat" in page.data
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    response=client.post("/finances/cotisations/locale",data={
+        "csrf_token":token,"entry_type":"income","member_reference":"",
+        "counterparty_name":"Donateur externe","payment_nature":"don","custom_nature":"",
+        "amount":"25.00","currency":"USD","payment_method":"cash",
+        "payment_reference":"CAISSE-DON-001","description":"Contribution volontaire"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        donation=FinanceEntry.query.filter_by(reference="CAISSE-DON-001").first()
+        assert donation is not None and donation.entry_type=="income"
+        assert donation.category=="Don / contribution volontaire"
+        assert donation.counterparty_name=="Donateur externe"
+        assert donation.member_reference is None
+
+    response=client.post("/finances/cotisations/locale",data={
+        "csrf_token":token,"entry_type":"expense","member_reference":"",
+        "counterparty_name":"Maître Kabeya","payment_nature":"honoraires_avocat","custom_nature":"",
+        "amount":"100.00","currency":"USD","payment_method":"bank",
+        "payment_reference":"BANQUE-AVOCAT-001","description":"Honoraires pour consultation juridique"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        expense=FinanceEntry.query.filter_by(reference="BANQUE-AVOCAT-001").first()
+        assert expense is not None and expense.entry_type=="expense"
+        assert expense.category=="Honoraires d’avocat"
+        assert expense.counterparty_name=="Maître Kabeya"
+        assert expense.payment_method=="bank"
+
+    response=client.post("/finances/cotisations/locale",data={
+        "csrf_token":token,"entry_type":"income","member_reference":member_ref,
+        "counterparty_name":"","payment_nature":"cotisation","custom_nature":"",
+        "amount":"10.00","currency":"USD","payment_method":"cash",
+        "payment_reference":"CAISSE-COT-001","description":"Cotisation annuelle"
+    })
+    assert response.status_code==302
+    assert "/finances/cotisations/" in response.headers["Location"]
+    with app.app_context():
+        contribution=ContributionRequest.query.filter_by(member_reference=member_ref).first()
+        assert contribution is not None and contribution.status=="confirmed"
+        entry=FinanceEntry.query.filter_by(reference="COTISATION-"+contribution.reference).first()
+        assert entry is not None and entry.member_reference==member_ref
+        assert entry.payment_method=="cash"
+
+

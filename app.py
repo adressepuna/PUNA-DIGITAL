@@ -421,6 +421,9 @@ class FinanceEntry(db.Model):
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
     voided_at=db.Column(db.DateTime(timezone=True),nullable=True)
     void_reason=db.Column(db.String(500),nullable=True)
+    member_reference=db.Column(db.String(24),nullable=True)
+    counterparty_name=db.Column(db.String(180),nullable=True)
+    payment_method=db.Column(db.String(32),nullable=True)
 
 class AuditLog(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -430,6 +433,33 @@ class AuditLog(db.Model):
     entity_id=db.Column(db.String(40))
     detail=db.Column(db.String(500))
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
+FINANCE_NATURES = [
+    ("cotisation", "Cotisation de membre"),
+    ("frais_carte", "Frais de carte de membre"),
+    ("don", "Don / contribution volontaire"),
+    ("adhesion", "Frais d’adhésion / dossier"),
+    ("honoraires_avocat", "Honoraires d’avocat"),
+    ("remuneration_agents", "Rémunération / paiement des agents"),
+    ("transport", "Transport / déplacement"),
+    ("communication", "Communication"),
+    ("logistique", "Logistique / organisation"),
+    ("fournitures", "Fournitures et consommables"),
+    ("loyer", "Loyer / location"),
+    ("mission", "Mission / per diem"),
+    ("entretien", "Entretien / maintenance"),
+    ("autre", "Autre nature (saisie libre)"),
+]
+FINANCE_PAYMENT_METHODS = [
+    ("cash", "Espèces / caisse"),
+    ("bank", "Virement / banque"),
+    ("mpesa", "M-Pesa"),
+    ("airtel_money", "Airtel Money"),
+    ("orange_money", "Orange Money"),
+    ("other", "Autre moyen"),
+]
+FINANCE_NATURE_LABELS = dict(FINANCE_NATURES)
 
 ADMIN_ROLES={
  "super_admin":"Administrateur général",
@@ -453,6 +483,12 @@ with app.app_context():
             conn.execute(text("ALTER TABLE finance_entry ADD COLUMN voided_at TIMESTAMP WITH TIME ZONE"))
         if "void_reason" not in finance_columns:
             conn.execute(text("ALTER TABLE finance_entry ADD COLUMN void_reason VARCHAR(500)"))
+        if "member_reference" not in finance_columns:
+            conn.execute(text("ALTER TABLE finance_entry ADD COLUMN member_reference VARCHAR(24)"))
+        if "counterparty_name" not in finance_columns:
+            conn.execute(text("ALTER TABLE finance_entry ADD COLUMN counterparty_name VARCHAR(180)"))
+        if "payment_method" not in finance_columns:
+            conn.execute(text("ALTER TABLE finance_entry ADD COLUMN payment_method VARCHAR(32)"))
     admin_columns={c["name"] for c in inspect(db.engine).get_columns("admin_user")}
     with db.engine.begin() as conn:
         if "must_change_password" not in admin_columns:
@@ -1043,7 +1079,12 @@ def manage_contributions():
             flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
     contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
-    return render_template("contributions_admin.html", contributions=contributions)
+    approved_members = MembershipApplication.query.filter_by(status="approved").order_by(
+        MembershipApplication.last_name.asc(), MembershipApplication.first_name.asc()).all()
+    return render_template("contributions_admin.html", contributions=contributions,
+        approved_members=approved_members, payment_natures=FINANCE_NATURES,
+        payment_methods=FINANCE_PAYMENT_METHODS)
+
 
 
 
@@ -1051,35 +1092,74 @@ def manage_contributions():
 @app.route("/finances/cotisations/locale", methods=["POST"])
 @role_required("super_admin","finances")
 def record_local_contribution():
+    kind=request.form.get("entry_type","income").strip().lower()
     member_ref=request.form.get("member_reference","").strip().upper()
+    counterparty=request.form.get("counterparty_name","").strip()[:180]
+    nature=request.form.get("payment_nature","").strip()
+    custom_nature=request.form.get("custom_nature","").strip()[:100]
+    category=custom_nature if nature=="autre" else FINANCE_NATURE_LABELS.get(nature,"")
     currency=request.form.get("currency","").strip().upper()
+    method=request.form.get("payment_method","").strip().lower()
     payment_ref=request.form.get("payment_reference","").strip()[:120]
+    description=request.form.get("description","").strip()[:500]
     try:
-        amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
+        amount=Decimal(request.form.get("amount","0").replace(",","." )).quantize(Decimal("0.01"))
     except (InvalidOperation,TypeError):
         amount=Decimal("0")
-    member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
-    if not member or not amount.is_finite() or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"CDF","USD"} or not payment_ref:
-        flash("Vérifiez le membre, le montant, la devise et la référence de paiement/caisse.", "error")
+    member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first() if member_ref else None
+    errors=[]
+    if kind not in {"income","expense"}: errors.append("Choisissez une recette ou une dépense.")
+    if member_ref and not member: errors.append("Le membre sélectionné est introuvable ou son adhésion n’est pas validée.")
+    if nature not in FINANCE_NATURE_LABELS: errors.append("Sélectionnez une nature de paiement valide.")
+    if nature=="autre" and not custom_nature: errors.append("Précisez la nature de paiement dans le champ libre.")
+    if not amount.is_finite() or amount<=0 or amount>Decimal("9999999999.99"): errors.append("Le montant doit être positif et valide.")
+    if currency not in {"CDF","USD"}: errors.append("Choisissez une devise valide.")
+    if method not in {value for value,_ in FINANCE_PAYMENT_METHODS}: errors.append("Choisissez un moyen de paiement valide.")
+    if not member and not counterparty: errors.append("Indiquez le nom du payeur ou du bénéficiaire non membre.")
+    if errors:
+        for message in errors: flash(message,"error")
         return redirect(url_for("manage_contributions"))
-    ref="PAY-"+secrets.token_hex(5).upper()
-    contribution=ContributionRequest(reference=ref,member_reference=member.reference,amount=amount,
-        currency=currency,method="local_cash",payer_phone=member.phone,status="confirmed",
-        provider_transaction=payment_ref)
-    db.session.add(contribution)
-    db.session.flush()
-    entry=FinanceEntry(entry_type="income",category="Cotisation membre",
-        description=f"Cotisation locale encaissée pour {member.last_name} {member.first_name}",
-        amount=amount,currency=currency,reference=f"COTISATION-{ref}")
+    if member and not counterparty:
+        counterparty=(member.last_name+" "+(member.post_nom or "")+" "+member.first_name).strip()[:180]
+    if not payment_ref:
+        payment_ref="CAISSE-"+datetime.now(timezone.utc).strftime("%Y%m%d")+"-"+secrets.token_hex(3).upper()
+    if not description:
+        description=f"{category} · {counterparty}"
+    # Une cotisation d’un membre validé reste visible dans son espace et donne lieu
+    # à un reçu officiel. Les tiers et les autres natures passent au grand livre.
+    if kind=="income" and nature=="cotisation" and member:
+        ref="PAY-"+secrets.token_hex(5).upper()
+        method_name={"cash":"local_cash","bank":"bank","mpesa":"mpesa",
+            "airtel_money":"airtel_money","orange_money":"orange_money","other":"other"}[method]
+        contribution=ContributionRequest(reference=ref,member_reference=member.reference,
+            amount=amount,currency=currency,method=method_name,payer_phone=member.phone,
+            status="confirmed",provider_transaction=payment_ref)
+        db.session.add(contribution)
+        db.session.flush()
+        entry=FinanceEntry(entry_type="income",category="Cotisation membre",
+            description=description,amount=amount,currency=currency,
+            reference=f"COTISATION-{ref}",member_reference=member.reference,
+            counterparty_name=counterparty,payment_method=method)
+        db.session.add(entry)
+        _audit("encaissement local cotisation","cotisation",contribution.id,
+            f"{ref} · {amount} {currency} · {payment_ref}")
+        _notify_member(member.reference,"Cotisation enregistrée",
+            f"Votre cotisation {ref} a été enregistrée par le service financier.",
+            "cotisation","/espace-membre#cotisations")
+        db.session.commit()
+        flash("Cotisation du membre enregistrée en recettes. Le reçu PUNA est prêt à imprimer.","success")
+        return redirect(url_for("contribution_receipt",contribution_id=contribution.id,format="a4"))
+    entry=FinanceEntry(entry_type=kind,category=category,description=description,
+        amount=amount,currency=currency,reference=payment_ref,
+        member_reference=member.reference if member else None,
+        counterparty_name=counterparty,payment_method=method)
     db.session.add(entry)
-    _audit("encaissement local cotisation","cotisation",contribution.id,
-        f"{ref} · {amount} {currency} · {payment_ref}")
-    _notify_member(member.reference,"Cotisation enregistrée",
-        f"Votre cotisation {ref} a été enregistrée par le service financier.",
-        "cotisation","/espace-membre#cotisations")
+    db.session.flush()
+    _audit("enregistrement financier local",kind,entry.id,
+        f"{category} · {counterparty} · {amount} {currency} · {payment_ref}")
     db.session.commit()
-    flash("Encaissement local enregistré. Le reçu PUNA est prêt à imprimer.", "success")
-    return redirect(url_for("contribution_receipt", contribution_id=contribution.id, format="a4"))
+    flash(("Recette" if kind=="income" else "Dépense")+" locale enregistrée dans la comptabilité.","success")
+    return redirect(url_for("finances_module"))
 
 
 @app.route("/finances/cotisations/<int:contribution_id>/recu")
@@ -1681,8 +1761,8 @@ def _verify_turnstile(token):
         return False
 
 
-@app.route("/adhesion", methods=["GET","POST"])
-def adhesion():
+
+def _membership_submission(local_mode=False):
     data={}
     if request.method=="POST":
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
@@ -1692,14 +1772,20 @@ def adhesion():
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
-        if request.form.get("website_url","").strip(): errors.append("La demande n’a pas pu être vérifiée.")
-        if not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()): errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
+        if request.form.get("website_url","").strip():
+            errors.append("La demande n’a pas pu être vérifiée.")
+        # Le contrôle anti-robot est réservé au formulaire public. L’agent authentifié
+        # conserve les mêmes validations métier et les mêmes pièces obligatoires.
+        if not local_mode and not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()):
+            errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
         required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
         if data.get("province") == "Kinshasa":
-            if not data.get("district") or not data.get("commune"): errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
+            if not data.get("district") or not data.get("commune"):
+                errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
         elif not data.get("territory"):
             errors.append("Sélectionnez le territoire de votre province.")
-        if any(not data[k] for k in required): errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
+        if any(not data[k] for k in required):
+            errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
             with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
                 geo=json.load(geo_file)
@@ -1713,22 +1799,24 @@ def adhesion():
             else:
                 territory_ref=next((t for t in province_ref["territories"] if t["name"]==data["territory"]),None)
                 if not territory_ref:
-                    errors.append("Le territoire sélectionné ne correspond pas à la province.")
+                    errors.append("Le territoire ne correspond pas à la province.")
                 elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
                     errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
         except (OSError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
-        requested_category=request.form.get("category","effectif").strip().lower()
+        requested_category=data["category"]
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
-        if requested_category == "effectif":
+        if requested_category=="effectif":
             try:
                 born=date.fromisoformat(data["birth_date"])
                 today=date.today()
                 age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
-                if age < 18: errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
-                if born > today: errors.append("La date de naissance ne peut pas être dans le futur.")
+                if age<18:
+                    errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
+                if born>today:
+                    errors.append("La date de naissance ne peut pas être dans le futur.")
             except ValueError:
                 errors.append("La date de naissance est invalide.")
             if data["nationality"].strip().lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"}:
@@ -1741,17 +1829,22 @@ def adhesion():
         ).first()
         if duplicate:
             errors.append("Une demande similaire existe déjà. Utilisez la référence de suivi ou contactez le secrétariat.")
-        if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]): errors.append("L’adresse e-mail n’est pas valide.")
-        if not education: errors.append("Sélectionnez au moins un niveau d’études.")
-        if request.form.get("consent")!="yes": errors.append("La déclaration et le consentement doivent être acceptés.")
-        if not signature.startswith("data:image/png;base64,"): errors.append("La signature manuscrite électronique est obligatoire.")
+        if data["email"] and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",data["email"]):
+            errors.append("L’adresse e-mail n’est pas valide.")
+        if not education:
+            errors.append("Sélectionnez au moins un niveau d’études.")
+        if request.form.get("consent")!="yes":
+            errors.append("La déclaration et le consentement doivent être acceptés.")
+        if not signature.startswith("data:image/png;base64,"):
+            errors.append("La signature manuscrite électronique est obligatoire.")
         try:
             signature_bytes=base64.b64decode(signature.split(",",1)[1],validate=True)
-            if len(signature_bytes)>300_000: errors.append("La signature dépasse la taille autorisée.")
+            if not signature_bytes or len(signature_bytes)>300_000:
+                errors.append("La signature dépasse la taille autorisée ou est vide.")
         except Exception:
-            signature_bytes=b""
             errors.append("La signature électronique est invalide.")
-        photo_bytes=None; photo_type=None
+        photo_bytes=None
+        photo_type=None
         if not photo or not photo.filename:
             errors.append("La photo d’identité est obligatoire.")
         else:
@@ -1774,23 +1867,45 @@ def adhesion():
                     photo_bytes=None
                     errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
-            for error in errors: flash(error,"error")
-            return render_template("adhesion.html",data=data,selected_education=education,turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY","")),400
+            for error in errors:
+                flash(error,"error")
+            return render_template("adhesion.html",data=data,selected_education=education,
+                turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
-          reference=ref, first_name=data["first_name"], last_name=data["last_name"],
-          email=data["email"] or "", phone=data["phone"],
-          province=data["province"], city=data["commune"] or data["territory"] or data["capital"], category=requested_category, nationality=data["nationality"], consent=True,
-          post_nom=data["post_nom"], birth_place=data["birth_place"], birth_date=data["birth_date"],
-          civil_status=data["civil_status"], territory=(("District "+data["district"]+" · Commune "+data["commune"]) if data["province"]=="Kinshasa" else data["territory"]), physical_address=data["physical_address"],
-          education_levels=", ".join(education), federation=data["federation"],
-          engagement_quality=data["engagement_quality"], signature_data=signature,
-          photo_data=photo_bytes, photo_mimetype=photo_type
+            reference=ref,first_name=data["first_name"],last_name=data["last_name"],
+            email=data["email"] or "",phone=data["phone"],province=data["province"],
+            city=data["commune"] or data["territory"] or data["capital"],
+            category=requested_category,nationality=data["nationality"],consent=True,
+            post_nom=data["post_nom"],birth_place=data["birth_place"],birth_date=data["birth_date"],
+            civil_status=data["civil_status"],territory=(("District "+data["district"]+" · Commune "+data["commune"])
+                if data["province"]=="Kinshasa" else data["territory"]),
+            physical_address=data["physical_address"],education_levels=", ".join(education),
+            federation=data["federation"],engagement_quality=data["engagement_quality"],
+            signature_data=signature,photo_data=photo_bytes,photo_mimetype=photo_type
         )
-        db.session.add(application); db.session.commit()
-        email_sent = _send_membership_document(application, "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION", "PUNA DIGITAL - Réception de votre demande d’adhésion", f"Fiche-adhesion-{ref}.pdf")
+        db.session.add(application)
+        db.session.flush()
+        if local_mode:
+            _audit("enregistrement local adhésion","adhésion",application.id,
+                f"{application.reference} · {application.last_name} {application.first_name}")
+        db.session.commit()
+        email_sent=_send_membership_document(application,
+            "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION",
+            "PUNA DIGITAL - Réception de votre demande d’adhésion",
+            f"Fiche-adhesion-{ref}.pdf")
+        if local_mode:
+            flash("Dossier local enregistré avec la fiche complète, la photo et la signature. Il est en attente de validation du Secrétariat.", "success")
+            return redirect(url_for("gestion_membres"))
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
-    return render_template("adhesion.html",data=data,selected_education=[],turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""))
+    return render_template("adhesion.html",data=data,selected_education=[],
+        turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode)
+
+
+@app.route("/adhesion", methods=["GET","POST"])
+def adhesion():
+    return _membership_submission(local_mode=False)
+
 
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
@@ -1847,51 +1962,11 @@ def suivi_demande():
     return render_template("tracking.html",application=application)
 
 
+
 @app.route("/membres/adhesion-locale", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def local_membership():
-    if request.method=="POST":
-        first=request.form.get("first_name","").strip()[:100]
-        last=request.form.get("last_name","").strip()[:120]
-        post_nom=request.form.get("post_nom","").strip()[:120]
-        phone=request.form.get("phone","").strip()[:40]
-        province=request.form.get("province","").strip()[:100]
-        city=request.form.get("city","").strip()[:100]
-        category=request.form.get("category","effectif").strip().lower()
-        email=request.form.get("email","").strip()[:180]
-        birth_date=request.form.get("birth_date","").strip()
-        nationality=request.form.get("nationality","").strip()
-        if not all((first,last,phone,province,city,birth_date,nationality)) or category not in {"effectif","sympathisant"}:
-            flash("Complétez les champs obligatoires, y compris la date de naissance et la nationalité.", "error")
-            return render_template("local_membership.html"),400
-        try:
-            born=date.fromisoformat(birth_date)
-            today=date.today()
-            age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
-            if born>today or (category=="effectif" and (age<18 or nationality.lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"})):
-                raise ValueError
-        except ValueError:
-            flash("Vérifiez la date de naissance et les conditions de la catégorie membre effectif.", "error")
-            return render_template("local_membership.html"),400
-        duplicate=MembershipApplication.query.filter(
-            db.func.lower(MembershipApplication.first_name)==first.lower(),
-            db.func.lower(MembershipApplication.last_name)==last.lower(),
-            MembershipApplication.phone==phone).first()
-        if duplicate:
-            flash("Un dossier similaire existe déjà pour ce nom et ce numéro. Vérifiez le dossier existant.", "error")
-            return render_template("local_membership.html"),409
-        member=MembershipApplication(reference="PUNA-"+secrets.token_hex(5).upper(),
-            first_name=first,last_name=last,post_nom=post_nom,email=email,phone=phone,
-            province=province,city=city,category=category,nationality=nationality,birth_date=birth_date,consent=True,
-            physical_address=city,status="pending")
-        db.session.add(member)
-        db.session.flush()
-        _audit("enregistrement local adhésion","adhésion",member.id,
-            f"{member.reference} · {member.last_name} {member.first_name}")
-        db.session.commit()
-        flash("Dossier local enregistré. Il est transmis au circuit de validation du Secrétariat ; la carte définitive sera disponible après approbation.", "success")
-        return redirect(url_for("gestion_membres"))
-    return render_template("local_membership.html")
+    return _membership_submission(local_mode=True)
 
 
 @app.route("/membres", methods=["GET","POST"])
@@ -2538,32 +2613,65 @@ def download_public_document(document_id):
     from flask import Response
     return Response(item.file_data,mimetype=item.mimetype,headers={"Content-Disposition":f'inline; filename="{item.filename}"',"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
 
+
 @app.route("/finances",methods=["GET","POST"])
 @admin_required
 def finances_module():
     if not _module_access("finances"): abort(403)
     if request.method=="POST":
-        kind=request.form.get("entry_type","")
-        try: amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
-        except (InvalidOperation,TypeError): amount=Decimal("0")
-        if kind not in {"income","expense"} or amount<=0 or request.form.get("currency") not in {"CDF","USD"}:
-            flash("Type, montant positif et devise valide obligatoires.","error")
+        kind=request.form.get("entry_type","").strip().lower()
+        nature=request.form.get("category","").strip()
+        custom_nature=request.form.get("custom_category","").strip()[:100]
+        category=custom_nature if nature=="autre" else FINANCE_NATURE_LABELS.get(nature,nature)
+        member_ref=request.form.get("member_reference","").strip().upper()
+        member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first() if member_ref else None
+        counterparty=request.form.get("counterparty_name","").strip()[:180]
+        method=request.form.get("payment_method","").strip().lower()
+        description=request.form.get("description","").strip()[:500]
+        try:
+            amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
+        except (InvalidOperation,TypeError):
+            amount=Decimal("0")
+        errors=[]
+        if kind not in {"income","expense"}: errors.append("Choisissez une recette ou une dépense.")
+        if nature not in FINANCE_NATURE_LABELS: errors.append("Choisissez une nature comptable valide.")
+        if nature=="autre" and not custom_nature: errors.append("Précisez la nature dans le champ libre.")
+        if member_ref and not member: errors.append("Le membre sélectionné n’est pas validé ou n’existe pas.")
+        if not amount.is_finite() or amount<=0: errors.append("Le montant doit être strictement positif.")
+        if request.form.get("currency") not in {"CDF","USD"}: errors.append("Choisissez une devise valide.")
+        if method not in {value for value,_ in FINANCE_PAYMENT_METHODS}: errors.append("Choisissez un moyen de paiement valide.")
+        if not description: errors.append("La description de l’opération est obligatoire.")
+        if kind=="expense" and not member and not counterparty: errors.append("Indiquez le bénéficiaire de la dépense.")
+        if errors:
+            for message in errors: flash(message,"error")
         else:
-            item=FinanceEntry(entry_type=kind,category=request.form.get("category","Autre")[:100],
-                description=request.form.get("description","").strip()[:500],amount=amount,currency=request.form.get("currency"),
-                reference=request.form.get("reference","").strip()[:100])
-            db.session.add(item); db.session.flush(); _audit("enregistrement financier",kind,item.id,str(amount)); db.session.commit()
-            flash("Opération enregistrée. Elle ne remplace pas une preuve bancaire ou mobile money.","success")
+            if member and not counterparty:
+                counterparty=(member.last_name+" "+(member.post_nom or "")+" "+member.first_name).strip()[:180]
+            item=FinanceEntry(entry_type=kind,category=category[:100],description=description,
+                amount=amount,currency=request.form.get("currency"),
+                reference=request.form.get("reference","").strip()[:100] or None,
+                member_reference=member.reference if member else None,
+                counterparty_name=counterparty or None,payment_method=method)
+            db.session.add(item)
+            db.session.flush()
+            _audit("enregistrement financier",kind,item.id,f"{category} · {amount} {item.currency}")
+            db.session.commit()
+            flash("Opération enregistrée dans le registre comptable.","success")
         return redirect(url_for("finances_module"))
     entries=FinanceEntry.query.order_by(FinanceEntry.occurred_at.desc()).limit(300).all()
     totals={}
     for currency in ("CDF","USD"):
-        totals[currency]={
-          "income":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar(),
-          "expense":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar()
-        }
+        income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar()
+        expense=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar()
+        totals[currency]={"income":income,"expense":expense,"balance":income-expense}
     contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
-    return render_template("module.html",module="finances",title="Finances & trésorerie",description="Registre des recettes et dépenses, distinct des paiements en attente de confirmation.",entries=entries,totals=totals,contributions=contributions)
+    approved_members=MembershipApplication.query.filter_by(status="approved").order_by(
+        MembershipApplication.last_name.asc(),MembershipApplication.first_name.asc()).all()
+    return render_template("module.html",module="finances",title="Finances & trésorerie",
+        description="Comptabilité des recettes, dépenses et cotisations, avec rattachement facultatif aux membres.",
+        entries=entries,totals=totals,contributions=contributions,
+        approved_members=approved_members,payment_natures=FINANCE_NATURES,
+        payment_methods=FINANCE_PAYMENT_METHODS)
 
 
 @app.route("/finances/operation/<int:entry_id>/modifier",methods=["POST"])
@@ -2589,6 +2697,14 @@ def edit_finance_entry(entry_id):
     item.entry_type=kind; item.amount=amount; item.currency=currency
     item.category=category[:100]; item.description=description[:500]
     item.reference=form.get("reference","").strip()[:100] or None
+    member_ref=form.get("member_reference","").strip().upper()
+    member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first() if member_ref else None
+    if member_ref and not member:
+        flash("Le membre sélectionné n’est pas validé ou n’existe pas.", "error")
+        return redirect(url_for("finances_module"))
+    item.member_reference=member.reference if member else None
+    item.counterparty_name=form.get("counterparty_name","").strip()[:180] or None
+    item.payment_method=form.get("payment_method","").strip()[:32] or None
     _audit("modification écriture financière", "finance", item.id, item.reference or item.description)
     db.session.commit()
     flash("Écriture financière mise à jour.","success")

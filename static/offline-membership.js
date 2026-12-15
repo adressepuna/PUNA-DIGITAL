@@ -1,6 +1,7 @@
 (() => {
   const form = document.getElementById('puna-membership-form');
   if (!form || !('indexedDB' in window) || !crypto.subtle) return;
+  const syncUrl = form.dataset.syncUrl || '/adhesion';
   const dbName = 'puna-membership-v1';
   const openDb = () => new Promise((resolve, reject) => {
     const req = indexedDB.open(dbName, 1);
@@ -78,7 +79,7 @@
     try {
       for (const record of records) {
         const fields = await decryptObject(record, passphrase);
-        const fresh = await fetch('/adhesion', {credentials:'same-origin',cache:'no-store'});
+        const fresh = await fetch(syncUrl, {credentials:'same-origin',cache:'no-store'});
         if (!fresh.ok) throw new Error('Impossible de renouveler le jeton de sécurité.');
         const html = await fresh.text();
         const parsed = new DOMParser().parseFromString(html,'text/html');
@@ -92,8 +93,8 @@
         body.set('csrf_token',csrf);
         const blob = await (await fetch(fields.photo_data_url)).blob();
         body.set('photo',new File([blob],'portrait-adhesion.jpg',{type:blob.type || 'image/jpeg'}));
-        const response = await fetch('/adhesion',{method:'POST',body,credentials:'same-origin',redirect:'follow'});
-        if (!response.ok || !response.url.includes('/adhesion')) throw new Error('La demande n’a pas été acceptée. Elle reste chiffrée sur cet appareil.');
+        const response = await fetch(syncUrl,{method:'POST',body,credentials:'same-origin',redirect:'follow'});
+        if (!response.ok || !response.url.includes(syncUrl)) throw new Error('La demande n’a pas été acceptée. Elle reste chiffrée sur cet appareil.');
         await store('readwrite','delete',record.id);
       }
       alert('Synchronisation terminée. Vérifiez les références de dépôt affichées pour chaque demande.');

@@ -1,15 +1,16 @@
-{% extends "base_public.html" %}
+{% extends "base.html" if local_mode else "base_public.html" %}
 {% block title %}Adhésion électronique · PUNA{% endblock %}
 {% block content %}
 <section class="public-section form-page puna-membership puna-electronic">
   <header class="puna-form-brand">
     <img src="{{ url_for('static', filename='puna-logo.jpg') }}" alt="Logo officiel du Parti de l’Unité Nationale">
     <div class="puna-form-overline">PARTI DE L’UNITÉ NATIONALE</div>
-    <h1>Adhésion électronique</h1>
-    <p>Formulaire officiel de demande d’adhésion · Secrétariat général</p>
+    <h1>{{ "Nouvelle adhésion locale" if local_mode else "Adhésion électronique" }}</h1>
+    <p>{{ "Fiche officielle identique au formulaire public. L’agent enregistre la demande pour validation du Secrétariat." if local_mode else "Formulaire officiel de demande d’adhésion · Secrétariat général" }}</p>
+    {% if local_mode %}<a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a>{% endif %}
   </header>
   {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
-  <form method="post" enctype="multipart/form-data" class="public-form premium-form puna-electronic-form" id="puna-membership-form">
+  <form method="post" enctype="multipart/form-data" class="public-form premium-form puna-electronic-form" id="puna-membership-form" data-sync-url="{{ url_for('local_membership') if local_mode else url_for('adhesion') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="puna-form-section">
       <div class="puna-form-section-title"><span>01</span><div><h2>Identification personnelle</h2><p>Renseignez vos informations essentielles.</p></div></div>
@@ -59,9 +60,13 @@
         <input type="hidden" name="signature_data" id="signature-data"><div class="signature-foot"><span>Signature électronique</span><span id="signature-status">En attente</span></div>
       </div>
       <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
-      {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">La vérification anti-robot doit être configurée par le Secrétariat technique avant toute adhésion en production.</p>{% endif %}
+      {% if not local_mode %}
+        {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">La vérification anti-robot doit être configurée par le Secrétariat technique avant toute adhésion en production.</p>{% endif %}
+      {% else %}
+        <div class="payment-disclaimer"><b>Enregistrement présentiel</b><p>La demande suit le même contrôle d’identité, de majorité, de rattachement géographique, de photo et de signature que le formulaire public. Elle sera soumise à validation avant l’attribution du numéro et de la carte définitive.</p></div>
+      {% endif %}
     </div>
-    <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">Transmettre ma demande <span>→</span></button></div>
+    <div class="puna-submit-area"><p>Les champs marqués d’un astérisque sont obligatoires. La demande sera examinée par le Secrétariat général ; sa transmission ne vaut pas admission automatique.</p><button class="btn-gold" type="submit">{{ "Enregistrer le dossier local" if local_mode else "Transmettre ma demande" }} <span>→</span></button></div>
   </form>
 </section>
 <style>
