@@ -561,3 +561,29 @@ form:not(.logout-form) .form-row,form:not(.logout-form) .form-grid{min-width:0}
   body>.public-nav.open{z-index:4099!important}
   body>.public-nav .public-nav-heading,body>.public-nav a{filter:none!important}
 }
+
+/* Correctif final menu mobile : le tiroir reste au-dessus du voile */
+@media (max-width: 1000px) {
+  body > nav#public-navigation.public-nav.open {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    width: min(88vw, 370px) !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    z-index: 2147483001 !important;
+    transform: translate3d(0, 0, 0) !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    background: linear-gradient(165deg, #061e6e 0%, #0b329e 58%, #071b57 100%) !important;
+    color: #fff !important;
+  }
+  body > button.public-menu-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483000 !important;
+  }
+}
