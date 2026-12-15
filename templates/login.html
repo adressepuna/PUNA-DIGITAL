@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#082d91"><title>Connexion sécurisée · PUNA DIGITAL</title>
+<html lang="{{ current_language|default('fr') }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#082d91"><title>{{ tr('Connexion sécurisée') }} · PUNA DIGITAL</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=1">
-</head>
-<body class="login-page"><main class="login-shell"><section class="login-visual">
+<style>.login-language{position:absolute;top:18px;right:18px;z-index:5}</style></head>
+<body class="login-page"><label class="language-switch login-language"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent('/connexion')">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label><main class="login-shell"><section class="login-visual">
 <a class="login-brand" href="/"><img src="{{ url_for('brand_logo', key='login') }}" alt="Logo PUNA"><span><b>PUNA</b><small>PARTI DE L’UNITÉ NATIONALE</small></span></a>
-<div class="login-visual-copy"><span class="login-kicker">PLATEFORME INSTITUTIONNELLE</span><h1>La gestion du PUNA,<br><em>en toute confiance.</em></h1><p>Un environnement numérique dédié aux personnes dûment habilitées pour administrer les activités et les ressources de la plateforme.</p></div>
+<div class="login-visual-copy"><span class="login-kicker">{{ tr('PLATEFORME INSTITUTIONNELLE') }}</span><h1>{{ tr('La gestion du PUNA,') }}<br><em>{{ tr('en toute confiance.') }}</em></h1><p>Un environnement numérique dédié aux personnes dûment habilitées pour administrer les activités et les ressources de la plateforme.</p></div>
 <div class="login-visual-foot">RÉPUBLIQUE DÉMOCRATIQUE DU CONGO <span>•</span> PUNA DIGITAL</div></section>
-<section class="login-panel"><div class="login-panel-inner"><div class="login-overline">ACCÈS ADMINISTRATEUR</div><h2>Bienvenue</h2><p class="login-intro">Connectez-vous pour accéder à votre espace de gestion sécurisé.</p>
+<section class="login-panel"><div class="login-panel-inner"><div class="login-overline">{{ tr('ACCÈS ADMINISTRATEUR') }}</div><h2>{{ tr('Bienvenue') }}</h2><p class="login-intro">{{ tr('Connectez-vous pour accéder à votre espace de gestion sécurisé.') }}</p>
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="login-alerts" role="alert">{% for category, message in messages %}<div class="login-alert {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
 {% if setup_missing %}<div class="login-setup-warning"><b>Configuration requise</b><p>L’accès administrateur n’est pas configuré. Définissez ADMIN_USERNAME et ADMIN_PASSWORD_HASH dans les variables secrètes du serveur.</p></div>{% endif %}
 <form method="post" action="{{ url_for('admin_login') }}" class="login-form" autocomplete="on"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.args.get('next','') }}">
-<label for="username">Identifiant administrateur</label><div class="login-input-wrap"><span>◎</span><input id="username" name="username" type="text" autocomplete="username" placeholder="Votre identifiant" required autofocus></div>
-<label for="password">Mot de passe</label><div class="login-input-wrap"><span>⌑</span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required><button type="button" class="password-toggle" aria-label="Afficher le mot de passe">Afficher</button></div>
-<button class="login-submit" type="submit" {% if setup_missing %}disabled{% endif %}>Accéder à mon espace <span>→</span></button></form>
-<div class="login-security-note"><span>▣</span><p>Connexion privée. Les accès sont réservés aux administrateurs autorisés.</p></div><a class="login-back" href="/">← Retour au site institutionnel</a></div><footer class="public-footer">
+<label for="username">{{ tr('Identifiant administrateur') }}</label><div class="login-input-wrap"><span>◎</span><input id="username" name="username" type="text" autocomplete="username" placeholder="{{ tr('Votre identifiant') }}" required autofocus></div>
+<label for="password">{{ tr('Mot de passe') }}</label><div class="login-input-wrap"><span>⌑</span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="{{ tr('Votre mot de passe') }}" required><button type="button" class="password-toggle" aria-label="{{ tr('Afficher') }} le mot de passe">{{ tr('Afficher') }}</button></div>
+<button class="login-submit" type="submit" {% if setup_missing %}disabled{% endif %}>{{ tr('Accéder à mon espace') }} <span>→</span></button></form>
+<div class="login-security-note"><span>▣</span><p>{{ tr('Connexion privée. Les accès sont réservés aux administrateurs autorisés.') }}</p></div><a class="login-back" href="/">← {{ tr('Retour au site institutionnel') }}</a></div><footer class="public-footer">
   <div class="footer-inner">
     <a class="footer-brand public-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
       <img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
@@ -34,4 +34,4 @@
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/gestion">Administration</a></div>
   </div>
 </footer></section></main>
-<script>document.querySelector('.password-toggle')?.addEventListener('click',function(){const f=document.getElementById('password');const v=f.type==='password';f.type=v?'text':'password';this.textContent=v?'Masquer':'Afficher';this.setAttribute('aria-pressed',String(v));});</script></body></html>
+<script>document.querySelector('.password-toggle')?.addEventListener('click',function(){const f=document.getElementById('password');const v=f.type==='password';f.type=v?'text':'password';this.textContent=v?'{{ tr('Masquer') }}':'{{ tr('Afficher') }}';this.setAttribute('aria-pressed',String(v));});</script></body></html>
