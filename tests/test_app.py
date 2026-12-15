@@ -842,3 +842,28 @@ def test_organization_module_translates_statutory_structure_controls(monkeypatch
     assert b"Party territorial organization" in page.data
     assert b"Add an organizational unit" in page.data
     assert b"Provincial Executive Committee" in page.data
+
+
+def test_public_homepage_translates_all_primary_sections():
+    client = app.test_client()
+    client.get("/lang/en?next=/")
+    english = client.get("/")
+    assert english.status_code == 200
+    assert b"WHO ARE WE?" in english.data
+    assert b"RESPONSIBILITIES & REPRESENTATION" in english.data
+    assert b"OFFICIAL VIDEO AREA" in english.data
+    assert b"INSTITUTIONAL CALENDAR" in english.data
+    client.get("/lang/ln?next=/")
+    lingala = client.get("/")
+    assert lingala.status_code == 200
+    assert "TOZALI BANANI?".encode("utf-8") in lingala.data
+    assert "MANAKA YA PUNA".encode("utf-8") in lingala.data
+
+
+def test_member_login_and_password_security_pages_expose_language_selector():
+    client = app.test_client()
+    client.get("/lang/en?next=/")
+    member_login = client.get("/espace-membre/connexion")
+    assert member_login.status_code == 200
+    assert b"Access my account" in member_login.data
+    assert b"Choose language" in member_login.data
