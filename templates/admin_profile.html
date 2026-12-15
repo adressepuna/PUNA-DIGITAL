@@ -4,8 +4,8 @@
 <div class="profile-page">
   <header class="profile-page-heading">
     <span class="control-eyebrow">ESPACE PERSONNEL</span>
-    <h1>Mon profil</h1>
-    <p>Gérez vos informations personnelles et votre photo de compte.</p>
+    <h1>{{ tr('Mon profil') }}</h1>
+    <p>{{ tr('Gérez vos informations personnelles et votre photo de compte.') }}</p>
   </header>
   <section class="profile-editor">
     <div class="profile-editor-identity">
@@ -19,16 +19,16 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="profile-form-section"><span class="control-eyebrow">INFORMATIONS DU COMPTE</span>
         <div class="profile-form-grid">
-          <label>Nom complet<input name="display_name" value="{{ account.display_name or '' }}" maxlength="140" placeholder="Votre nom complet"></label>
-          <label>Identifiant<input name="username" value="{{ account.username }}" required minlength="4" maxlength="80"></label>
-          <label>Adresse e-mail<input type="email" name="email" value="{{ account.email or '' }}" maxlength="180" placeholder="nom@exemple.com"></label>
-          <label>Téléphone<input type="tel" name="phone" value="{{ account.phone or '' }}" maxlength="40" placeholder="+243 ..."></label>
+          <label>{{ tr('Nom complet') }}<input name="display_name" value="{{ account.display_name or '' }}" maxlength="140" placeholder="Votre nom complet"></label>
+          <label>{{ tr('Identifiant') }}<input name="username" value="{{ account.username }}" required minlength="4" maxlength="80"></label>
+          <label>{{ tr('Adresse e-mail') }}<input type="email" name="email" value="{{ account.email or '' }}" maxlength="180" placeholder="nom@exemple.com"></label>
+          <label>{{ tr('Téléphone') }}<input type="tel" name="phone" value="{{ account.phone or '' }}" maxlength="40" placeholder="+243 ..."></label>
         </div>
       </div>
       <div class="profile-form-section"><span class="control-eyebrow">PHOTO DE PROFIL</span>
-        <label class="profile-upload-zone"><span class="profile-upload-symbol">＋</span><span><b>Importer une photo</b><small>JPG, PNG ou WebP · La photo sera recadrée automatiquement.</small></span><input type="file" name="profile_photo" accept="image/png,image/jpeg,image/webp"></label>
+        <label class="profile-upload-zone"><span class="profile-upload-symbol">＋</span><span><b>{{ tr('Importer une photo') }}</b><small>JPG, PNG ou WebP · La photo sera recadrée automatiquement.</small></span><input type="file" name="profile_photo" accept="image/png,image/jpeg,image/webp"></label>
       </div>
-      <div class="profile-form-actions"><a href="{{ url_for('dashboard') }}" class="btn-quiet">Annuler</a><button type="submit" class="btn-primary">Enregistrer les modifications</button></div>
+      <div class="profile-form-actions"><a href="{{ url_for('dashboard') }}" class="btn-quiet">{{ tr('Annuler') }}</a><button type="submit" class="btn-primary">{{ tr('Enregistrer les modifications') }}</button></div>
     </form>
   </section>
 </div>
