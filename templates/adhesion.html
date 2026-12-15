@@ -27,6 +27,7 @@
       <aside class="puna-photo-card"><div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
         <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">{{ tr('Importer depuis la galerie') }}</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">{{ tr('Prendre une photo') }}</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" data-camera-capture="user" required hidden></div>
         <label class="puna-photo-zoom">{{ tr('Recadrer / zoomer') }}<input type="range" id="photo-zoom" min="1" max="3" step=".05" value="1" disabled></label>
+        <small class="puna-photo-pan-hint">{{ tr('Faites glisser la photo pour ajuster le cadrage.') }}</small>
         <small>Importation ou capture directe · JPG, PNG, WEBP · jusqu’à 10 Mo avant optimisation automatique.</small>
       </aside></div>
     </div>
