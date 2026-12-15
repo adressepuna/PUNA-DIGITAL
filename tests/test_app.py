@@ -31,6 +31,16 @@ def test_public_homepage_loads():
     assert b"PARTI DE L" in response.data
     assert b"RESTONS EN CONTACT" in response.data
 
+def test_membership_form_embeds_complete_geography_without_network_fetch():
+    client = app.test_client()
+    response = client.get("/adhesion")
+    assert response.status_code == 200
+    assert b'id="rdc-geo-data"' in response.data
+    assert b"Kinshasa" in response.data
+    assert b"Mongala" in response.data
+    assert b"Tshuapa" in response.data
+
+
 def test_dashboard_requires_login():
     client = app.test_client()
     response = client.get("/gestion")
