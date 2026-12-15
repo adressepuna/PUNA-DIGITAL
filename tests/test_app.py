@@ -354,6 +354,82 @@ def test_finance_role_can_confirm_contribution_once_with_transaction_reference()
         assert FinanceEntry.query.filter_by(reference="COTISATION-" + payment_ref).count() == 1
 
 
+def test_confirmed_contribution_receipts_render_in_both_formats():
+    import secrets
+    from app import db, MembershipApplication, ContributionRequest
+    suffix = secrets.token_hex(5).upper()
+    member_ref = "PUNA-" + suffix
+    payment_ref = "PAY-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=member_ref, first_name="Test", last_name="Recu",
+            email="", phone="+243000000002", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number="PUNA-M-" + suffix
+        )
+        db.session.add(member)
+        contribution = ContributionRequest(
+            reference=payment_ref, member_reference=member_ref,
+            amount=12500, currency="CDF", method="mpesa",
+            payer_phone="+243000000002", status="pending"
+        )
+        db.session.add(contribution)
+        db.session.commit()
+        contribution_id = contribution.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-finances-receipts"
+        sess["admin_role"] = "finances"
+
+    # Un paiement en attente ne doit jamais produire un reçu confirmé.
+    assert client.get(f"/finances/cotisations/{contribution_id}/recu?format=a4").status_code == 404
+    with app.app_context():
+        contribution = db.session.get(ContributionRequest, contribution_id)
+        contribution.status = "confirmed"
+        contribution.provider_transaction = "TX-" + suffix
+        db.session.commit()
+
+    a4 = client.get(f"/finances/cotisations/{contribution_id}/recu?format=a4")
+    thermal = client.get(f"/finances/cotisations/{contribution_id}/recu?format=thermal")
+    assert a4.status_code == 200
+    assert thermal.status_code == 200
+    assert b"COPIE SERVICE FINANCIER" in a4.data
+    assert b"COPIE DU MEMBRE" in a4.data
+    assert b"TX-" + suffix.encode() in a4.data
+    assert b"Imprimer" in thermal.data
+    assert b"12500 CDF" in thermal.data
+
+
+def test_approved_member_card_and_qr_are_available_to_secretariat():
+    import secrets
+    from app import db, MembershipApplication
+    suffix = secrets.token_hex(5).upper()
+    reference = "PUNA-" + suffix
+    with app.app_context():
+        member = MembershipApplication(
+            reference=reference, first_name="Test", last_name="Carte",
+            email="", phone="+243000000003", province="Kinshasa",
+            city="Kinshasa", category="effectif", consent=True,
+            status="approved", member_number="PUNA-M-" + suffix
+        )
+        db.session.add(member)
+        db.session.commit()
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"] = True
+        sess["admin_username"] = "test-secretariat-card"
+        sess["admin_role"] = "secretariat"
+    card = client.get(f"/membres/{reference}/carte")
+    qr = client.get(f"/membres/{reference}/qr.png")
+    assert card.status_code == 200
+    assert b"Carte de membre PUNA" in card.data
+    assert qr.status_code == 200
+    assert qr.mimetype == "image/png"
+
+
 def test_non_finance_admin_cannot_confirm_contributions():
     client = app.test_client()
     with client.session_transaction() as sess:
