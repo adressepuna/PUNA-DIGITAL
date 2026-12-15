@@ -782,3 +782,25 @@ def test_local_cash_register_accepts_nonmembers_member_dues_and_expenses():
         assert entry.payment_method=="cash"
 
 
+
+
+def test_language_switch_persists_and_translates_public_navigation():
+    client = app.test_client()
+    response = client.get("/lang/en?next=/")
+    assert response.status_code == 302
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'<html lang="en">' in page.data
+    assert b">The party</a>" in page.data
+    assert b">Membership</a>" in page.data
+
+
+def test_language_switch_supports_lingala_and_rejects_external_redirect():
+    client = app.test_client()
+    response = client.get("/lang/ln?next=https://example.com")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/"
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'<html lang="ln">' in page.data
+    assert "Etando ya nimero".encode("utf-8") in page.data
