@@ -342,6 +342,9 @@ class AdminUser(db.Model):
     active=db.Column(db.Boolean,nullable=False,default=True)
     must_change_password=db.Column(db.Boolean,nullable=False,default=False)
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    profile_photo_data=db.Column(db.LargeBinary)
+    profile_photo_mimetype=db.Column(db.String(80))
+    last_seen_at=db.Column(db.DateTime(timezone=True),nullable=True)
 
 class OrganizationalUnit(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -440,9 +443,15 @@ with app.app_context():
     db.session.commit()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
     admin_columns={c["name"] for c in inspect(db.engine).get_columns("admin_user")}
-    if "must_change_password" not in admin_columns:
-        with db.engine.begin() as conn:
+    with db.engine.begin() as conn:
+        if "must_change_password" not in admin_columns:
             conn.execute(text("ALTER TABLE admin_user ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE"))
+        if "profile_photo_data" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN profile_photo_data BYTEA' if db.engine.dialect.name=="postgresql" else 'ALTER TABLE admin_user ADD COLUMN profile_photo_data BLOB'))
+        if "profile_photo_mimetype" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN profile_photo_mimetype VARCHAR(80)'))
+        if "last_seen_at" not in admin_columns:
+            conn.execute(text('ALTER TABLE admin_user ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
     account_columns={c["name"] for c in inspect(db.engine).get_columns("member_account")}
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
@@ -481,6 +490,8 @@ def admin_required(view):
                 return redirect(url_for("admin_login"))
             session["admin_role"] = account.role
             session["admin_username"] = account.username
+            account.last_seen_at = datetime.now(timezone.utc)
+            db.session.commit()
             if account.must_change_password and request.endpoint != "admin_change_password":
                 return redirect(url_for("admin_change_password"))
         return view(*args, **kwargs)
@@ -592,6 +603,7 @@ def admin_login():
         session["admin_username"] = username
         session["admin_role"] = db_user.role
         session["admin_user_id"] = db_user.id
+        db_user.last_seen_at = datetime.now(timezone.utc)
         session.permanent = True
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
         db.session.commit()
@@ -636,6 +648,46 @@ def admin_change_password():
             return redirect(url_for("dashboard"))
     return render_template("admin_change_password.html",first_change=account.must_change_password)
 
+
+
+@app.route("/gestion/profil/photo", methods=["POST"])
+@admin_required
+def admin_profile_photo_upload():
+    account_id=session.get("admin_user_id")
+    account=db.session.get(AdminUser,account_id) if account_id else None
+    if not account: abort(403)
+    upload=request.files.get("profile_photo")
+    if not upload or not upload.filename:
+        flash("Choisissez une photo avant de valider.","error")
+        return redirect(request.referrer or url_for("dashboard"))
+    try:
+        image=Image.open(upload.stream)
+        image=ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((640,640))
+        output=BytesIO()
+        image.save(output,format="JPEG",quality=86,optimize=True)
+        account.profile_photo_data=output.getvalue()
+        account.profile_photo_mimetype="image/jpeg"
+        db.session.commit()
+        flash("Votre photo de profil a été mise à jour.","success")
+    except Exception:
+        db.session.rollback()
+        flash("Image non valide. Utilisez une photo JPG, PNG ou WebP.","error")
+    return redirect(request.referrer or url_for("dashboard"))
+
+
+@app.route("/gestion/profil/photo")
+@admin_required
+def admin_profile_photo():
+    account_id=session.get("admin_user_id")
+    account=db.session.get(AdminUser,account_id) if account_id else None
+    if not account or not account.profile_photo_data:
+        abort(404)
+    from flask import Response
+    response=Response(account.profile_photo_data,mimetype=account.profile_photo_mimetype or "image/jpeg")
+    response.headers["Cache-Control"]="no-store, private"
+    response.headers["Content-Disposition"]="inline; filename=photo-profil"
+    return response
 
 @app.route("/deconnexion", methods=["POST"])
 @admin_required
