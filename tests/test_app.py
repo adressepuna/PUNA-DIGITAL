@@ -882,3 +882,87 @@ def test_membership_form_submit_button_renders_translated_label():
     assert response.status_code == 200
     assert b"Transmettre ma demande" in response.data
     assert b"{{ tr('Transmettre ma demande') }}" not in response.data
+
+
+def test_admin_login_has_forgot_password_and_full_width_institutional_footer():
+    client = app.test_client()
+    response = client.get("/connexion")
+    assert response.status_code == 200
+    assert b"Mot de passe oubli" in response.data
+    assert b'class="login-topbar"' in response.data
+    assert b"</main><footer class=\"public-footer\">" in response.data
+
+
+def test_admin_password_recovery_uses_email_and_invalidates_reset_token(monkeypatch):
+    import re
+    import secrets
+    from urllib.parse import urlparse
+    from app import db, AdminUser
+    from werkzeug.security import check_password_hash, generate_password_hash
+
+    suffix = secrets.token_hex(5)
+    email = f"recovery-{suffix}@example.org"
+    with app.app_context():
+        account = AdminUser(
+            username=f"recovery-admin-{suffix}",
+            password_hash=generate_password_hash("Old-PUNA-Password-2026!"),
+            role="super_admin",
+            active=True,
+            email=email
+        )
+        db.session.add(account)
+        db.session.commit()
+        account_id = account.id
+
+    sent = {}
+    def capture_email(recipient, subject, message, attachment_name, attachment_bytes):
+        sent.update(recipient=recipient, subject=subject, message=message)
+        return True
+    monkeypatch.setattr("app._send_member_email", capture_email)
+
+    client = app.test_client()
+    request_page = client.get("/mot-de-passe-oublie")
+    assert request_page.status_code == 200
+    assert request_page.headers["Cache-Control"] == "no-store, private"
+    csrf_token = re.search(rb'name="csrf_token" value="([^"]+)"', request_page.data).group(1).decode()
+    response = client.post("/mot-de-passe-oublie", data={"email": email, "csrf_token": csrf_token})
+    assert response.status_code == 302
+    assert sent["recipient"] == email
+    reset_url = re.search(r"https://[^\s]+", sent["message"]).group(0)
+    reset_path = urlparse(reset_url).path
+
+    reset_page = client.get(reset_path)
+    assert reset_page.status_code == 200
+    reset_csrf = re.search(rb'name="csrf_token" value="([^"]+)"', reset_page.data).group(1).decode()
+    new_password = "New-PUNA-Password-2026!Secure"
+    response = client.post(reset_path, data={
+        "new_password": new_password,
+        "confirm_password": new_password,
+        "csrf_token": reset_csrf
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        updated = db.session.get(AdminUser, account_id)
+        assert check_password_hash(updated.password_hash, new_password)
+        assert updated.must_change_password is False
+
+    # The credential fingerprint in the signed token makes it unusable after reset.
+    stale = client.get(reset_path)
+    assert stale.status_code == 302
+    assert "/mot-de-passe-oublie" in stale.headers["Location"]
+
+
+def test_admin_password_recovery_does_not_disclose_unknown_email(monkeypatch):
+    import re
+    sent = []
+    monkeypatch.setattr("app._send_member_email", lambda *args, **kwargs: sent.append(args) or True)
+    client = app.test_client()
+    page = client.get("/mot-de-passe-oublie")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/mot-de-passe-oublie", data={
+        "email": "not-registered@example.org",
+        "csrf_token": token
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Si un compte actif est associ" in response.data
+    assert sent == []
