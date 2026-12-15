@@ -928,15 +928,34 @@ def member_permissions_admin(reference):
 def manage_member_publications():
     if request.method == "POST":
         action = request.form.get("action", "create")
-        if action == "toggle":
+        if action in {"toggle", "edit"}:
             publication = db.session.get(MemberPublication, request.form.get("publication_id", type=int))
             if not publication:
                 abort(404)
-            publication.is_published = not publication.is_published
-            if publication.is_published:
+            if action == "toggle":
+                publication.is_published = not publication.is_published
+                if publication.is_published:
+                    _notify_members_with_publication_access(publication.title)
+                _audit("changement visibilité publication membre", "publication membre", publication.id, publication.title)
+                db.session.commit()
+                flash("Statut de publication mis à jour.", "success")
+                return redirect(url_for("manage_member_publications"))
+            title = request.form.get("title", "").strip()
+            content = request.form.get("content", "").strip()
+            category = request.form.get("category", "Information").strip()[:60] or "Information"
+            if not title or not content:
+                flash("Le titre et le contenu sont obligatoires.", "error")
+                return redirect(url_for("manage_member_publications"))
+            publication.title = title[:180]
+            publication.content = content
+            publication.category = category
+            was_published = publication.is_published
+            publication.is_published = request.form.get("is_published") == "on"
+            if publication.is_published and not was_published:
                 _notify_members_with_publication_access(publication.title)
+            _audit("modification publication membre", "publication membre", publication.id, publication.title)
             db.session.commit()
-            flash("Statut de publication mis à jour.", "success")
+            flash("Publication mise à jour.", "success")
             return redirect(url_for("manage_member_publications"))
         title = request.form.get("title", "").strip()
         content = request.form.get("content", "").strip()
