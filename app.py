@@ -1047,6 +1047,58 @@ def manage_contributions():
 
 
 
+
+@app.route("/finances/cotisations/locale", methods=["POST"])
+@role_required("super_admin","finances")
+def record_local_contribution():
+    member_ref=request.form.get("member_reference","").strip().upper()
+    currency=request.form.get("currency","").strip().upper()
+    payment_ref=request.form.get("payment_reference","").strip()[:120]
+    try:
+        amount=Decimal(request.form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
+    except (InvalidOperation,TypeError):
+        amount=Decimal("0")
+    member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
+    if not member or not amount.is_finite() or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"CDF","USD"} or not payment_ref:
+        flash("Vérifiez le membre, le montant, la devise et la référence de paiement/caisse.", "error")
+        return redirect(url_for("manage_contributions"))
+    ref="PAY-"+secrets.token_hex(5).upper()
+    contribution=ContributionRequest(reference=ref,member_reference=member.reference,amount=amount,
+        currency=currency,method="local_cash",payer_phone=member.phone,status="confirmed",
+        provider_transaction=payment_ref)
+    db.session.add(contribution)
+    db.session.flush()
+    entry=FinanceEntry(entry_type="income",category="Cotisation membre",
+        description=f"Cotisation locale encaissée pour {member.last_name} {member.first_name}",
+        amount=amount,currency=currency,reference=f"COTISATION-{ref}")
+    db.session.add(entry)
+    _audit("encaissement local cotisation","cotisation",contribution.id,
+        f"{ref} · {amount} {currency} · {payment_ref}")
+    _notify_member(member.reference,"Cotisation enregistrée",
+        f"Votre cotisation {ref} a été enregistrée par le service financier.",
+        "cotisation","/espace-membre#cotisations")
+    db.session.commit()
+    flash("Encaissement local enregistré. Le reçu PUNA est prêt à imprimer.", "success")
+    return redirect(url_for("contribution_receipt", contribution_id=contribution.id, format="a4"))
+
+
+@app.route("/finances/cotisations/<int:contribution_id>/recu")
+@role_required("super_admin","finances")
+def contribution_receipt(contribution_id):
+    contribution=db.session.get(ContributionRequest,contribution_id) or abort(404)
+    if contribution.status!="confirmed":
+        abort(404)
+    member=MembershipApplication.query.filter_by(reference=contribution.member_reference,status="approved").first_or_404()
+    receipt_format=request.args.get("format","a4").lower()
+    if receipt_format not in {"a4","thermal"}:
+        abort(400)
+    _audit("impression reçu cotisation","cotisation",contribution.id,
+        f"{contribution.reference} · format {receipt_format}")
+    db.session.commit()
+    return render_template("receipt_thermal.html" if receipt_format=="thermal" else "receipt_a4.html",
+        contribution=contribution,member=member,printed_at=datetime.now(timezone.utc))
+
+
 @app.route("/parametres/carrousel", methods=["GET", "POST"])
 @role_required("super_admin")
 def manage_home_carousel():
