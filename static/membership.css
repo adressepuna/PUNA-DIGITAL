@@ -61,3 +61,39 @@
 .puna-captcha-note{margin-top:14px}
 @media(max-width:720px){.puna-form-layout{grid-template-columns:1fr}.puna-photo-card{width:min(100%,260px);margin:0 auto}.puna-form-fields{grid-template-columns:1fr}.puna-address-full,.puna-education{grid-column:auto}.puna-submit-area{align-items:stretch;flex-direction:column}.puna-submit-area .btn-gold{width:100%;justify-content:center}.puna-form-brand img{width:88px;height:88px}.puna-form-section{padding:17px}.puna-form-section-title h2{font-size:16px}}
 @media(max-width:390px){.puna-electronic{padding-left:12px;padding-right:12px}.puna-form-section-title>span{width:34px;height:34px;flex-basis:34px}.puna-signature-head{align-items:flex-start}.puna-check-grid{display:grid;grid-template-columns:1fr 1fr}}
+
+
+/* Correctifs de saisie mobile — formulaire d'adhésion */
+.puna-electronic-form,
+.puna-electronic-form *{ -webkit-tap-highlight-color:transparent; }
+.puna-electronic-form input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.puna-electronic-form select,
+.puna-electronic-form textarea{
+  position:relative;
+  z-index:1;
+  pointer-events:auto!important;
+  -webkit-user-select:text!important;
+  user-select:text!important;
+  -webkit-appearance:none;
+  appearance:none;
+  color:#172b50!important;
+  -webkit-text-fill-color:#172b50!important;
+  caret-color:#153b91!important;
+  opacity:1!important;
+  touch-action:pan-y;
+}
+.puna-electronic-form input:focus,
+.puna-electronic-form select:focus,
+.puna-electronic-form textarea:focus{
+  color:#172b50!important;
+  -webkit-text-fill-color:#172b50!important;
+  caret-color:#153b91!important;
+}
+.puna-electronic-form label{pointer-events:auto!important}
+.puna-electronic-form .puna-photo-card,
+.puna-electronic-form .puna-signature-panel{position:relative;z-index:0}
+@media(max-width:720px){
+ .puna-electronic-form input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .puna-electronic-form select,
+ .puna-electronic-form textarea{font-size:16px!important;min-height:50px}
+}
