@@ -1,0 +1,75 @@
+/* PUNA DIGITAL — correctif responsive global de tous les modules d'administration.
+   Objectif : empêcher les textes et composants d'être coupés sur les bords,
+   sans masquer le contenu ni réduire artificiellement la typographie. */
+html{max-width:100%;scroll-padding-top:90px}
+body:not(.public-body){width:100%;max-width:100%;min-width:0}
+.app-shell,.app-shell>.main,.main>*{min-width:0;max-width:100%}
+.main{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.main img,.main video,.main canvas,.main iframe{max-width:100%}
+.main h1,.main h2,.main h3,.main h4,.main p,.main label,.main small,
+.main th,.main td,.main a,.main button,.main span{overflow-wrap:anywhere;word-break:normal}
+.main pre,.main code{white-space:pre-wrap;overflow-wrap:anywhere}
+.main .panel,.main .card,.main .stat-card,.main .module-card,
+.main .empty-panel,.main .premium-form,.main .control-panel{min-width:0;max-width:100%}
+.main [class*="grid"],.main [class*="row"],.main [class*="col"]{min-width:0}
+.main .dashboard-grid,.main .module-record-grid,.main .finance-summary-grid,
+.main .form-grid,.main .carousel-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.main .form-grid>*{min-width:0;max-width:100%}
+.main input,.main select,.main textarea,.main button{max-width:100%;min-width:0}
+.main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.main select,.main textarea{box-sizing:border-box}
+.main table{max-width:100%;border-collapse:collapse}
+.main .responsive-table{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+.main .responsive-table table{width:100%;min-width:620px}
+.main :not(.responsive-table)>table{display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.main .table-responsive,.main .table-wrap,.main .overflow-auto{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+.main .btn-group,.main .actions,.main .record-actions,.main .toolbar,
+.main .panel-heading,.main .section-head{min-width:0;max-width:100%;flex-wrap:wrap}
+.main .panel-heading>*,.main .section-head>*{min-width:0}
+.main .page-heading,.main .page-title,.main .welcome{min-width:0;max-width:100%}
+@media(max-width:1100px){
+ .app-shell{min-width:0}
+ .main{padding-left:clamp(14px,2.4vw,24px);padding-right:clamp(14px,2.4vw,24px)}
+ .main .dashboard-grid,.main .carousel-admin-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+ html,body{max-width:100%;overflow-x:hidden}
+ .app-shell{display:block!important;width:100%;max-width:100%;min-width:0;overflow-x:clip}
+ .sidebar{max-width:100%;min-width:0;box-sizing:border-box}
+ .main{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding-left:14px!important;padding-right:14px!important;overflow:visible}
+ .main>*{min-width:0;max-width:100%;box-sizing:border-box}
+ .main .page-heading,.main .page-title{padding-top:22px;padding-bottom:16px}
+ .main .page-heading h1,.main .page-title h1{font-size:clamp(22px,6vw,30px);line-height:1.25;overflow-wrap:anywhere}
+ .main .page-heading p,.main .page-title p{font-size:14px;line-height:1.65}
+ .main .welcome{padding:22px 18px;min-height:0}
+ .main .welcome h1{font-size:clamp(22px,6vw,28px);line-height:1.25}
+ .main .stats,.main .module-grid,.main .dashboard-grid,
+ .main .module-record-grid,.main .finance-summary-grid,
+ .main .form-grid,.main .carousel-admin-grid{grid-template-columns:minmax(0,1fr)!important}
+ .main .stat-card,.main .module-card,.main .panel,.main .empty-panel,
+ .main .premium-form,.main .control-panel{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+ .main .form-grid .full-field{grid-column:auto}
+ .main .form-grid input,.main .form-grid select,.main .form-grid textarea,
+ .main .premium-form input,.main .premium-form select,.main .premium-form textarea,
+ .main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .main select,.main textarea{width:100%;max-width:100%;min-width:0;font-size:16px}
+ .main .panel{padding:16px!important}
+ .main .panel-heading,.main .section-head{align-items:flex-start;gap:10px}
+ .main .panel-heading h2,.main .section-head h2{max-width:100%;font-size:clamp(16px,4.5vw,20px);line-height:1.35}
+ .main .btn-group,.main .actions,.main .toolbar{gap:8px}
+ .main .btn-group>* ,.main .actions>*{max-width:100%;min-width:0}
+ .main .responsive-table,.main .table-responsive,.main .table-wrap,
+ .main :not(.responsive-table)>table{display:block;width:100%;max-width:100%;overflow-x:auto}
+ .main .responsive-table table,.main .table-responsive table,
+ .main .table-wrap table{width:max-content;min-width:620px;max-width:none}
+ .main th,.main td{white-space:normal;overflow-wrap:anywhere}
+ .main pre{max-width:100%;overflow-x:auto}
+ .main .record-actions form{width:min(100%,340px);min-width:0;max-width:100%;box-sizing:border-box}
+ .main footer{flex-wrap:wrap;gap:8px;min-width:0}
+}
+@media(max-width:390px){
+ .main{padding-left:11px!important;padding-right:11px!important}
+ .main .panel{padding:13px!important}
+ .main .stat-card,.main .module-card{padding:14px}
+ .main .page-heading h1,.main .page-title h1{font-size:22px}
+}
