@@ -427,3 +427,110 @@ form:not(.logout-form) .form-row,form:not(.logout-form) .form-grid{min-width:0}
   .login-page>.public-footer{padding:14px 16px!important}
   .login-page>.public-footer .footer-bottom{flex-wrap:wrap;justify-content:center!important;text-align:center}
 }
+
+
+/* PUNA DIGITAL — finition premium minimaliste de l'authentification */
+body.login-page{
+  min-height:100vh;
+  padding:clamp(18px,4vw,42px) 18px 14px;
+  gap:12px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(29,73,176,.08),transparent 42%),
+    #f4f6fb;
+}
+body.login-page .login-topbar{display:none!important}
+body.login-page .login-shell{
+  width:min(1080px,100%);
+  min-height:0;
+  margin:auto;
+  border:1px solid #e7ebf3;
+  border-radius:22px;
+  box-shadow:0 24px 70px rgba(18,43,93,.10);
+}
+body.login-page .login-panel{padding:clamp(34px,5vw,62px) clamp(24px,5vw,66px)}
+body.login-page .login-panel-inner{width:min(410px,100%)}
+body.login-page .login-tools{
+  justify-content:flex-end;
+  margin:0 0 28px;
+  padding:0 0 12px;
+  border-bottom:1px solid #eef1f6;
+}
+body.login-page .login-tools>.login-secure-label{display:none}
+body.login-page .login-panel .login-overline,
+body.login-page .login-panel h2,
+body.login-page .login-panel>.login-intro{text-align:center}
+body.login-page .login-panel .login-overline{margin-bottom:10px}
+body.login-page .login-panel h2{font-size:clamp(29px,3vw,36px)}
+body.login-page .login-panel .login-intro{max-width:350px;margin:0 auto 24px}
+body.login-page .login-form{gap:8px}
+body.login-page .login-form label{margin:9px 0 1px;text-align:left}
+body.login-page .login-form-options{justify-content:flex-end;margin-top:6px}
+body.login-page .login-form-options span{display:none}
+body.login-page .login-security-note{display:none!important}
+body.login-page .login-back{display:block;margin:22px auto 0;text-align:center}
+body.login-page .login-submit{min-height:54px;border-radius:11px;letter-spacing:.01em}
+body.login-page .login-input-wrap{height:56px;border-radius:11px;background:#fbfcff}
+body.login-page .login-input-wrap input{
+  min-height:0!important;height:auto!important;
+  margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  font-size:16px!important;
+}
+body.login-page>.public-footer{
+  width:min(1080px,100%)!important;
+  padding:9px 14px!important;
+  background:transparent!important;
+  color:#8b96aa!important;
+}
+body.login-page>.public-footer .footer-inner{justify-content:center!important}
+body.login-page>.public-footer .footer-bottom{justify-content:center!important}
+body.login-page>.public-footer .footer-bottom p{
+  color:#8b96aa!important;font-size:9px;letter-spacing:.04em;text-align:center!important
+}
+body.login-page>.public-footer .footer-bottom a{display:none!important}
+@media(max-width:760px){
+  body.login-page{padding:14px 14px 10px;gap:8px;justify-content:center}
+  body.login-page .login-shell{
+    width:min(480px,100%);
+    grid-template-columns:minmax(0,1fr);
+    border-radius:20px;
+  }
+  body.login-page .login-visual{
+    min-height:76px;
+    padding:12px 18px;
+    align-items:center;
+    justify-content:center;
+  }
+  body.login-page .login-brand{justify-content:center;gap:10px}
+  body.login-page .login-brand img{width:40px;height:40px;flex-basis:40px}
+  body.login-page .login-brand b{font-size:13px;letter-spacing:.08em}
+  body.login-page .login-brand small{font-size:7px;letter-spacing:.09em}
+  body.login-page .login-visual-copy,
+  body.login-page .login-visual-foot{display:none!important}
+  body.login-page .login-panel{padding:23px 24px 28px}
+  body.login-page .login-panel-inner{max-width:390px}
+  body.login-page .login-tools{margin-bottom:19px;padding-bottom:10px}
+  body.login-page .login-panel .login-overline{font-size:9px}
+  body.login-page .login-panel h2{font-size:30px;margin-bottom:7px}
+  body.login-page .login-panel .login-intro{font-size:11px;line-height:1.6;margin-bottom:17px}
+  body.login-page .login-form{gap:6px}
+  body.login-page .login-form label{margin-top:9px;font-size:11px}
+  body.login-page .login-input-wrap{height:54px;min-height:54px;padding:0 13px;gap:10px}
+  body.login-page .login-submit{min-height:54px;margin-top:12px;font-size:12px}
+  body.login-page .login-back{margin-top:18px;font-size:10px}
+  body.login-page>.public-footer{padding:5px 10px!important}
+}
+@media(max-width:390px){
+  body.login-page{padding:10px 10px 8px;background:#f4f6fb}
+  body.login-page .login-shell{border-radius:18px}
+  body.login-page .login-panel{padding:20px 19px 24px}
+  body.login-page .login-tools{margin-bottom:16px}
+  body.login-page .login-panel h2{font-size:27px}
+  body.login-page .login-panel .login-intro{margin-bottom:14px}
+  body.login-page .login-input-wrap{height:52px;min-height:52px}
+  body.login-page .login-submit{min-height:52px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.login-page .login-submit,body.login-page .login-input-wrap{transition:none}
+}
