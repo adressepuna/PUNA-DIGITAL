@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ current_language|default('fr') }}">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="{{ branding.primary_color }}">
@@ -24,8 +24,8 @@
 <header class="public-header">
   <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></a>
   <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
-  <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="/#parti">Le parti</a><a href="/#axes">Vision & identité</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivre ma demande</a><a href="/cotisation">Cotisation</a><a href="/espace-membre/connexion">Espace membre</a><a href="/#contact">Contact</a></nav>
-  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('brand_logo', key='admin') }}" alt="" width="42" height="42"><span class="login-link-label">Administration</span></a>
+  <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="/#parti">{{ tr('Le parti') }}</a><a href="/#axes">{{ tr('Vision & identité') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a><a href="/#contact">{{ tr('Contact') }}</a><label class="language-switch public-language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label></nav>
+  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('brand_logo', key='admin') }}" alt="" width="42" height="42"><span class="login-link-label">{{ tr('Administration') }}</span></a>
 </header>
 <main id="contenu-principal">
 {% block content %}{% endblock %}
@@ -37,9 +37,9 @@
       <div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div>
     </a>
     <nav class="footer-navigation" aria-label="Navigation de pied de page">
-      <a href="/">Accueil</a><a href="/adhesion">Adhésion</a><a href="/suivi">Suivi</a><a href="/cotisation">Cotisations</a><a href="/#documents">Documents</a><a href="/#actualites">Actualités</a>
+      <a href="/">Accueil</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">Suivi</a><a href="/cotisation">Cotisations</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
     </nav>
-    <div class="footer-social"><h2>Retrouvez le PUNA</h2><div class="footer-social-links">
+    <div class="footer-social"><h2>{{ tr('Retrouvez le PUNA') }}</h2><div class="footer-social-links">
       {% if social_links.facebook %}<a href="{{ social_links.facebook|e }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg></a>{% endif %}
       {% if social_links.instagram %}<a href="{{ social_links.instagram|e }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="1.2"/></svg></a>{% endif %}
       {% if social_links.youtube %}<a href="{{ social_links.youtube|e }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.5v-7l6 3.5z"/></svg></a>{% endif %}
@@ -48,7 +48,7 @@
       {% if social_links.linkedin %}<a href="{{ social_links.linkedin|e }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zm6.2 0h3.6v1.6h.1A4 4 0 0 1 16.8 8c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6.5c0-1.6 0-3.6-2.2-3.6s-2.5 1.7-2.5 3.5V21H9.5z"/></svg></a>{% endif %}
       {% if social_links.whatsapp %}<a href="{{ social_links.whatsapp|e }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6a11.8 11.8 0 0 0 14-18.4ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Z"/></svg></a>{% endif %}
     </div></div>
-    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p>{% if request.path == "/" %}<a href="#top">↑ Aller en haut</a>{% else %}<a href="/connexion">Administration</a>{% endif %}</div>
+    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. {{ tr('Tous droits réservés.') }}</p>{% if request.path == "/" %}<a href="#top">↑ Aller en haut</a>{% else %}<a href="/connexion">Administration</a>{% endif %}</div>
   </div>
 </footer>
 <div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
