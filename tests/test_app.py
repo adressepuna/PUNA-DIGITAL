@@ -1,11 +1,29 @@
 from app import app
 
+def _login_admin(client, username, password):
+    import re
+    page = client.get("/connexion")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/connexion", data={
+        "username": username, "password": password, "csrf_token": token
+    })
+    if response.status_code == 302 and "/administration/mot-de-passe" in response.headers.get("Location", ""):
+        change_page = client.get(response.headers["Location"])
+        change_token = re.search(rb'name="csrf_token" value="([^"]+)"', change_page.data).group(1).decode()
+        response = client.post("/administration/mot-de-passe", data={
+            "new_password": "PUNA-Test-Password-2026!Secure",
+            "confirm_password": "PUNA-Test-Password-2026!Secure",
+            "csrf_token": change_token
+        })
+    return response
+
+
 def test_public_homepage_loads():
     client = app.test_client()
     response = client.get("/")
     assert response.status_code == 200
     assert b"PARTI DE L" in response.data
-    assert b"Nous contacter" in response.data
+    assert b"RESTONS EN CONTACT" in response.data
 
 def test_dashboard_requires_login():
     client = app.test_client()
@@ -17,14 +35,10 @@ def test_dashboard_requires_login():
 def test_admin_login_and_protected_dashboard(monkeypatch):
     import re
     from werkzeug.security import generate_password_hash
-    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin-login")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
     client = app.test_client()
-    page = client.get("/connexion")
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    response = client.post("/connexion", data={
-        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
-    })
+    response = _login_admin(client, "test-admin-login", "Test-Password-123!")
     assert response.status_code == 302
     response = client.get("/gestion")
     assert response.status_code == 200
@@ -33,14 +47,10 @@ def test_admin_login_and_protected_dashboard(monkeypatch):
 def test_module_pages_load(monkeypatch):
     import re
     from werkzeug.security import generate_password_hash
-    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin-modules")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
     client = app.test_client()
-    page = client.get("/connexion")
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    client.post("/connexion", data={
-        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
-    })
+    _login_admin(client, "test-admin-modules", "Test-Password-123!")
     for path in ["/structures", "/membres", "/responsables", "/activites",
                  "/actualites", "/documents", "/finances", "/administration"]:
         assert client.get(path).status_code == 200
@@ -191,12 +201,10 @@ def test_member_can_update_safe_profile_and_photo_and_presence():
 def test_dashboard_has_live_kpis_and_chart(monkeypatch):
     import re
     from werkzeug.security import generate_password_hash
-    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin-dashboard")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
     client = app.test_client()
-    page = client.get("/connexion")
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    client.post("/connexion", data={"username":"test-admin","password":"Test-Password-123!","csrf_token":token})
+    _login_admin(client, "test-admin-dashboard", "Test-Password-123!")
     response = client.get("/gestion")
     assert response.status_code == 200
     assert b"membershipChart" in response.data
@@ -279,14 +287,10 @@ def test_private_document_download_requires_document_module_permission():
 def test_dashboard_shows_rejected_and_pending_contribution_kpis(monkeypatch):
     import re
     from werkzeug.security import generate_password_hash
-    monkeypatch.setenv("ADMIN_USERNAME", "test-admin")
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin-kpis")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
     client = app.test_client()
-    page = client.get("/connexion")
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    client.post("/connexion", data={
-        "username": "test-admin", "password": "Test-Password-123!", "csrf_token": token
-    })
+    _login_admin(client, "test-admin-kpis", "Test-Password-123!")
     response = client.get("/gestion")
     assert response.status_code == 200
     assert "Demandes rejetées".encode() in response.data
@@ -489,10 +493,7 @@ def test_audit_center_is_searchable_and_super_admin_only(monkeypatch):
     monkeypatch.setenv("ADMIN_USERNAME", "audit-super-admin")
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Audit-Admin-Test-2026!"))
     admin = app.test_client()
-    page = admin.get("/connexion")
-    token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    admin.post("/connexion", data={"username":"audit-super-admin",
-        "password":"Audit-Admin-Test-2026!","csrf_token":token})
+    _login_admin(admin, "audit-super-admin", "Audit-Admin-Test-2026!")
     response = admin.get("/audit?q=" + marker)
     assert response.status_code == 200
     assert marker.encode() in response.data
