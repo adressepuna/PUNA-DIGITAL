@@ -242,6 +242,46 @@ UI_TRANSLATIONS["ln"].update({
 });
 
 
+
+UI_TRANSLATIONS["en"].update({
+    "ESPACE DE GESTION · PUNA DIGITAL":"MANAGEMENT AREA · PUNA DIGITAL",
+    "Organisation territoriale du parti":"Party territorial organization",
+    "Les organes provinciaux sont administrés par les Comités Exécutifs Provinciaux.":"Provincial bodies are administered by the Provincial Executive Committees.",
+    "Initialiser les 26 Comités Exécutifs Provinciaux":"Initialize the 26 Provincial Executive Committees",
+    "Cette opération ajoute uniquement les comités provinciaux manquants et conserve les structures déjà enregistrées.":"This operation adds only missing provincial committees and preserves existing structures.",
+    "Ajouter une structure":"Add an organizational unit","Nom de la structure":"Organization name",
+    "Organe statutaire":"Statutory body","Choisir":"Choose","Organe national":"National body",
+    "Comité Exécutif Provincial":"Provincial Executive Committee","Comité Urbain":"Urban Committee",
+    "Comité Communal ou Territorial":"Municipal or Territorial Committee",
+    "Comité des Secteurs / Cités / Quartiers urbains":"Sectors / Cities / Urban Neighborhoods Committee",
+    "Comité des Groupements / Quartiers / Localités":"Groupings / Neighborhoods / Localities Committee",
+    "Cellule urbaine ou localité rurale":"Urban cell or rural locality",
+    "Fédération (structure existante)":"Federation (existing structure)","Section (structure existante)":"Section (existing structure)",
+    "Localisation":"Location","Rattachement hiérarchique":"Hierarchical affiliation",
+    "Aucun / niveau supérieur":"None / top level","Description":"Description",
+    "Enregistrer la structure":"Save organizational unit","Répertoire des structures":"Organizational directory",
+    "Structure":"Organization","Niveau":"Level","Lieu":"Place","Rattachement":"Parent unit",
+    "Actions":"Actions","Gérer":"Manage","Modifier":"Edit","Supprimer":"Delete","Annuler":"Cancel",
+    "Responsables":"Officials","Ajouter un responsable":"Add an official","Membre approuvé":"Approved member",
+    "Sélectionner un membre":"Select a member","Nom complet":"Full name","Fonction":"Position",
+    "Enregistrer":"Save","Aucune structure enregistrée.":"No organizational units recorded.",
+    "Aucun responsable enregistré.":"No officials recorded."
+})
+UI_TRANSLATIONS["ln"].update({
+    "Organisation territoriale du parti":"Ebongiseli ya parti na bituka",
+    "Les organes provinciaux sont administrés par les Comités Exécutifs Provinciaux.":"Bakambi ya etuka bazali ba Comités Exécutifs Provinciaux.",
+    "Initialiser les 26 Comités Exécutifs Provinciaux":"Bobongisa ba Comités Exécutifs Provinciaux 26",
+    "Ajouter une structure":"Bakisa eteni ya ebongiseli","Nom de la structure":"Kombo ya eteni",
+    "Organe statutaire":"Organe oyo mibeko etali","Province":"Etuka","Localisation":"Esika",
+    "Rattachement hiérarchique":"Boyokani ya bokambi","Description":"Ndimbola",
+    "Enregistrer la structure":"Bomba eteni ya ebongiseli","Répertoire des structures":"Liste ya biteni ya ebongiseli",
+    "Structure":"Eteni ya ebongiseli","Niveau":"Eteni","Lieu":"Esika","Actions":"Misala",
+    "Gérer":"Kotambwisa","Modifier":"Kobongola","Supprimer":"Kolongola","Annuler":"Kozongisa",
+    "Ajouter un responsable":"Bakisa mokambi","Nom complet":"Kombo mobimba","Fonction":"Mosala",
+    "Enregistrer":"Kobomba"
+})
+
+
 @app.context_processor
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
