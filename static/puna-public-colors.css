@@ -1,0 +1,184 @@
+/* PUNA DIGITAL — finition chromatique de la page publique uniquement.
+   Bleu institutionnel, or PUNA et fonds neutres cohérents sur toutes les sections. */
+.public-body{
+  --public-blue-950:#061e6e;
+  --public-blue-900:#0b329e;
+  --public-blue-800:#123fc4;
+  --public-gold:#f4d66f;
+  --public-gold-deep:#b88918;
+  --public-ink:#142544;
+  --public-muted:#65748b;
+  --public-line:#e3e9f3;
+  --public-soft:#f4f7fd;
+  color:var(--public-ink)!important;
+  background:#fff!important;
+}
+/* En-tête : même bleu que les autres éléments institutionnels */
+.public-body .public-header{
+  background:linear-gradient(112deg,#061e6e 0%,#0b329e 58%,#123fc4 100%)!important;
+  border-bottom:3px solid var(--public-gold)!important;
+  box-shadow:0 8px 26px rgba(6,30,110,.18)!important;
+}
+.public-body .public-header:before{
+  background:radial-gradient(ellipse at 12% 50%,rgba(244,214,111,.13),transparent 36%)!important;
+}
+.public-body .public-header .public-brand b{color:#fff!important}
+.public-body .public-header .public-brand span{
+  color:var(--public-gold)!important;
+  background:none!important;-webkit-text-fill-color:var(--public-gold)!important;
+  text-shadow:none!important;
+}
+.public-body .public-nav a{color:#f5f7ff!important}
+.public-body .public-nav a:after{background:var(--public-gold)!important}
+.public-body .public-nav a:hover,.public-body .public-nav a:focus-visible{color:var(--public-gold)!important}
+.public-body .header-admin-login .login-link-label{color:var(--public-gold)!important}
+.public-body .mobile-menu-toggle{
+  background:rgba(255,255,255,.1)!important;
+  border:1px solid rgba(244,214,111,.65)!important;
+}
+.public-body .mobile-menu-toggle span{background:var(--public-gold)!important}
+/* Carrousel et bandeau */
+.public-body .home-showcase,.public-body .home-showcase-slide,.public-body .home-showcase-image{
+  background:#061e6e!important;
+}
+.public-body .home-showcase-shade{
+  background:linear-gradient(90deg,rgba(6,30,110,.88) 0%,rgba(11,50,158,.48) 48%,rgba(6,30,110,0) 82%)!important;
+}
+.public-body .home-showcase-button{
+  background:var(--public-gold)!important;border:1px solid var(--public-gold)!important;
+  color:var(--public-blue-950)!important;
+}
+.public-body .home-showcase-controls>[data-home-prev],
+.public-body .home-showcase-controls>[data-home-next]{
+  background:rgba(6,30,110,.82)!important;border-color:rgba(244,214,111,.7)!important;
+}
+.public-body .home-showcase-dots button.is-current{background:var(--public-gold)!important}
+.public-body .public-strip{
+  background:#fff8dc!important;color:var(--public-blue-950)!important;
+  border-bottom:1px solid #ead89b!important;
+}
+.public-body .public-strip i{background:var(--public-gold-deep)!important}
+/* Sections : alternance discrète de blanc et bleu très pâle */
+.public-body .public-section,
+.public-body .public-section:nth-of-type(odd){background:#fff!important}
+.public-body .public-section:nth-of-type(even){background:var(--public-soft)!important}
+.public-body .section-kicker{color:var(--public-blue-800)!important}
+.public-body .section-kicker:after{background:var(--public-gold-deep)!important}
+.public-body .section-kicker.light{color:var(--public-gold)!important}
+.public-body .intro-grid h2,.public-body .section-title-row h2,
+.public-body .contact-section h2,.public-body .leader-info h3,
+.public-body .public-news-card h3,.public-body .public-doc-card h3,
+.public-body .public-event-card h3,.public-body .resource-card h3{
+  color:var(--public-blue-950)!important;
+}
+.public-body .intro-grid h2 em,.public-body .contact-email{
+  color:var(--public-blue-800)!important;
+}
+.public-body .intro-text p,.public-body .section-title-row p,
+.public-body .leader-info p,.public-body .public-news-card p,
+.public-body .public-doc-card p,.public-body .public-event-card p,
+.public-body .resource-card p,.public-body .media-feature p,
+.public-body .social-feature p{color:var(--public-muted)!important}
+.public-body .text-link,.public-body .leader-more,
+.public-body .public-news-card a,.public-body .public-doc-card a,
+.public-body .press-links a,.public-body .contact-side a{
+  color:var(--public-blue-800)!important;
+}
+.public-body .text-link:hover,.public-body .leader-more:hover,
+.public-body .public-news-card a:hover,.public-body .public-doc-card a:hover,
+.public-body .press-links a:hover,.public-body .contact-side a:hover{
+  color:var(--public-blue-950)!important;
+}
+/* Cartes et médias */
+.public-body .leader-card,.public-body .leadership-note,
+.public-body .public-news-card,.public-body .public-doc-card,
+.public-body .public-event-card,.public-body .resource-card,
+.public-body .media-feature,.public-body .social-feature,
+.public-body .news-placeholder{
+  background:#fff!important;border:1px solid var(--public-line)!important;
+  box-shadow:0 8px 24px rgba(6,30,110,.055)!important;
+}
+.public-body .leader-card:hover,.public-body .public-news-card:hover,
+.public-body .public-doc-card:hover,.public-body .public-event-card:hover{
+  border-color:#b8c9ec!important;
+}
+.public-body .leader-role,.public-body .public-meta,
+.public-body .resource-status,.public-body .news-date{
+  color:var(--public-gold-deep)!important;
+}
+.public-body .leader-photo-wrap,.public-body .leader-photo-placeholder,
+.public-body .resource-icon,.public-body .social-icon{
+  background:#edf2ff!important;color:var(--public-blue-900)!important;
+}
+.public-body .social-embed-note{
+  background:#f4f7fd!important;border-color:#cbd8ef!important;color:#52627c!important;
+}
+/* Revue de presse : bleu institutionnel uniforme */
+.public-body .news-carousel{
+  background:linear-gradient(145deg,#061e6e 0%,#0b329e 58%,#123fc4 100%)!important;
+  border:1px solid rgba(244,214,111,.22)!important;
+}
+.public-body .carousel-slide{background:transparent!important;color:#f5f7ff!important}
+.public-body .slide-index,.public-body .slide-date{color:var(--public-gold)!important}
+.public-body .slide-content h3{color:#fff!important}
+.public-body .slide-content p{color:#e1eaff!important}
+.public-body .slide-content a{color:var(--public-gold)!important}
+.public-body .carousel-controls button,.public-body .carousel-arrows button{
+  border-color:rgba(244,214,111,.55)!important;color:#fff!important;
+  background:rgba(255,255,255,.08)!important;
+}
+.public-body .carousel-dots .dot.active{background:var(--public-gold)!important}
+/* Appel à l'action : bleu, bouton doré */
+.public-body .join-band{
+  background:linear-gradient(112deg,#061e6e 0%,#0b329e 58%,#123fc4 100%)!important;
+  color:#fff!important;border-top:1px solid rgba(244,214,111,.25)!important;
+}
+.public-body .join-band h2{color:#fff!important}
+.public-body .join-band p{color:#e1eaff!important}
+.public-body .btn-gold,.public-body .header-cta{
+  background:var(--public-gold)!important;border:1px solid var(--public-gold)!important;
+  color:var(--public-blue-950)!important;
+}
+.public-body .btn-outline{
+  background:transparent!important;border:1px solid var(--public-gold)!important;
+  color:var(--public-gold)!important;
+}
+.public-body .contact-side{background:#edf2ff!important;border:1px solid #dce6f7!important}
+.public-body .contact-side b{color:var(--public-blue-950)!important}
+.public-body .contact-side span{color:#52627c!important}
+/* Pied de page : même bleu profond, texte blanc et accents or */
+.public-body footer.public-footer{
+  background:linear-gradient(145deg,#061e6e 0%,#0b329e 58%,#123fc4 100%)!important;
+  border-top:3px solid var(--public-gold)!important;color:#eef3ff!important;
+}
+.public-body footer.public-footer .footer-brand b{color:#fff!important}
+.public-body footer.public-footer .footer-brand span,
+.public-body footer.public-footer .footer-social h2{color:var(--public-gold)!important}
+.public-body footer.public-footer .footer-navigation a,
+.public-body footer.public-footer .footer-bottom a,
+.public-body footer.public-footer .footer-bottom p{color:#e1eaff!important}
+.public-body footer.public-footer .footer-navigation a:hover,
+.public-body footer.public-footer .footer-bottom a:hover{color:var(--public-gold)!important}
+.public-body footer.public-footer .footer-social-links a{color:var(--public-gold)!important}
+.public-body footer.public-footer .footer-social-links a:hover{color:#fff!important}
+.public-body footer.public-footer .footer-navigation,
+.public-body footer.public-footer .footer-bottom{border-color:rgba(255,255,255,.22)!important}
+/* Menu mobile ouvert : cohérent avec l'en-tête et les accents or */
+@media(max-width:1000px){
+  .public-body .public-nav{
+    background:linear-gradient(165deg,#061e6e 0%,#0b329e 58%,#071b57 100%)!important;
+  }
+  .public-body .public-nav a{color:#f5f7ff!important}
+  .public-body .public-nav a:hover,.public-body .public-nav a:focus-visible{
+    color:var(--public-gold)!important;border-color:rgba(244,214,111,.4)!important;
+  }
+  .public-body .public-nav-heading{border-bottom-color:rgba(244,214,111,.3)!important}
+  .public-body .public-nav-eyebrow{color:var(--public-gold)!important}
+  .public-body .public-nav-close{border-color:rgba(244,214,111,.45)!important;color:#fff!important}
+}
+@media(max-width:760px){
+  .public-body .home-showcase-shade{
+    background:linear-gradient(0deg,rgba(6,30,110,.94),rgba(11,50,158,.35) 72%,transparent)!important;
+  }
+  .public-body .public-section:nth-of-type(even){background:#f4f7fd!important}
+}
