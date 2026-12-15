@@ -419,6 +419,8 @@ class FinanceEntry(db.Model):
     reference=db.Column(db.String(100))
     occurred_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    voided_at=db.Column(db.DateTime(timezone=True),nullable=True)
+    void_reason=db.Column(db.String(500),nullable=True)
 
 class AuditLog(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -445,6 +447,12 @@ with app.app_context():
             db.session.add(ApplicationSetting(key=key, value=value))
     db.session.commit()
     # Additive migration for databases created by earlier PUNA DIGITAL versions.
+    finance_columns={c["name"] for c in inspect(db.engine).get_columns("finance_entry")}
+    with db.engine.begin() as conn:
+        if "voided_at" not in finance_columns:
+            conn.execute(text("ALTER TABLE finance_entry ADD COLUMN voided_at TIMESTAMP WITH TIME ZONE"))
+        if "void_reason" not in finance_columns:
+            conn.execute(text("ALTER TABLE finance_entry ADD COLUMN void_reason VARCHAR(500)"))
     admin_columns={c["name"] for c in inspect(db.engine).get_columns("admin_user")}
     with db.engine.begin() as conn:
         if "must_change_password" not in admin_columns:
@@ -1920,8 +1928,8 @@ def dashboard_search_api():
     elif any(k in q for k in ("finance","recette","dépense","depense","trésorerie","tresorerie")) and can_search("finances"):
         lines=[]
         for currency in ("CDF","USD"):
-            income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar() or 0
-            expense=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar() or 0
+            income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar() or 0
+            expense=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar() or 0
             lines.append(f"{currency} : recettes {income}, dépenses {expense}")
         answer="Synthèse des opérations financières saisies (distincte des paiements en attente) : "+" ; ".join(lines)+"."
         suggestions=[{"label":"Ouvrir les finances","url":"/finances"}]
@@ -1969,8 +1977,8 @@ def dashboard():
     finance_summary={}
     for currency in ("CDF","USD"):
         finance_summary[currency]={
-          "income":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar() or 0),
-          "expense":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar() or 0)}
+          "income":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar() or 0),
+          "expense":float(db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar() or 0)}
     # Même matrice d'habilitations pour les indicateurs et les modules du tableau de bord.
     stat_sections={"Candidatures reçues":"membres","Adhésions validées":"membres","Dossiers en attente":"membres",
         "Demandes rejetées":"membres","Cotisations à vérifier":"finances","Structures enregistrées":"structures",
@@ -2426,11 +2434,60 @@ def finances_module():
     totals={}
     for currency in ("CDF","USD"):
         totals[currency]={
-          "income":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency).scalar(),
-          "expense":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency).scalar()
+          "income":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar(),
+          "expense":db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar()
         }
     contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
     return render_template("module.html",module="finances",title="Finances & trésorerie",description="Registre des recettes et dépenses, distinct des paiements en attente de confirmation.",entries=entries,totals=totals,contributions=contributions)
+
+
+@app.route("/finances/operation/<int:entry_id>/modifier",methods=["POST"])
+@role_required("super_admin","finances")
+def edit_finance_entry(entry_id):
+    item=db.session.get(FinanceEntry,entry_id) or abort(404)
+    if item.voided_at:
+        flash("Une opération annulée ne peut plus être modifiée.","error")
+        return redirect(url_for("finances_module"))
+    if (item.reference or "").startswith("COTISATION-"):
+        flash("Cette écriture provient d'une cotisation confirmée. Corrigez-la via une écriture de régularisation, sans modifier la preuve de paiement.","error")
+        return redirect(url_for("finances_module"))
+    form=request.form
+    kind=form.get("entry_type","")
+    try: amount=Decimal(form.get("amount","0").replace(",",".")).quantize(Decimal("0.01"))
+    except (InvalidOperation,TypeError): amount=Decimal("0")
+    currency=form.get("currency","")
+    category=form.get("category","").strip()
+    description=form.get("description","").strip()
+    if kind not in {"income","expense"} or not amount.is_finite() or amount<=0 or currency not in {"CDF","USD"} or not category or not description:
+        flash("Vérifiez le type, le montant, la devise, la catégorie et la description.","error")
+        return redirect(url_for("finances_module"))
+    item.entry_type=kind; item.amount=amount; item.currency=currency
+    item.category=category[:100]; item.description=description[:500]
+    item.reference=form.get("reference","").strip()[:100] or None
+    _audit("modification écriture financière", "finance", item.id, item.reference or item.description)
+    db.session.commit()
+    flash("Écriture financière mise à jour.","success")
+    return redirect(url_for("finances_module"))
+
+@app.route("/finances/operation/<int:entry_id>/annuler",methods=["POST"])
+@role_required("super_admin","finances")
+def void_finance_entry(entry_id):
+    item=db.session.get(FinanceEntry,entry_id) or abort(404)
+    if item.voided_at:
+        flash("Cette opération est déjà annulée.","error")
+        return redirect(url_for("finances_module"))
+    if (item.reference or "").startswith("COTISATION-"):
+        flash("Cette écriture est liée à une cotisation confirmée. Utilisez une procédure de régularisation comptable.","error")
+        return redirect(url_for("finances_module"))
+    reason=request.form.get("reason","").strip()[:500]
+    if len(reason)<8:
+        flash("Un motif d'annulation d'au moins 8 caractères est obligatoire.","error")
+        return redirect(url_for("finances_module"))
+    item.voided_at=datetime.now(timezone.utc); item.void_reason=reason
+    _audit("annulation écriture financière","finance",item.id,reason)
+    db.session.commit()
+    flash("Opération annulée et conservée dans l'historique. Les totaux ont été recalculés.","success")
+    return redirect(url_for("finances_module"))
 
 @app.route("/administration",methods=["GET","POST"])
 @admin_required
