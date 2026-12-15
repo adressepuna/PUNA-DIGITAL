@@ -587,3 +587,13 @@ form:not(.logout-form) .form-row,form:not(.logout-form) .form-grid{min-width:0}
     z-index: 2147483000 !important;
   }
 }
+
+/* Correctif définitif : le voile est un bouton distinct, jamais un pseudo-élément au-dessus des formulaires */
+.public-menu-backdrop{display:none!important}
+.public-menu-backdrop.is-visible{display:block!important;position:fixed!important;inset:0!important;z-index:2147483000!important;background:rgba(4,13,32,.62)!important;border:0!important;padding:0!important;margin:0!important}
+body.menu-open:after,html.menu-open body:after{content:none!important;display:none!important;pointer-events:none!important}
+body.menu-open,html.menu-open{overflow:hidden!important}
+@media(max-width:1000px){
+ body>nav#public-navigation.public-nav{z-index:2147483001!important}
+ body>nav#public-navigation.public-nav.open{display:flex!important;position:fixed!important;inset:0 auto 0 0!important;width:min(86vw,360px)!important;height:100dvh!important;max-height:100dvh!important;transform:translateX(0)!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;background:#10213b!important}
+}
