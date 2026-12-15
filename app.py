@@ -155,7 +155,7 @@ UI_TRANSLATIONS = {
 
 def translate_ui(message):
     language = session.get("language", "fr")
-    return UI_TRANSLATIONS.get(language, {}).get(message, message)
+    return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
 
 @app.route("/lang/<language>")
 def set_language(language):
