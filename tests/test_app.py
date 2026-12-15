@@ -866,3 +866,11 @@ def test_member_login_and_password_security_pages_expose_language_selector():
     assert member_login.status_code == 200
     assert b"Access my account" in member_login.data
     assert b"Language" in member_login.data
+
+
+def test_membership_form_submit_button_renders_translated_label():
+    client = app.test_client()
+    response = client.get("/adhesion")
+    assert response.status_code == 200
+    assert b"Transmettre ma demande" in response.data
+    assert b"{{ tr('Transmettre ma demande') }}" not in response.data
