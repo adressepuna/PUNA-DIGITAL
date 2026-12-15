@@ -43,7 +43,7 @@
       <div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div>
     </a>
     <nav class="footer-navigation" aria-label="Navigation de pied de page">
-      <a href="/">Accueil</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">Suivi</a><a href="/cotisation">Cotisations</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
+      <a href="/">{{ tr('Accueil') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
     </nav>
     <div class="footer-social"><h2>{{ tr('Retrouvez le PUNA') }}</h2><div class="footer-social-links">
       {% if social_links.facebook %}<a href="{{ social_links.facebook|e }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg></a>{% endif %}
