@@ -660,6 +660,7 @@ def admin_change_password():
 
 
 
+@app.route("/parametres/profil", methods=["GET","POST"])
 @app.route("/gestion/profil", methods=["GET","POST"])
 @admin_required
 def admin_profile():
