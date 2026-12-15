@@ -1,15 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Suivi des cotisations · PUNA DIGITAL<style>
-.local-collection-panel{margin:24px 0;padding:22px;border:1px solid #dbe4f0;border-radius:18px;background:linear-gradient(135deg,#f8fbff,#fff);display:grid;gap:18px}
-.local-collection-panel h2{margin:5px 0;color:#102b67;font-size:20px}.local-collection-panel p{margin:0;color:#64748b}
-.local-collection-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
-.local-collection-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#334155}
-.local-collection-form input,.local-collection-form select{width:100%;min-width:0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white}
-.local-collection-form button{grid-column:1/-1;justify-self:start}
-@media(max-width:760px){.local-collection-form{grid-template-columns:1fr 1fr}.local-collection-form button{width:100%}}
-@media(max-width:460px){.local-collection-form{grid-template-columns:1fr}}
-</style>
-{% endblock %}
+{% block title %}Suivi des cotisations · PUNA DIGITAL{% endblock %}
 {% block content %}
 <section class="section-head"><div><div class="eyebrow">GESTION FINANCIÈRE</div><h1>Suivi des cotisations</h1><p>Confirmez uniquement les paiements effectivement vérifiés.</p></div><a class="btn-quiet" href="/finances">← Finances</a></section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
@@ -27,4 +17,14 @@
 <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Référence</th><th>Membre</th><th>Montant</th><th>Canal</th><th>État</th><th>Reçu</th><th>Action</th></tr></thead><tbody>
 {% for item in contributions %}<tr><td>{{ item.reference }}</td><td>{{ item.member_reference }}</td><td>{{ item.amount }} {{ item.currency }}</td><td>{{ item.method }}</td><td>{{ item.status }}</td><td>{% if item.status == 'confirmed' %}<a href="{{ url_for('contribution_receipt',contribution_id=item.id,format='a4') }}" target="_blank">A4 · 2 copies</a> · <a href="{{ url_for('contribution_receipt',contribution_id=item.id,format='thermal') }}" target="_blank">Thermique</a>{% else %}—{% endif %}</td><td><form method="post" style="display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="contribution_id" value="{{ item.id }}">{% if item.status == 'pending' %}<input name="provider_transaction" maxlength="120" placeholder="Référence transaction (obligatoire pour confirmer)"><select name="status"><option value="confirmed">Confirmer le paiement</option><option value="rejected">Rejeter la demande</option></select><button class="review-approve" type="submit">Valider</button>{% else %}<span>Demande traitée</span>{% endif %}</form></td></tr>{% else %}<tr><td colspan="7">Aucune demande de cotisation.</td></tr>{% endfor %}
 </tbody></table></div>
+<style>
+.local-collection-panel{margin:24px 0;padding:22px;border:1px solid #dbe4f0;border-radius:18px;background:linear-gradient(135deg,#f8fbff,#fff);display:grid;gap:18px}
+.local-collection-panel h2{margin:5px 0;color:#102b67;font-size:20px}.local-collection-panel p{margin:0;color:#64748b}
+.local-collection-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.local-collection-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#334155}
+.local-collection-form input,.local-collection-form select{width:100%;min-width:0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white}
+.local-collection-form button{grid-column:1/-1;justify-self:start}
+@media(max-width:760px){.local-collection-form{grid-template-columns:1fr 1fr}.local-collection-form button{width:100%}}
+@media(max-width:460px){.local-collection-form{grid-template-columns:1fr}}
+</style>
 {% endblock %}
