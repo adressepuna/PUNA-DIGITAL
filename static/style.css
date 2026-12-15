@@ -534,3 +534,108 @@ body.login-page>.public-footer .footer-bottom a{display:none!important}
 @media(prefers-reduced-motion:reduce){
   body.login-page .login-submit,body.login-page .login-input-wrap{transition:none}
 }
+
+
+/* Correction ferme du centrage mobile — priorité à la feuille v7 */
+@media screen and (max-width:760px){
+  html body.login-page{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    min-height:100svh!important;
+    padding:12px 14px!important;
+    gap:8px!important;
+    background:#f3f6fc!important;
+  }
+  html body.login-page .login-shell{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    width:min(460px,100%)!important;
+    min-height:0!important;
+    margin:0 auto!important;
+    border:1px solid #e4e9f2!important;
+    border-radius:20px!important;
+    overflow:hidden!important;
+    box-shadow:0 18px 48px rgba(10,35,88,.11)!important;
+  }
+  html body.login-page .login-visual{
+    display:flex!important;
+    min-height:74px!important;
+    height:74px!important;
+    padding:10px 16px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    text-align:center!important;
+  }
+  html body.login-page .login-brand{
+    width:100%!important;
+    justify-content:center!important;
+    margin:0 auto!important;
+  }
+  html body.login-page .login-brand img{
+    width:42px!important;height:42px!important;flex:0 0 42px!important;
+  }
+  html body.login-page .login-brand span{text-align:left!important}
+  html body.login-page .login-visual-copy,
+  html body.login-page .login-visual-foot{display:none!important}
+  html body.login-page .login-panel{
+    display:flex!important;
+    justify-content:center!important;
+    padding:22px 22px 25px!important;
+  }
+  html body.login-page .login-panel-inner{
+    width:100%!important;
+    max-width:360px!important;
+    margin:0 auto!important;
+  }
+  html body.login-page .login-tools{
+    display:flex!important;
+    justify-content:center!important;
+    margin:0 auto 18px!important;
+    padding:0 0 10px!important;
+    border-bottom:1px solid #edf0f5!important;
+  }
+  html body.login-page .login-language{margin:0 auto!important}
+  html body.login-page .login-overline,
+  html body.login-page .login-panel h2,
+  html body.login-page .login-intro{
+    display:block!important;
+    width:100%!important;
+    text-align:center!important;
+  }
+  html body.login-page .login-panel .login-overline{margin:0 auto 8px!important}
+  html body.login-page .login-panel h2{margin:0 auto 8px!important;font-size:30px!important}
+  html body.login-page .login-panel .login-intro{
+    max-width:320px!important;margin:0 auto 18px!important;
+    font-size:11px!important;line-height:1.65!important;
+  }
+  html body.login-page .login-form{
+    width:100%!important;max-width:360px!important;margin:0 auto!important;
+    display:flex!important;flex-direction:column!important;
+  }
+  html body.login-page .login-form label{
+    display:block!important;width:100%!important;text-align:left!important;
+    margin:9px 0 2px!important;
+  }
+  html body.login-page .login-input-wrap{
+    width:100%!important;height:52px!important;min-height:52px!important;
+    margin:0 auto!important;box-sizing:border-box!important;
+  }
+  html body.login-page .login-submit{
+    width:100%!important;max-width:none!important;margin:12px auto 0!important;
+  }
+  html body.login-page .login-form-options{justify-content:center!important;text-align:center!important}
+  html body.login-page .login-back{display:block!important;text-align:center!important;margin:18px auto 0!important}
+  html body.login-page>.public-footer{
+    width:100%!important;max-width:460px!important;margin:0 auto!important;
+    padding:5px 8px!important;background:transparent!important;
+  }
+}
+@media screen and (max-width:390px){
+  html body.login-page{padding:8px 9px!important}
+  html body.login-page .login-panel{padding:19px 17px 22px!important}
+  html body.login-page .login-panel-inner{max-width:340px!important}
+  html body.login-page .login-panel h2{font-size:28px!important}
+  html body.login-page .login-tools{margin-bottom:15px!important}
+}
