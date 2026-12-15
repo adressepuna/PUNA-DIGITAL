@@ -28,17 +28,6 @@
     <section class="login-panel">
       <div class="login-panel-inner">
         <div class="login-topbar" aria-hidden="true"></div>
-        <div class="login-tools">
-          <label class="language-switch login-language">
-            <span aria-hidden="true">🌐</span>
-            <select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">
-              {% for code,label in language_options.items() %}
-                <option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-        </div>
-
         {% if recovery_mode %}
           {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}<div class="login-alerts" role="alert" aria-live="polite">{% for category, message in messages %}<div class="login-alert {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
@@ -94,7 +83,20 @@
     </section>
   </main><footer class="public-footer">
     <div class="footer-inner">
-      <div class="footer-bottom"><p>© 2026 PUNA DIGITAL · PARTI DE L’UNITÉ NATIONALE</p><a href="/">{{ tr('Retour au site institutionnel') }}</a></div>
+      <div class="footer-bottom">
+        <div class="footer-language">
+          <label class="language-switch login-language">
+            <span aria-hidden="true">🌐</span>
+            <select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">
+              {% for code,label in language_options.items() %}
+                <option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <p>© 2026 PUNA DIGITAL · PARTI DE L’UNITÉ NATIONALE</p>
+        <a href="/">{{ tr('Retour au site institutionnel') }}</a>
+      </div>
     </div>
   </footer>
   <script>
