@@ -333,6 +333,28 @@ def translated_flash_messages(*args, **kwargs):
         return [(category, translate_ui(message)) for category, message in messages]
     return [translate_ui(message) for message in messages]
 
+
+UI_TRANSLATIONS["en"].update({
+"COMMUNICATION INSTITUTIONNELLE":"INSTITUTIONAL COMMUNICATION","Campagnes e-mail":"Email campaigns",
+"Préparez les communications destinées aux membres approuvés. Chaque campagne commence en brouillon : aucun message n’est envoyé avant votre confirmation.":"Prepare communications for approved members. Each campaign starts as a draft; no message is sent before your confirmation.",
+"Créer une campagne":"Create a campaign","Titre interne":"Internal title","Objet du courriel":"Email subject","Province ciblée (facultatif)":"Target province (optional)",
+"Tous les membres approuvés":"All approved members","Message":"Message","Enregistrer le brouillon":"Save draft","Historique des campagnes":"Campaign history","Aucune campagne enregistrée.":"No campaigns recorded.",
+"CAMPAGNE E-MAIL":"EMAIL CAMPAIGN","Objet":"Subject","Retour aux campagnes":"Back to campaigns","Destinataires":"Recipients","Envoyés":"Sent","Échecs":"Failures","Restants":"Remaining",
+"Contenu du message":"Message content","Envoyer un e-mail de test":"Send a test email","Adresse de test":"Test address","Envoyer le test":"Send test",
+"Lancer la campagne":"Launch campaign","Confirmer et envoyer le premier lot":"Confirm and send first batch","Envoyer le prochain lot (20 e-mails)":"Send next batch (20 emails)",
+"Suivi des destinataires (100 derniers)":"Recipient tracking (latest 100)","Aucune campagne enregistrée.":"No campaigns recorded."
+});
+UI_TRANSLATIONS["ln"].update({
+"COMMUNICATION INSTITUTIONNELLE":"NSANGO YA EBONGISELI","Campagnes e-mail":"Bituluku ya email",
+"Créer une campagne":"Kosala etuluku ya email","Titre interne":"Motó ya kati","Objet du courriel":"Likambo ya email","Province ciblée (facultatif)":"Etuka oyo eponami (soki esengeli)",
+"Tous les membres approuvés":"Bandimi nyonso oyo bandimami","Message":"Nsango","Enregistrer le brouillon":"Kobomba mokanda ya liboso",
+"Historique des campagnes":"Lisolo ya bituluku","Aucune campagne enregistrée.":"Etuluku moko te ekomami.",
+"Objet":"Likambo","Retour aux campagnes":"Kozonga na bituluku","Destinataires":"Bato oyo bazwi","Envoyés":"Etindami","Échecs":"Mabunga","Restants":"Oyo etikali",
+"Contenu du message":"Makambo ya nsango","Envoyer un e-mail de test":"Kotinda email ya komeka","Adresse de test":"Adrɛsi ya komeka","Envoyer le test":"Kotinda komeka",
+"Lancer la campagne":"Kobanda etuluku","Confirmer et envoyer le premier lot":"Kondimisa mpe kotinda eteni ya liboso","Envoyer le prochain lot (20 e-mails)":"Kotinda eteni ekoya (email 20)",
+"Suivi des destinataires (100 derniers)":"Kolandela bato oyo bazwi (100 ya nsuka)"
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
