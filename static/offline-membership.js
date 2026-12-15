@@ -73,11 +73,22 @@
     if (!navigator.onLine) { alert('Une connexion Internet est nécessaire pour synchroniser.'); return; }
     const records = await store('readonly','getAll');
     if (!records.length) { await refresh(); return; }
+    const isPublicSubmission = new URL(syncUrl, window.location.href).pathname === '/adhesion';
+    // Turnstile tokens are single-use. Never bypass the public anti-bot check:
+    // require a token solved on this page and submit only one queued record per token.
+    const turnstileToken = isPublicSubmission
+      ? (form.querySelector('input[name="cf-turnstile-response"]')?.value || '').trim()
+      : '';
+    if (isPublicSubmission && !turnstileToken) {
+      alert('Pour synchroniser une demande publique, complétez d’abord la vérification anti-robot sur cette page.');
+      return;
+    }
     const passphrase = prompt('Saisissez la phrase secrète utilisée lors de l’enregistrement hors connexion.');
     if (!passphrase) return;
     syncButton.disabled = true;
     try {
-      for (const record of records) {
+      const recordsToSync = isPublicSubmission ? records.slice(0, 1) : records;
+      for (const record of recordsToSync) {
         const fields = await decryptObject(record, passphrase);
         const fresh = await fetch(syncUrl, {credentials:'same-origin',cache:'no-store'});
         if (!fresh.ok) throw new Error('Impossible de renouveler le jeton de sécurité.');
@@ -91,13 +102,18 @@
           if (Array.isArray(value)) value.forEach(v=>body.append(key,v)); else body.append(key,value);
         }
         body.set('csrf_token',csrf);
+        if (isPublicSubmission) body.set('cf-turnstile-response',turnstileToken);
         const blob = await (await fetch(fields.photo_data_url)).blob();
         body.set('photo',new File([blob],'portrait-adhesion.jpg',{type:blob.type || 'image/jpeg'}));
         const response = await fetch(syncUrl,{method:'POST',body,credentials:'same-origin',redirect:'follow'});
         if (!response.ok || !response.url.includes(syncUrl)) throw new Error('La demande n’a pas été acceptée. Elle reste chiffrée sur cet appareil.');
         await store('readwrite','delete',record.id);
       }
-      alert('Synchronisation terminée. Vérifiez les références de dépôt affichées pour chaque demande.');
+      if (isPublicSubmission && records.length > 1) {
+        alert('Une demande a été synchronisée. Pour chaque demande restante, complétez à nouveau la vérification anti-robot puis relancez la synchronisation.');
+      } else {
+        alert('Synchronisation terminée. Vérifiez les références de dépôt affichées pour chaque demande.');
+      }
     } catch (error) { alert(error.message || 'Synchronisation impossible. La demande chiffrée est conservée.'); }
     finally { syncButton.disabled=false; await refresh(); }
   }
