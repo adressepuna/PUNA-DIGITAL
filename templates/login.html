@@ -27,9 +27,8 @@
 
     <section class="login-panel">
       <div class="login-panel-inner">
-        <div class="login-topbar" aria-label="Environnement institutionnel"><span class="login-secure-label"><i></i>{{ tr('Accès sécurisé PUNA') }}</span></div>
+        <div class="login-topbar" aria-hidden="true"></div>
         <div class="login-tools">
-          <span class="login-secure-label"><i></i>{{ tr('Plateforme sécurisée') }}</span>
           <label class="language-switch login-language">
             <span aria-hidden="true">🌐</span>
             <select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">
@@ -89,7 +88,6 @@
             <div class="login-form-options"><span>{{ tr('Accès réservé aux comptes autorisés') }}</span><a href="{{ url_for('admin_forgot_password') }}">{{ tr('Mot de passe oublié ?') }}</a></div>
             <button class="login-submit" type="submit" {% if setup_missing %}disabled{% endif %}>{{ tr('Accéder à mon espace') }} <span>→</span></button>
           </form>
-          <div class="login-security-note"><span aria-hidden="true">▣</span><p>{{ tr('Connexion privée. Les accès sont réservés aux administrateurs autorisés.') }}</p></div>
           <a class="login-back" href="/">← {{ tr('Retour au site institutionnel') }}</a>
         {% endif %}
       </div>
