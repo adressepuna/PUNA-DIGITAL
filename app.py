@@ -2543,6 +2543,47 @@ def toggle_admin_user(user_id):
     flash("Statut du compte mis à jour.","success")
     return redirect(url_for("administration_module"))
 
+
+@app.route("/administration/comptes/<int:user_id>/modifier",methods=["POST"])
+@admin_required
+def edit_admin_user(user_id):
+    if session.get("admin_role")!="super_admin": abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"):
+        flash("Utilisez Mon profil pour modifier votre propre compte.","error")
+        return redirect(url_for("administration_module"))
+    role=request.form.get("role","").strip()
+    if role not in ADMIN_ROLES or role=="super_admin":
+        flash("Rôle non autorisé.","error")
+        return redirect(url_for("administration_module"))
+    user.role=role
+    _audit("modification habilitation","administrateur",user.id,f"{user.username} · {role}")
+    db.session.commit()
+    flash("Habilitation du compte mise à jour.","success")
+    return redirect(url_for("administration_module"))
+
+@app.route("/membres/<reference>/modifier",methods=["POST"])
+@role_required("super_admin","secretariat","organisation")
+def edit_membership_application(reference):
+    member=MembershipApplication.query.filter_by(reference=reference).first_or_404()
+    fields={
+      "first_name":(100,True),"last_name":(120,True),"post_nom":(120,False),
+      "phone":(40,True),"email":(180,False),"province":(100,True),
+      "city":(100,True),"territory":(120,False),"physical_address":(255,False)
+    }
+    changes=[]
+    for field,(limit,required) in fields.items():
+        value=request.form.get(field,"").strip()
+        if required and not value:
+            flash("Les champs obligatoires du dossier doivent être renseignés.","error")
+            return redirect(url_for("gestion_membres"))
+        setattr(member,field,value[:limit] or None if not required else value[:limit])
+        changes.append(field)
+    _audit("modification dossier membre","adhésion",member.id,f"{member.reference} · {', '.join(changes)}")
+    db.session.commit()
+    flash("Dossier du membre mis à jour. La référence et le numéro de membre sont conservés.","success")
+    return redirect(url_for("gestion_membres"))
+
 @app.route("/gestion/<entity>/<int:item_id>/modifier",methods=["POST"])
 @admin_required
 def edit_module_record(entity,item_id):
