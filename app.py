@@ -355,6 +355,26 @@ UI_TRANSLATIONS["ln"].update({
 "Suivi des destinataires (100 derniers)":"Kolandela bato oyo bazwi (100 ya nsuka)"
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"SÉCURITÉ DU COMPTE ADMINISTRATEUR":"ADMINISTRATOR ACCOUNT SECURITY",
+"Sécurisez votre premier accès":"Secure your first sign-in",
+"Modifier mon mot de passe":"Change my password",
+"14 caractères minimum. Privilégiez une phrase secrète longue, unique et difficile à deviner.":"At least 14 characters. Use a long, unique and hard-to-guess passphrase.",
+"Enregistrer mon mot de passe sécurisé":"Save my secure password",
+"Mot de passe actuel":"Current password","Nouveau mot de passe":"New password","Confirmer le nouveau mot de passe":"Confirm new password",
+"Pour protéger votre compte administrateur, choisissez maintenant un mot de passe personnel. Cette étape est obligatoire avant d'accéder au tableau de bord.":"To protect your administrator account, choose a personal password now. This step is required before accessing the dashboard.",
+"Choisissez un nouveau mot de passe confidentiel pour votre compte.":"Choose a new confidential password for your account."
+});
+UI_TRANSLATIONS["ln"].update({
+"SÉCURITÉ DU COMPTE ADMINISTRATEUR":"BOBATELI YA COMPTE YA MOKAMBI",
+"Sécurisez votre premier accès":"Batela kokota na yo ya liboso",
+"Modifier mon mot de passe":"Kobongola mot de sekele na ngai",
+"Mot de passe actuel":"Mot de sekele ya sikoyo","Nouveau mot de passe":"Mot de sekele ya sika","Confirmer le nouveau mot de passe":"Kondimisa mot de sekele ya sika",
+"Enregistrer mon mot de passe sécurisé":"Kobomba mot de sekele na ngai",
+"Choisissez un nouveau mot de passe confidentiel pour votre compte.":"Pona mot de sekele ya sika mpo na compte na yo."
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
