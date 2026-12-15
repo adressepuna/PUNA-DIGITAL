@@ -1763,6 +1763,14 @@ def _verify_turnstile(token):
 
 
 def _membership_submission(local_mode=False):
+    try:
+        with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
+            geo_data=json.load(geo_file)
+        if not isinstance(geo_data.get("provinces"),list) or not geo_data["provinces"]:
+            raise ValueError("Référentiel géographique vide")
+    except (OSError,ValueError,KeyError):
+        app.logger.exception("Impossible de charger le référentiel géographique PUNA.")
+        geo_data={"provinces":[],"kinshasa":{"districts":{},"communes":[]}}
     data={}
     if request.method=="POST":
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
@@ -1787,13 +1795,11 @@ def _membership_submission(local_mode=False):
         if any(not data[k] for k in required):
             errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
-            with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file:
-                geo=json.load(geo_file)
-            province_ref=next((p for p in geo["provinces"] if p["name"]==data["province"]),None)
+            province_ref=next((p for p in geo_data["provinces"] if p["name"]==data["province"]),None)
             if not province_ref:
                 errors.append("La province sélectionnée n’est pas reconnue.")
             elif data["province"]=="Kinshasa":
-                valid_communes=geo["kinshasa"]["districts"].get(data["district"],[])
+                valid_communes=geo_data["kinshasa"]["districts"].get(data["district"],[])
                 if data["commune"] not in valid_communes:
                     errors.append("Le district et la commune sélectionnés ne correspondent pas.")
             else:
@@ -1802,7 +1808,7 @@ def _membership_submission(local_mode=False):
                     errors.append("Le territoire ne correspond pas à la province.")
                 elif data["commune"] and data["commune"] not in territory_ref["subdivisions"]:
                     errors.append("La subdivision sélectionnée ne correspond pas au territoire.")
-        except (OSError,ValueError,KeyError):
+        except (TypeError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
         requested_category=data["category"]
@@ -1870,7 +1876,7 @@ def _membership_submission(local_mode=False):
             for error in errors:
                 flash(error,"error")
             return render_template("adhesion.html",data=data,selected_education=education,
-                turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode),400
+                turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode,geo_data=geo_data),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
             reference=ref,first_name=data["first_name"],last_name=data["last_name"],
@@ -1899,7 +1905,7 @@ def _membership_submission(local_mode=False):
             return redirect(url_for("gestion_membres"))
         return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
     return render_template("adhesion.html",data=data,selected_education=[],
-        turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode)
+        turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode,geo_data=geo_data)
 
 
 @app.route("/adhesion", methods=["GET","POST"])
