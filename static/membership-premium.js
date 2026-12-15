@@ -22,9 +22,9 @@
   if(!dragPoint||!source)return;
   const w=source.naturalWidth,h=source.naturalHeight,scale=Math.max(600/w,600/h)*Number(zoom.value||1);
   const maxX=Math.max(1,(w-600/scale)/2),maxY=Math.max(1,(h-600/scale)/2);
-  const displayScale=(preview.clientWidth||600)/600*scale;
-  panX=Math.max(-1,Math.min(1,panX+(e.clientX-dragPoint.x)/Math.max(1,displayScale)/maxX));
-  panY=Math.max(-1,Math.min(1,panY+(e.clientY-dragPoint.y)/Math.max(1,displayScale)/maxY));
+  const displayScaleX=(preview.clientWidth||600)/600*scale,displayScaleY=(preview.clientHeight||600)/600*scale;
+  panX=Math.max(-1,Math.min(1,panX+(e.clientX-dragPoint.x)/Math.max(1,displayScaleX)/maxX));
+  panY=Math.max(-1,Math.min(1,panY+(e.clientY-dragPoint.y)/Math.max(1,displayScaleY)/maxY));
   dragPoint={x:e.clientX,y:e.clientY};drawCrop();
  });
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>preview.addEventListener(ev,()=>{dragPoint=null;preview.style.cursor='grab';}));
