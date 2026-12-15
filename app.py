@@ -196,6 +196,56 @@ UI_TRANSLATIONS["ln"].update({
 "Importer une photo":"Kotia foto","Enregistrer les modifications":"Kobomba mbongwana","Annuler":"Kolongola","Déconnexion":"Kobima","Administration":"Boyangeli"
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"ACCÈS ADMINISTRATEUR":"ADMINISTRATOR ACCESS","La gestion du PUNA,":"PUNA management,","en toute confiance.":"with confidence.",
+"Un environnement numérique dédié aux personnes dûment habilitées pour administrer les activités et les ressources de la plateforme.":"A digital environment for duly authorized people to manage platform activities and resources.",
+"Configuration requise":"Configuration required","L’accès administrateur n’est pas configuré. Définissez ADMIN_USERNAME et ADMIN_PASSWORD_HASH dans les variables secrètes du serveur.":"Administrator access is not configured. Set ADMIN_USERNAME and ADMIN_PASSWORD_HASH in the server's secret variables.",
+"Identifiant administrateur":"Administrator username","Votre identifiant":"Your username","Afficher":"Show","Connexion privée. Les accès sont réservés aux administrateurs autorisés.":"Private sign-in. Access is restricted to authorized administrators.",
+"SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE":"GENERAL SECRETARIAT · APPLICATION RECORDED","Votre fiche a bien été transmise.":"Your application has been submitted.",
+"Votre demande d’adhésion électronique, avec photo et signature, a été enregistrée. Elle reste soumise à l’examen et au visa des services compétents du PUNA. Cette confirmation ne constitue pas une admission définitive.":"Your electronic membership application, including photo and signature, has been recorded. It remains subject to review and approval by the competent PUNA services. This confirmation does not constitute final admission.",
+"Référence de suivi :":"Tracking reference:","Conservez cette référence pour tout échange avec le secrétariat.":"Keep this reference for any communication with the secretariat.",
+"DEMANDE ENREGISTRÉE · SECRÉTARIAT FINANCIER":"REQUEST RECORDED · FINANCE SECRETARIAT","Votre demande est enregistrée.":"Your request has been recorded.",
+"Votre demande a été enregistrée sous la référence ci-dessous. La confirmation de paiement n’est acquise qu’après vérification officielle.":"Your request has been recorded under the reference below. Payment is confirmed only after official verification.",
+"Référence de paiement :":"Payment reference:","Passerelle de paiement disponible":"Payment gateway available",
+"Vous allez quitter le site PUNA pour autoriser la transaction auprès du prestataire. PUNA ne collecte ni ne stocke le PIN Mobile Money, le numéro de carte ou le CVV.":"You will leave the PUNA website to authorize the transaction with the provider. PUNA does not collect or store Mobile Money PINs, card numbers or CVVs.",
+"Choisissez le réseau de votre carte bancaire":"Choose your bank card network","Continuer vers le paiement sécurisé":"Continue to secure payment",
+"Votre demande est en attente de vérification manuelle. Le service financier communiquera les coordonnées bancaires officielles et validera le paiement après contrôle du justificatif.":"Your request is awaiting manual verification. The finance department will provide official bank details and validate payment after checking the proof.",
+"La passerelle automatique n’est pas configurée sur ce serveur. Aucun débit n’a été effectué. Contactez le service financier pour les modalités officielles.":"The automatic gateway is not configured on this server. No debit has been made. Contact the finance department for official payment instructions.",
+"Suivre ma demande d’adhésion":"Track my membership application","Consultez l’état de votre dossier à l’aide de votre référence et du numéro de téléphone utilisés lors de l’inscription.":"Check your application status using your reference and the phone number used during registration.",
+"Référence de demande":"Application reference","Numéro de téléphone utilisé":"Phone number used","Vérifier mon dossier":"Check my application",
+"RÉSULTAT DE LA CONSULTATION":"QUERY RESULT","Adhésion validée":"Membership approved","Votre numéro de membre est :":"Your member number is:","Conservez ce numéro pour vos démarches et cotisations.":"Keep this number for your procedures and contributions.",
+"Demande non approuvée":"Application not approved","Demande reçue – en attente d’examen":"Application received – pending review",
+"Votre dossier a été enregistré. La soumission ne vaut pas admission automatique.":"Your application has been recorded. Submission does not mean automatic admission.",
+"ESPACE PERSONNEL SÉCURISÉ":"SECURE PERSONAL AREA","Bienvenue dans votre espace membre PUNA.":"Welcome to your PUNA member area.",
+"Mon compte":"My account","Mon statut":"My status","Membre validé":"Approved member","Sécurité":"Security",
+"Protégez votre compte et gardez votre mot de passe confidentiel.":"Protect your account and keep your password confidential.",
+"Changer mon mot de passe":"Change my password","Adhésion validée":"Membership approved",
+"Organisation territoriale du parti":"Territorial organization of the party","Les organes provinciaux sont administrés par les Comités Exécutifs Provinciaux.":"Provincial bodies are administered by Provincial Executive Committees.",
+"Ajouter une structure":"Add an organizational unit","Nom de la structure":"Unit name","Organe statutaire":"Statutory body","Choisir":"Choose",
+"Organe national":"National body","Comité Exécutif Provincial":"Provincial Executive Committee","Comité Urbain":"Urban Committee",
+"Comité Communal ou Territorial":"Communal or Territorial Committee","Comité des Secteurs / Cités / Quartiers urbains":"Sectors / Cities / Urban Neighborhoods Committee",
+"Comité des Groupements / Quartiers / Localités":"Groupings / Neighborhoods / Localities Committee","Cellule urbaine ou localité rurale":"Urban cell or rural locality",
+"Fédération (structure existante)":"Federation (existing structure)","Section (structure existante)":"Section (existing structure)",
+"Sélectionner":"Select","Localisation":"Location","Rattachement hiérarchique":"Parent organizational unit","Aucun / niveau supérieur":"None / top level","Description":"Description",
+"Enregistrer la structure":"Save organizational unit","Cette opération ajoute uniquement les comités provinciaux manquants et conserve les structures déjà enregistrées.":"This operation only adds missing provincial committees and preserves existing structures."
+});
+UI_TRANSLATIONS["ln"].update({
+"ACCÈS ADMINISTRATEUR":"KOKOTA YA MOKAMBI","Bienvenue":"Boyei malamu","Identifiant administrateur":"Nkombo ya mokambi","Mot de passe":"Mot de sekele",
+"Votre identifiant":"Nkombo na yo","Afficher":"Komonisa","Configuration requise":"Ebongiseli esengeli",
+"Votre fiche a bien été transmise.":"Fiche na yo etindami malamu.","Référence de suivi :":"Nimero ya kolandela:",
+"Conservez cette référence pour tout échange avec le secrétariat.":"Bomba nimero oyo mpo na kosolola na sekretaria.",
+"Suivre ma demande d’adhésion":"Kolandela bosengi ya kokota na parti","Référence de demande":"Nimero ya bosengi","Numéro de téléphone utilisé":"Nimero ya telefone oyo osalelaki",
+"Vérifier mon dossier":"Kotala dosie na ngai","RÉSULTAT DE LA CONSULTATION":"EYANO YA KOTALA","Adhésion validée":"Kokota na parti endimami",
+"Votre numéro de membre est :":"Nimero ya mondimi na yo ezali:","Demande non approuvée":"Bosengi endimami te",
+"Demande reçue – en attente d’examen":"Bosengi ezwami – ezali kozela botali",
+"ESPACE PERSONNEL SÉCURISÉ":"ESIKA YA NGAI YA SEKELE","Bienvenue dans votre espace membre PUNA.":"Boyei malamu na esika ya bandimi ya PUNA.",
+"Mon compte":"Compte na ngai","Mon statut":"Ezalela na ngai","Membre validé":"Mondimi endimami","Sécurité":"Bobateli",
+"Changer mon mot de passe":"Kobongola mot de sekele na ngai","Organisation territoriale du parti":"Ebongiseli ya etuka ya parti",
+"Ajouter une structure":"Kobakisa eteni ya ebongiseli","Nom de la structure":"Kombo ya eteni","Organe statutaire":"Organe ya mibeko",
+"Localisation":"Esika","Description":"Ndimbola","Enregistrer la structure":"Kobomba eteni ya ebongiseli"
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
