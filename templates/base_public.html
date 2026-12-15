@@ -19,6 +19,12 @@
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
   <script defer src="{{ url_for('static', filename='navigation.js') }}?v=8"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=1">
+<style>
+.language-switch{display:inline-flex;align-items:center;gap:6px;margin:0 10px;padding:7px 10px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:rgba(255,255,255,.92);color:#17336d;font:600 12px/1.2 inherit;white-space:nowrap}
+.language-switch select{max-width:112px;border:0;background:transparent;color:inherit;font:inherit;outline:none;cursor:pointer}
+.public-language-switch{margin:8px 0 8px 10px}
+@media(max-width:900px){.language-switch{margin:6px 4px}.public-language-switch{display:flex;width:max-content}.language-switch select{max-width:100px}}
+</style>
 </head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
