@@ -726,7 +726,7 @@ def test_local_cash_register_accepts_nonmembers_member_dues_and_expenses():
         sess["admin_role"]="finances"
     page=client.get("/finances/cotisations")
     assert page.status_code==200
-    assert b"Non membre / tiers" in page.data and b"Honoraires d’avocat" in page.data
+    assert b"Non membre / tiers" in page.data and "Honoraires d’avocat".encode("utf-8") in page.data
     token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
     response=client.post("/finances/cotisations/locale",data={
         "csrf_token":token,"entry_type":"income","member_reference":"",
