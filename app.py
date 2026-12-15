@@ -375,6 +375,44 @@ UI_TRANSLATIONS["ln"].update({
 "Choisissez un nouveau mot de passe confidentiel pour votre compte.":"Pona mot de sekele ya sika mpo na compte na yo."
 });
 
+
+UI_TRANSLATIONS["en"].update({
+"Un espace prêt à accueillir les vidéos, directs et publications des comptes officiels du parti.":"A space for videos, live streams and posts from the party's official accounts.",
+"ESPACE VIDÉO OFFICIEL":"OFFICIAL VIDEO AREA","Vidéos et reportages":"Videos and reports",
+"Les vidéos officielles seront intégrées depuis les chaînes et pages authentifiées du PUNA.":"Official videos will be embedded from verified PUNA channels and pages.",
+"En attente du lien officiel":"Awaiting official link","Facebook & publications":"Facebook & posts","Flux officiel du parti":"Official party feed",
+"Les publications Facebook publiques pourront être affichées après confirmation de l’adresse exacte de la page officielle.":"Public Facebook posts can be displayed after the exact official page address is confirmed.",
+"Page à confirmer":"Page to be confirmed","YouTube & autres médias":"YouTube & other media","Chaînes et contenus vidéo":"Channels and video content",
+"Les liens YouTube, vidéos d’activités et albums photo seront ajoutés sans intégrer de comptes tiers non vérifiés.":"YouTube links, activity videos and photo albums will be added without embedding unverified third-party accounts.",
+"Chaîne à confirmer":"Channel to be confirmed","Autres sources de presse :":"Other press sources:",
+"Les publications officielles seront mises à disposition après leur intégration et validation.":"Official publications will be made available after integration and validation.",
+"Texte fondateur et dispositions statutaires.":"Founding text and statutory provisions.","Règles de fonctionnement et procédures internes.":"Operating rules and internal procedures.",
+"Vision, priorités et propositions du parti.":"Vision, priorities and party proposals.","Un espace dédié aux communications institutionnelles, événements et annonces officielles.":"A space for institutional communications, events and official announcements.",
+"ESPACE DE PUBLICATION":"PUBLICATION AREA","Les actualités officielles du PUNA seront publiées ici.":"Official PUNA news will be published here.",
+"Les contenus apparaîtront après validation et publication par les responsables habilités.":"Content will appear after review and publication by authorized officials.",
+"À VENIR":"COMING SOON","RESTONS EN CONTACT":"STAY IN TOUCH","Une question sur le PUNA ?":"A question about PUNA?",
+"Contactez le canal institutionnel du projet pour obtenir des informations vérifiées.":"Contact the project's institutional channel for verified information.",
+"Voir les coordonnées":"View contact details","AGENDA INSTITUTIONNEL":"INSTITUTIONAL CALENDAR","Prochaines activités":"Upcoming activities",
+"Les réunions et événements publiés par les services habilités apparaîtront dans cet agenda.":"Meetings and events published by authorized departments will appear in this calendar.",
+"Lieu":"Location","Aucune activité publique n’a encore été publiée dans l’agenda.":"No public activities have been published in the calendar yet.",
+"CONTACT INSTITUTIONNEL":"INSTITUTIONAL CONTACT","Restons connectés.":"Let's stay connected.","Pour toute demande d’information institutionnelle :":"For institutional information requests:",
+"Coordonnées officielles à confirmer":"Official contact details to be confirmed",
+"Les numéros et adresses seront publiés après validation par le Secrétariat général.":"Phone numbers and addresses will be published after approval by the General Secretariat.",
+"Plateforme institutionnelle en cours de mise en place":"Institutional platform under development","Accès espace de gestion réservé":"Restricted management access"
+});
+UI_TRANSLATIONS["ln"].update({
+"ESPACE VIDÉO OFFICIEL":"ESIKA YA VIDEO YA PUNA","Vidéos et reportages":"Bavideo mpe bansango",
+"En attente du lien officiel":"Tozali kozela lien ya solo","Facebook & publications":"Facebook mpe mikanda","Flux officiel du parti":"Nsango ya solo ya parti",
+"Page à confirmer":"Lokasa esengeli kondimisama","YouTube & autres médias":"YouTube mpe bapanzi-nsango mosusu","Chaînes et contenus vidéo":"Bachaine mpe makambo ya video",
+"Autres sources de presse :":"Bapanzi-nsango mosusu:","Texte fondateur et dispositions statutaires.":"Mokanda ya ebandeli mpe mibeko ya parti.",
+"Règles de fonctionnement et procédures internes.":"Mibeko ya mosala mpe ndenge ya kosala na kati.","Vision, priorités et propositions du parti.":"Emoneli, makambo ya liboso mpe makanisi ya parti.",
+"ESPACE DE PUBLICATION":"ESIKA YA MIKANDA","À VENIR":"EKoya","RESTONS EN CONTACT":"TIKALA NA BISO",
+"Une question sur le PUNA ?":"Ozali na motuna na ntina ya PUNA?","Voir les coordonnées":"Kotala makambo ya kosolola",
+"AGENDA INSTITUTIONNEL":"MANAKA YA PUNA","Prochaines activités":"Misala ekoya","Lieu":"Esika",
+"CONTACT INSTITUTIONNEL":"KOSOLOLA NA PUNA","Restons connectés.":"Totikala na boyokani.","Pour toute demande d’information institutionnelle :":"Mpo na kosenga nsango ya PUNA:",
+"Coordonnées officielles à confirmer":"Makambo ya kosolola esengeli kondimisama","Accès espace de gestion réservé":"Kokota ya boyangeli ezali mpo na bato oyo bandimami"
+});
+
 def translate_ui(message):
     language = session.get("language", "fr")
     return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
