@@ -2092,6 +2092,68 @@ def home_carousel_image(slide_id):
     return response
 
 
+@app.route("/parametres/notifications", methods=["GET", "POST"])
+@role_required("super_admin")
+def manage_notification_settings():
+    setting_key = "notification_test_phone"
+    setting = ApplicationSetting.query.filter_by(key=setting_key).first()
+    default_phone = setting.value if setting else "+243821573199"
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        phone = request.form.get("test_phone", "").strip()
+        if not _brevo_phone_number(phone):
+            flash("Le numéro de test doit être au format international, par exemple +243821573199.", "error")
+            return redirect(url_for("manage_notification_settings"))
+        if action == "save":
+            if setting is None:
+                setting = ApplicationSetting(key=setting_key, value=phone[:160])
+                db.session.add(setting)
+            else:
+                setting.value = phone[:160]
+            _audit("modification numéro de test", "paramètres notifications", None, phone)
+            db.session.commit()
+            flash("Numéro de test enregistré. Il pourra être modifié à tout moment.", "success")
+            return redirect(url_for("manage_notification_settings"))
+        if action in ("test_sms", "test_whatsapp"):
+            test_message = "TEST PUNA DIGITAL : vérification du canal de notification. Ceci est un message de test, aucune action n’est requise."
+            if action == "test_sms":
+                ok, detail = _send_member_sms(phone, test_message)
+                channel = "SMS"
+            else:
+                ok, detail = _send_member_whatsapp(phone, {
+                    "subject": "Test PUNA DIGITAL",
+                    "message": test_message[:900]
+                })
+                channel = "WhatsApp"
+            _audit("test canal " + channel.lower(), "notifications", None,
+                   ("accepté" if ok else "échec") + " vers " + phone)
+            db.session.commit()
+            if ok:
+                flash(channel + " : demande acceptée par Brevo pour " + phone + ". Vérifiez la réception sur le téléphone.", "success")
+            else:
+                flash(channel + " : envoi non accepté. " + (detail or "Vérifiez la configuration Brevo."), "error")
+            return redirect(url_for("manage_notification_settings"))
+        if action == "test_email":
+            address = request.form.get("test_email", "").strip().lower()
+            if not _campaign_email_valid(address):
+                flash("Saisissez une adresse e-mail valide pour le test.", "error")
+            elif not _email_api_is_configured():
+                flash("Brevo e-mail n’est pas configuré. Vérifiez les variables d’environnement.", "error")
+            else:
+                ok = _send_member_email(address, "[TEST] PUNA DIGITAL - Vérification e-mail",
+                    "Ceci est un message de test PUNA DIGITAL. Aucune action n’est requise.", None, None)
+                _audit("test canal e-mail", "notifications", None,
+                       ("accepté" if ok else "échec") + " vers " + address)
+                db.session.commit()
+                flash("E-mail de test accepté par Brevo. Vérifiez la boîte de réception et les courriers indésirables." if ok
+                      else "Échec e-mail. Vérifiez la configuration Brevo et les journaux Railway.",
+                      "success" if ok else "error")
+            return redirect(url_for("manage_notification_settings"))
+        flash("Action de test inconnue.", "error")
+        return redirect(url_for("manage_notification_settings"))
+    return render_template("notification_settings.html", test_phone=default_phone)
+
+
 @app.route("/parametres/identite", methods=["GET", "POST"])
 @role_required("super_admin")
 def manage_brand_identity():
