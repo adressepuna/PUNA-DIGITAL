@@ -35,7 +35,7 @@
     <div class="puna-form-section">
       <div class="puna-form-section-title"><span>02</span><div><h2>{{ tr('Adresse et rattachement géographique') }}</h2><p>{{ tr('Les subdivisions proposées changent automatiquement selon la province.') }}</p></div></div>
       <div class="puna-form-fields">
-        <label>{{ tr('Province ') }}<em>*</em><select id="province-select" name="province" data-source="{{ url_for('static', filename='data/rdc-administrative.json') }}" data-selected="{{ data.get('province','')|e }}" required><option value="">{{ tr('Sélectionner une province') }}</option>{% for province_item in geo_data.get('provinces', []) %}<option value="{{ province_item.name|e }}" {% if data.get('province', '') == province_item.name %}selected{% endif %}>{{ province_item.name }}</option>{% endfor %}</select></label>
+        <label>{{ tr('Province actuelle / résidence ') }}<em>*</em><select id="province-select" name="province" data-source="{{ url_for('static', filename='data/rdc-administrative.json') }}" data-selected="{{ data.get('province','')|e }}" required><option value="">{{ tr('Sélectionner une province') }}</option>{% for province_item in geo_data.get('provinces', []) %}<option value="{{ province_item.name|e }}" {% if data.get('province', '') == province_item.name %}selected{% endif %}>{{ province_item.name }}</option>{% endfor %}</select></label>
         <label>{{ tr('Chef-lieu ') }}<input id="capital-field" name="capital" readonly value="{{ data.get('capital','') }}" placeholder="Sélection automatique"></label>
         <label id="district-wrap" hidden>{{ tr('District ') }}<em>*</em><select id="district-select" name="district" data-selected="{{ data.get('district','')|e }}"><option value="">{{ tr('Choisir le district') }}</option></select></label>
         <label id="territory-wrap">{{ tr('Territoire ') }}<em>*</em><select id="territory-select" name="territory" data-selected="{{ data.get('territory','')|e }}"><option value="">{{ tr('Choisir le territoire') }}</option></select></label>
@@ -75,7 +75,7 @@
       </div>
       <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
       {% if not local_mode %}
-        {% if turnstile_site_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<p class="puna-captcha-note">La vérification anti-robot doit être configurée par le Secrétariat technique avant toute adhésion en production.</p>{% endif %}
+        {% if turnstile_site_key %}<div class="puna-captcha-box"><strong>Vérification de sécurité obligatoire</strong><p>Avant l’envoi, cochez ou terminez le contrôle anti-robot ci-dessous. Si le contrôle n’apparaît pas, actualisez la page et réessayez.</p><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="light" data-size="normal"></div></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% else %}<div class="puna-captcha-note" role="alert"><strong>Adhésion momentanément indisponible.</strong><p>Le contrôle Cloudflare Turnstile n’est pas configuré. Le Secrétariat technique doit ajouter les clés publiques et secrètes dans Railway.</p></div>{% endif %}
       {% else %}
         <div class="payment-disclaimer"><b>Enregistrement présentiel</b><p>La demande suit le même contrôle d’identité, de majorité, de rattachement géographique, de photo et de signature que le formulaire public. Elle sera soumise à validation avant l’attribution du numéro et de la carte définitive.</p></div>
       {% endif %}
@@ -93,7 +93,10 @@
 .puna-camera-action{background:#fff;color:#102b67}
 .puna-photo-preview{overflow:hidden;border-radius:18px;background:#f1f5f9}
 .puna-photo-preview img{width:100%;height:100%;object-fit:cover}
-.puna-captcha-note{padding:12px;border-radius:10px;background:#fff7ed;color:#9a3412}
+.puna-captcha-note{padding:14px;border-radius:10px;background:#fff7ed;color:#9a3412}
+.puna-captcha-box{padding:16px;border:1px solid #cbd8ef;border-left:4px solid #123fc4;border-radius:14px;background:#f4f7fd;margin:18px 0}
+.puna-captcha-box strong{display:block;color:#061e6e;font-size:16px}
+.puna-captcha-box p{color:#52627c;margin:6px 0 12px}
 @media(max-width:680px){.puna-form-brand img{width:94px;height:94px}.puna-photo-actions{grid-template-columns:1fr}}
 </style>
 <script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-3" defer></script>
