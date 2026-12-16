@@ -1,6 +1,5 @@
 {% extends "base.html" if local_mode else "base_public.html" %}
-{% block title %}Adhésion électronique · PUNA<script src="{{ url_for('static', filename='membership-geography.js') }}?v=20261216-1" defer></script>
-{% endblock %}
+{% block title %}Adhésion électronique · PUNA{% endblock %}
 {% block content %}
 <section class="public-section form-page puna-membership puna-electronic">
   <header class="puna-form-brand">
@@ -101,4 +100,5 @@
 </style>
 <script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-3" defer></script>
 <script src="{{ url_for('static', filename='offline-membership.js') }}?v=20261216-2" defer></script>
+<script src="{{ url_for('static', filename='membership-geography.js') }}?v=20261216-1" defer></script>
 {% endblock %}
