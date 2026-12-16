@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Diffusion {{ campaign.id }} · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="section-kicker">COMMUNICATION · CAMPAGNE #{{ campaign.id }}</div><h1>{{ campaign.title }}</h1><p>Suivi des destinataires et des envois par canal.</p></section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+<div class="panel" style="max-width:1000px;padding:24px;margin:20px 0">
+<p><b>Objet :</b> {{ campaign.subject }}</p><p><b>Cible :</b> {{ campaign.target_type }}{% if campaign.target_value %} — {{ campaign.target_value }}{% endif %}</p><p><b>Canaux :</b> {{ campaign.channels|replace(',',', ') }}</p>
+<div style="white-space:pre-wrap">{{ campaign.body }}</div>
+<hr>
+{% if campaign.status == 'draft' %}
+<h2>Aperçu avant diffusion</h2>
+<p><b>{{ preview_total }}</b> membre(s) éligible(s) dans la cible.</p>
+<ul>{% for channel,count in channel_counts.items() %}<li>{{ channel }} : {{ count }} destinataire(s) unique(s)</li>{% endfor %}</ul>
+<p class="muted">L’aperçu compte les coordonnées valides et déduplique les destinations par canal. Le lancement ne se fait qu’après confirmation ci-dessous.</p>
+<form method="post" action="{{ url_for('broadcast_send',campaign_id=campaign.id) }}" onsubmit="return confirm('Confirmez-vous le lancement de cette diffusion aux destinataires affichés ?');">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="confirm_send" value="yes">
+<button class="btn-primary" type="submit">Confirmer et préparer les envois</button>
+</form>
+{% elif campaign.status == 'sending' %}
+<h2>Diffusion en cours</h2><p>{{ campaign.sent_count }} accepté(s) · {{ campaign.failed_count }} échec(s) · {{ pending_count }} restant(s)</p>
+<form method="post" action="{{ url_for('broadcast_send',campaign_id=campaign.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-primary" type="submit">Traiter le prochain lot (10)</button></form>
+{% else %}
+<h2>Résultat</h2><p>État : {{ campaign.status }} · {{ campaign.sent_count }} accepté(s) · {{ campaign.failed_count }} échec(s)</p>
+{% endif %}
+</div>
+<div class="panel" style="max-width:1000px;padding:24px;margin:20px 0"><h2>Historique des 100 derniers destinataires</h2>
+{% if recipients %}<div style="overflow-x:auto"><table><thead><tr><th>Membre</th><th>Canal</th><th>Destination</th><th>État</th><th>Détail</th></tr></thead><tbody>
+{% for r in recipients %}<tr><td>{{ r.first_name }} {{ r.last_name }}<br><small>{{ r.member_reference }}</small></td><td>{{ r.channel }}</td><td>{{ r.destination }}</td><td>{{ r.status }}</td><td>{{ r.error_message or '—' }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Les destinataires seront préparés après confirmation.</p>{% endif %}
+</div>
+{% endblock %}
