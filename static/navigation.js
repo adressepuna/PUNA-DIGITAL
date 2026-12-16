@@ -28,7 +28,8 @@
       toggle.setAttribute("aria-label", "Ouvrir le menu");
       backdrop.classList.remove("is-visible");
       backdrop.style.setProperty("display", "none", "important");
-      nav.style.removeProperty("z-index");
+      nav.removeAttribute("style");
+      backdrop.removeAttribute("style");
       document.body.classList.remove("menu-open");
       document.documentElement.classList.remove("menu-open");
       if (restoreFocus && mobile()) toggle.focus({ preventScroll: true });
@@ -62,7 +63,7 @@
       nav.style.setProperty("opacity", "1", "important");
       nav.style.setProperty("pointer-events", "auto", "important");
       nav.style.setProperty("transform", "translateX(0)", "important");
-      nav.style.setProperty("background", "#10213b", "important");
+      nav.style.setProperty("background", "linear-gradient(145deg,#061e6e,#0b329e 58%,#123fc4)", "important");
       nav.style.setProperty("flex-direction", "column", "important");
       document.body.classList.add("menu-open");
       document.documentElement.classList.add("menu-open");
