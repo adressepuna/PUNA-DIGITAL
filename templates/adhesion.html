@@ -73,9 +73,7 @@
         <input type="hidden" name="signature_data" id="signature-data"><div class="signature-foot"><span>{{ tr('Signature électronique') }}</span><span id="signature-status">En attente</span></div>
       </div>
       <label class="puna-honeypot" aria-hidden="true">Ne pas remplir<input name="website_url" tabindex="-1" autocomplete="off"></label>
-      {% if not local_mode %}
-        {% if recaptcha_site_key %}<div class="puna-captcha-box"><strong>Vérification de sécurité obligatoire</strong><p>Cochez la case « Je ne suis pas un robot » pour confirmer que vous êtes une personne.</p><div class="g-recaptcha" data-sitekey="{{ recaptcha_site_key }}"></div></div><script src="https://www.google.com/recaptcha/api.js" async defer></script>{% else %}<div class="puna-captcha-note" role="alert"><strong>Adhésion momentanément indisponible.</strong><p>Google reCAPTCHA n’est pas configuré. Le Secrétariat technique doit ajouter les clés du site et la clé secrète dans Railway.</p></div>{% endif %}
-      {% else %}
+      {% if local_mode %}
         <div class="payment-disclaimer"><b>Enregistrement présentiel</b><p>La demande suit le même contrôle d’identité, de majorité, de rattachement géographique, de photo et de signature que le formulaire public. Elle sera soumise à validation avant l’attribution du numéro et de la carte définitive.</p></div>
       {% endif %}
     </div>
@@ -92,10 +90,6 @@
 .puna-camera-action{background:#fff;color:#102b67}
 .puna-photo-preview{overflow:hidden;border-radius:18px;background:#f1f5f9}
 .puna-photo-preview img{width:100%;height:100%;object-fit:cover}
-.puna-captcha-note{padding:14px;border-radius:10px;background:#fff7ed;color:#9a3412}
-.puna-captcha-box{padding:16px;border:1px solid #cbd8ef;border-left:4px solid #123fc4;border-radius:14px;background:#f4f7fd;margin:18px 0}
-.puna-captcha-box strong{display:block;color:#061e6e;font-size:16px}
-.puna-captcha-box p{color:#52627c;margin:6px 0 12px}
 @media(max-width:680px){.puna-form-brand img{width:94px;height:94px}.puna-photo-actions{grid-template-columns:1fr}}
 </style>
 <script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-3" defer></script>
