@@ -83,8 +83,14 @@ def _send_membership_document(member, title, subject, filename):
     pdf = _pdf_document(title, [
         ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
-        ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
-        ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
+        ("E-mail", member.email), ("Téléphone", member.phone),
+        ("Province actuelle / résidence", member.province),
+        ("District / territoire actuel", member.current_district or member.current_territory or member.territory or member.city),
+        ("Commune actuelle", member.current_commune or "—"), ("Quartier / localité actuelle", member.current_locality or "—"),
+        ("Province d’origine", member.origin_province or "Non renseignée"),
+        ("District / territoire d’origine", member.origin_district or member.origin_territory or "—"),
+        ("Commune / secteur d’origine", member.origin_commune or "—"), ("Localité d’origine", member.origin_locality or "—"),
+        ("Fédération", member.federation),
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, subject,
