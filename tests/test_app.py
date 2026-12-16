@@ -705,7 +705,7 @@ def test_local_membership_uses_full_electronic_form_and_persists_photo_signature
         "nationality":"Congolaise","civil_status":"Célibataire","province":"Kinshasa",
         "capital":"Kinshasa","district":"Mont-Amba","commune":"Limete",
         "physical_address":"7ème rue","phone":phone,"email":"",
-        "federation":"Fédération Kinshasa","category":"effectif",
+        "federation":"Fédération Kinshasa","origin_province":"Kinshasa","origin_district":"Mont-Amba","origin_commune":"Limete","category":"effectif",
         "education_levels":["Secondaire","1er cycle"],"consent":"yes",
         "signature_data":signature,"website_url":"",
         "photo":(photo,"portrait.png","image/png")
@@ -988,7 +988,7 @@ def test_members_admin_geographic_pockets_and_filters(monkeypatch):
     _login_admin(client, "test-admin-geography", "Test-Password-123!")
     response = client.get("/membres?origin_province=Mongala&residence_province=Kinshasa")
     assert response.status_code == 200
-    assert b"Classement g" in response.data
+    assert "CLASSEMENT GÉOGRAPHIQUE DES MEMBRES".encode("utf-8") in response.data
     assert b"Province d'origine" in response.data or "Province d’origine".encode("utf-8") in response.data
 
 
