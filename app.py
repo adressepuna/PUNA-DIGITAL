@@ -2375,6 +2375,10 @@ def _verify_turnstile(token):
     try:
         with urllib.request.urlopen(req,timeout=5) as response:
             result=json.loads(response.read().decode("utf-8"))
+        if not result.get("success"):
+            # Journaliser uniquement les codes, jamais le jeton du candidat.
+            codes=result.get("error-codes") or []
+            app.logger.info("Contrôle Turnstile refusé (codes=%s).", ",".join(str(x) for x in codes))
         return bool(result.get("success"))
     except Exception:
         app.logger.warning("Vérification CAPTCHA indisponible pour une demande d'adhésion.")
@@ -2404,8 +2408,14 @@ def _membership_submission(local_mode=False):
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot est réservé au formulaire public. L’agent authentifié
         # conserve les mêmes validations métier et les mêmes pièces obligatoires.
-        if not local_mode and not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()):
-            errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
+        if not local_mode:
+            turnstile_token=request.form.get("cf-turnstile-response","").strip()
+            if not os.environ.get("TURNSTILE_SITE_KEY","").strip() or not os.environ.get("TURNSTILE_SECRET_KEY","").strip():
+                errors.append("Le contrôle anti-robot n’est pas correctement configuré. Le Secrétariat technique doit vérifier les clés Cloudflare Turnstile.")
+            elif not turnstile_token:
+                errors.append("Faites défiler jusqu’au contrôle Cloudflare, validez la vérification anti-robot, puis renvoyez le formulaire.")
+            elif not _verify_turnstile(turnstile_token):
+                errors.append("La vérification anti-robot a expiré ou n’a pas été reconnue. Recommencez le contrôle Cloudflare, puis réessayez.")
         required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
         if data.get("province") == "Kinshasa":
             if not data.get("district") or not data.get("commune"):
