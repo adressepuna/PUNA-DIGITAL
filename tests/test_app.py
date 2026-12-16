@@ -999,3 +999,11 @@ def test_public_membership_form_does_not_require_captcha_before_domain_setup():
     assert b'g-recaptcha' not in response.data
     assert b'google.com/recaptcha/api.js' not in response.data
     assert b'cf-turnstile' not in response.data
+
+
+def test_member_card_template_contains_duplex_and_issue_controls():
+    from pathlib import Path
+    template=Path(app.root_path,"templates","member_card.html").read_text(encoding="utf-8")
+    assert "Imprimer recto-verso" in template
+    assert "Confirmer la délivrance de la carte" in template
+    assert "member-card-qr" in template
