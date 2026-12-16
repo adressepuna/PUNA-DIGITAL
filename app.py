@@ -1684,9 +1684,19 @@ def manage_contributions():
             )
             db.session.add(entry)
             db.session.flush()
+            dues_period=contribution.created_at.astimezone(timezone.utc).strftime("%Y-%m")
+            dues_key="dues_period_"+str(member.id)+"_"+dues_period
+            dues_setting=ApplicationSetting.query.filter_by(key=dues_key).first()
+            if dues_setting: dues_setting.value="paid:"+contribution.reference
+            else: db.session.add(ApplicationSetting(key=dues_key,value="paid:"+contribution.reference))
             _audit("confirmation cotisation", "cotisation", contribution.id,
                    f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
         else:
+            if member:
+                dues_period=contribution.created_at.astimezone(timezone.utc).strftime("%Y-%m")
+                dues_key="dues_period_"+str(member.id)+"_"+dues_period
+                dues_setting=ApplicationSetting.query.filter_by(key=dues_key).first()
+                if dues_setting and dues_setting.value.endswith(contribution.reference): db.session.delete(dues_setting)
             _audit("rejet cotisation", "cotisation", contribution.id, contribution.reference)
         contribution.status = new_status
         labels = {"confirmed": "confirmée", "rejected": "rejetée"}
@@ -2607,8 +2617,17 @@ def carte_membre(reference):
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
     issued=ApplicationSetting.query.filter_by(key="card_issued_"+str(member.id)).first()
+    valid_until=None
+    if issued:
+        try:
+            issued_dt=datetime.fromisoformat(issued.value.replace("Z","+00:00"))
+            try: valid_dt=issued_dt.replace(year=issued_dt.year+1)
+            except ValueError: valid_dt=issued_dt.replace(year=issued_dt.year+1,day=28)
+            valid_until=valid_dt.strftime("%d/%m/%Y")
+        except (ValueError,TypeError):
+            valid_until=None
     return render_template("member_card.html",member=member,photo_uri=photo_uri,
-        card_settings=_member_card_settings(),issued_at=issued.value if issued else None)
+        card_settings=_member_card_settings(),issued_at=issued.value if issued else None,valid_until=valid_until)
 
 
 
@@ -2661,6 +2680,97 @@ def local_membership():
     return _membership_submission(local_mode=True)
 
 
+def _next_member_number(year=None):
+    """Retourne le prochain numéro libre pour l'année, sans se baser sur l'ID du dossier."""
+    year = year or datetime.now(timezone.utc).year
+    prefix = f"PUNA-M-{year}-"
+    rows = MembershipApplication.query.filter(
+        MembershipApplication.member_number.like(prefix + "%")
+    ).with_entities(MembershipApplication.member_number).all()
+    used = set()
+    for (number,) in rows:
+        try:
+            used.add(int(number.rsplit("-", 1)[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+    next_number = max(used, default=0) + 1
+    while next_number in used:
+        next_number += 1
+    return f"{prefix}{next_number:06d}"
+
+
+@app.route("/membres/actions-groupees", methods=["POST"])
+@role_required("super_admin","secretariat","organisation")
+def bulk_membership_actions():
+    action=request.form.get("action","")
+    raw_ids=request.form.getlist("member_ids")
+    ids=[]
+    for value in raw_ids:
+        try:
+            item_id=int(value)
+            if item_id>0 and item_id not in ids: ids.append(item_id)
+        except (TypeError,ValueError):
+            continue
+    if not ids:
+        flash("Sélectionnez au moins un dossier avant de continuer.","error")
+        return redirect(url_for("gestion_membres"))
+    members=MembershipApplication.query.filter(MembershipApplication.id.in_(ids)).order_by(MembershipApplication.id.asc()).all()
+    now=datetime.now(timezone.utc)
+    if action=="approve_pending":
+        pending=[m for m in members if m.status=="pending"]
+        if not pending:
+            flash("Aucune demande en attente dans votre sélection.","warning")
+            return redirect(url_for("gestion_membres"))
+        prepared=[]
+        for member in pending:
+            member.status="approved"
+            member.review_note=""
+            member.reviewed_at=now
+            if not member.member_number:
+                member.member_number=_next_member_number(now.year)
+            db.session.flush()
+            account,temporary_password=_member_account_for(member,create=True,with_password=True)
+            prepared.append((member,account,temporary_password))
+            _audit("validation groupée adhésion","adhésion",member.id,
+                   f"{member.reference} · numéro {member.member_number}")
+        db.session.commit()
+        sent_count=0
+        for member,account,temporary_password in prepared:
+            if temporary_password:
+                sent=_send_member_email(member.email,"PUNA DIGITAL - Activation de votre espace membre",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    None,None)
+                sent_count+=1 if sent else 0
+            _send_membership_document(member,"FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
+                "PUNA DIGITAL - Votre adhésion est validée",f"Validation-adhesion-{member.member_number}.pdf")
+        flash(f"{len(prepared)} demande(s) validée(s) en lot. {sent_count} message(s) d’activation transmis par e-mail. Les autres identifiants sont disponibles au secrétariat pour remise confidentielle.","success")
+    elif action=="reserve_numbers":
+        eligible=[m for m in members if m.status=="approved" and not m.member_number]
+        if not eligible:
+            flash("Aucun membre validé sans numéro dans votre sélection. Les numéros existants ont été conservés.","warning")
+            return redirect(url_for("gestion_membres"))
+        year=now.year
+        prefix=f"PUNA-M-{year}-"
+        existing=MembershipApplication.query.filter(MembershipApplication.member_number.like(prefix+"%")).with_entities(MembershipApplication.member_number).all()
+        used=set()
+        for (number,) in existing:
+            try: used.add(int(number.rsplit("-",1)[1]))
+            except (TypeError,ValueError,IndexError): pass
+        next_number=max(used,default=0)+1
+        for member in eligible:
+            while next_number in used: next_number+=1
+            member.member_number=f"{prefix}{next_number:06d}"
+            used.add(next_number)
+            next_number+=1
+            _audit("réservation numéro membre","adhésion",member.id,
+                   f"{member.reference} · numéro réservé {member.member_number}")
+        db.session.commit()
+        flash(f"{len(eligible)} numéro(s) de membre réservé(s) pour les adhésions déjà validées. Les dossiers et les cartes existantes n’ont pas été modifiés.","success")
+    else:
+        flash("Action groupée non reconnue.","error")
+    return redirect(url_for("gestion_membres"))
+
+
 @app.route("/membres", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def gestion_membres():
@@ -2671,7 +2781,7 @@ def gestion_membres():
         if action=="approve":
             member.status="approved"
             if not member.member_number:
-                member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
+                member.member_number=_next_member_number()
             member.review_note=""
             db.session.flush()
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
@@ -2775,9 +2885,15 @@ def cotisation():
         if not member:
             flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
             return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+        dues_period=datetime.now(timezone.utc).strftime("%Y-%m")
+        dues_key="dues_period_"+str(member.id)+"_"+dues_period
+        if ApplicationSetting.query.filter_by(key=dues_key).first():
+            flash("La cotisation de "+dues_period+" est déjà enregistrée ou en attente de confirmation. Contactez le service financier.","warning")
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
         ref="PAY-"+secrets.token_hex(5).upper()
         db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,
             currency=currency,method=method,payer_phone=phone))
+        db.session.add(ApplicationSetting(key=dues_key,value="pending:"+ref))
         db.session.commit()
         return render_template("cotisation_confirmation.html",reference=ref,method=method,
             malipo_enabled=_malipo_enabled())

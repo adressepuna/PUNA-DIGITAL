@@ -18,7 +18,7 @@
    <footer><span>{{ card_settings.card_footer }}</span><span>{{ card_settings.card_validity }}</span></footer>
   </article>
  </div>
- <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte marquée comme délivrée le {{ issued_at[:10] }}.{% else %}Carte prête à être contrôlée avant délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
+ <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte délivrée le {{ issued_at[:10] }}. Validité annuelle jusqu’au {{ valid_until or "date à vérifier" }}.{% else %}Carte prête à être contrôlée avant délivrance. La validité annuelle commence à la date de délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
  <p class="card-print-note">Pour une impression PVC : choisissez le format 85,6 × 54 mm, échelle 100 % et recto-verso avec retournement sur le bord long. Sans duplex, imprimez les deux pages séparément.</p>
 </section>
 {% endblock %}

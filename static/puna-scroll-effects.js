@@ -22,6 +22,24 @@
       }
     });
 
+
+    const bulkForm = document.querySelector("#bulkMembershipActions");
+    const selectAll = document.querySelector("[data-select-all-members]");
+    if (bulkForm && selectAll) {
+      const checks = [...document.querySelectorAll('input[name="member_ids"][form="bulkMembershipActions"]')];
+      const sync = () => {
+        const selected = checks.filter(input => input.checked).length;
+        selectAll.textContent = selected === checks.length && checks.length ? "Tout désélectionner" : "Tout sélectionner";
+      };
+      selectAll.addEventListener("click", () => {
+        const next = !checks.every(input => input.checked);
+        checks.forEach(input => { input.checked = next; });
+        sync();
+      });
+      checks.forEach(input => input.addEventListener("change", sync));
+      sync();
+    }
+
     const headers = [...document.querySelectorAll(".public-header,.topbar")];
     const updateHeader = () => {
       const scrolled = window.scrollY > 12;
