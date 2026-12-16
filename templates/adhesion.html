@@ -1,5 +1,6 @@
 {% extends "base.html" if local_mode else "base_public.html" %}
-{% block title %}Adhésion électronique · PUNA{% endblock %}
+{% block title %}Adhésion électronique · PUNA<script src="{{ url_for('static', filename='membership-geography.js') }}?v=20261216-1" defer></script>
+{% endblock %}
 {% block content %}
 <section class="public-section form-page puna-membership puna-electronic">
   <header class="puna-form-brand">
@@ -39,14 +40,25 @@
         <label id="district-wrap" hidden>{{ tr('District ') }}<em>*</em><select id="district-select" name="district" data-selected="{{ data.get('district','')|e }}"><option value="">{{ tr('Choisir le district') }}</option></select></label>
         <label id="territory-wrap">{{ tr('Territoire ') }}<em>*</em><select id="territory-select" name="territory" data-selected="{{ data.get('territory','')|e }}"><option value="">{{ tr('Choisir le territoire') }}</option></select></label>
         <label id="commune-wrap" hidden>{{ tr('Commune ') }}<em>*</em><select id="commune-select" name="commune" data-selected="{{ data.get('commune','')|e }}"><option value="">{{ tr('Choisir la commune') }}</option></select></label>
+        <label>{{ tr('Quartier / localité actuelle') }}<input name="current_locality" maxlength="160" value="{{ data.get('current_locality','') }}" placeholder="Quartier ou localité de résidence"></label>
         <label class="puna-address-full">{{ tr('Adresse physique ') }}<em>*</em><input name="physical_address" required maxlength="255" value="{{ data.get('physical_address','') }}" placeholder="Quartier, avenue, numéro, référence"></label>
         <label>{{ tr('Téléphone ') }}<em>*</em><input type="tel" name="phone" required maxlength="40" value="{{ data.get('phone','') }}" placeholder="+243…" autocomplete="tel"></label>
         <label>{{ tr('E-mail') }}<input type="email" name="email" maxlength="180" value="{{ data.get('email','') }}" autocomplete="email"></label>
       </div>
       <p class="puna-data-note">Référentiel administratif embarqué : les listes restent disponibles en mode local, sans Internet.</p>
     </div>
+    <div class="puna-form-section puna-origin-section">
+      <div class="puna-form-section-title"><span>03</span><div><h2>Province et lieu d’origine</h2><p>Indiquez votre provenance familiale ou géographique. Ces renseignements resteront distincts de votre résidence actuelle.</p></div></div>
+      <div class="puna-form-fields">
+        <label>Province d’origine <em>*</em><select id="origin-province-select" name="origin_province" required data-selected="{{ data.get('origin_province','')|e }}"><option value="">Sélectionner une province</option></select></label>
+        <label id="origin-district-wrap" hidden>District d’origine <em>*</em><select id="origin-district-select" name="origin_district" data-selected="{{ data.get('origin_district','')|e }}"><option value="">Choisir le district</option></select></label>
+        <label id="origin-territory-wrap">Territoire / ville d’origine <em>*</em><select id="origin-territory-select" name="origin_territory" data-selected="{{ data.get('origin_territory','')|e }}"><option value="">Choisir le territoire</option></select></label>
+        <label id="origin-commune-wrap" hidden>Commune / secteur / chefferie d’origine <select id="origin-commune-select" name="origin_commune" data-selected="{{ data.get('origin_commune','')|e }}"><option value="">Choisir la subdivision</option></select></label>
+        <label>Localité / village d’origine<input name="origin_locality" maxlength="160" value="{{ data.get('origin_locality','') }}" placeholder="Village, quartier ou localité"></label>
+      </div>
+    </div>
     <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>03</span><div><h2>{{ tr('Parcours et rattachement politique') }}</h2><p>{{ tr('Renseignements utiles au dossier d’adhésion.') }}</p></div></div>
+      <div class="puna-form-section-title"><span>04</span><div><h2>{{ tr('Parcours et rattachement politique') }}</h2><p>{{ tr('Renseignements utiles au dossier d’adhésion.') }}</p></div></div>
       <div class="puna-form-fields">
         <fieldset class="puna-education"><legend>{{ tr('Niveau(x) d’études') }} <em>*</em></legend><div class="puna-check-grid">{% for x in ['Primaire','Secondaire','1er cycle','2ème cycle','3ème cycle'] %}<label><input type="checkbox" name="education_levels" value="{{ x }}" {% if x in selected_education %}checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</div></fieldset>
         <label>{{ tr('Fédération de rattachement') }} <em>*</em><input name="federation" required maxlength="160" value="{{ data.get('federation','') }}" placeholder="{{ tr('Votre fédération') }}"></label>
@@ -54,7 +66,7 @@
       </div>
     </div>
     <div class="puna-form-section">
-      <div class="puna-form-section-title"><span>04</span><div><h2>{{ tr('Déclaration et signature') }}</h2><p>{{ tr('Confirmez l’exactitude de votre demande.') }}</p></div></div>
+      <div class="puna-form-section-title"><span>05</span><div><h2>{{ tr('Déclaration et signature') }}</h2><p>{{ tr('Confirmez l’exactitude de votre demande.') }}</p></div></div>
       <div class="puna-declaration">Je déclare que les renseignements fournis sont exacts et je m’engage à respecter les idéaux, les Statuts et le Règlement intérieur du Parti de l’Unité Nationale (PUNA).</div>
       <label class="puna-consent"><input type="checkbox" name="consent" value="yes" required> Je confirme l’exactitude des renseignements et autorise leur utilisation pour l’instruction et le suivi administratif de ma demande.</label>
       <div class="puna-signature-panel"><div class="puna-signature-head"><div><h3>{{ tr('Signature du candidat') }} <em>*</em></h3><p>{{ tr('Signez avec le doigt, un stylet ou la souris.') }}</p></div><button type="button" id="clear-signature">{{ tr('Effacer') }}</button></div>
@@ -84,6 +96,6 @@
 .puna-captcha-note{padding:12px;border-radius:10px;background:#fff7ed;color:#9a3412}
 @media(max-width:680px){.puna-form-brand img{width:94px;height:94px}.puna-photo-actions{grid-template-columns:1fr}}
 </style>
-<script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-2" defer></script>
-<script src="{{ url_for('static', filename='offline-membership.js') }}?v=20261216" defer></script>
+<script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-3" defer></script>
+<script src="{{ url_for('static', filename='offline-membership.js') }}?v=20261216-2" defer></script>
 {% endblock %}
