@@ -3531,7 +3531,7 @@ def edit_membership_application(reference):
       "phone":(40,True),"email":(180,False),"province":(100,True),
       "city":(100,True),"territory":(120,False),"physical_address":(255,False),
       "current_district":(120,False),"current_territory":(120,False),"current_commune":(120,False),"current_locality":(160,False),
-      "origin_province":(100,True),"origin_district":(120,False),"origin_territory":(120,False),"origin_commune":(120,False),"origin_locality":(160,False)
+      "origin_province":(100,False),"origin_district":(120,False),"origin_territory":(120,False),"origin_commune":(120,False),"origin_locality":(160,False)
     }
     changes=[]
     for field,(limit,required) in fields.items():
