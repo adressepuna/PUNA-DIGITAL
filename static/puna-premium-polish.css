@@ -119,3 +119,114 @@ html body a:not([class]){color:#1747b8;text-underline-offset:3px}
  .member-card-qr{width:11mm;height:11mm}
  .card-back-content{padding:2mm 3mm}
 }
+
+
+/* PUNA DIGITAL — lisibilité dashboard et menu mobile unifiés */
+body:not(.public-body) .main{
+  color:#142544;
+}
+body:not(.public-body) .main :is(h1,h2,h3,h4,h5,h6,p,label,legend,th,td,dt,dd,li,strong,b,em){
+  color:#142544;
+}
+body:not(.public-body) .main :is(.muted,.text-muted,.help-text,.form-help,.description,.subtitle,small){
+  color:#53627b;
+}
+body:not(.public-body) .main :is(.panel,.card,.stat-card,.dashboard-card,.module-card,.table-wrap,.table-container,.content-card,.control-panel,.control-kpi){
+  color:#142544;
+}
+body:not(.public-body) .main :is(.panel,.card,.stat-card,.dashboard-card,.module-card,.table-wrap,.table-container,.content-card,.control-panel,.control-kpi) :is(h1,h2,h3,h4,p,span,label,small,strong,b,td,th){
+  color:inherit;
+}
+body:not(.public-body) .main :is(.btn-primary,.btn-gold,button[type=submit],.control-heading) :is(span,strong,b){
+  color:inherit;
+}
+body:not(.public-body) .main a:not([class]){
+  color:#1747b8;
+  text-decoration:underline;
+  text-decoration-color:rgba(23,71,184,.35);
+  text-underline-offset:3px;
+}
+body:not(.public-body) .main :is(a,button,input[type=button],input[type=submit]){
+  -webkit-tap-highlight-color:transparent;
+}
+body:not(.public-body) .main :is(a.btn,a.btn-primary,a.btn-gold,a.btn-quiet,a.btn-small,a.btn-link,.module-link,.card-toolbar-actions a){
+  text-decoration:none;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+body:not(.public-body) .main :is(table th,table td){
+  color:#263b5b;
+}
+body:not(.public-body) .main :is(input,select,textarea){
+  color:#142544;
+  background:#fff;
+  border:1px solid #cbd7e9;
+}
+body:not(.public-body) .main :is(input,select,textarea)::placeholder{
+  color:#738198;
+  opacity:1;
+}
+.sidebar{
+  background:linear-gradient(180deg,#102b67 0%,#123879 52%,#0d285d 100%);
+  color:#fff;
+}
+.sidebar #admin-navigation a{
+  color:#f7f9ff;
+  -webkit-text-fill-color:#f7f9ff;
+  background:rgba(255,255,255,.075);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:14px;
+}
+.sidebar #admin-navigation a:hover,
+.sidebar #admin-navigation a.active{
+  color:#fff;
+  -webkit-text-fill-color:#fff;
+  background:linear-gradient(110deg,#1747b8,#245bd2);
+  border-color:rgba(230,195,79,.42);
+}
+.sidebar #admin-navigation .side-caption,
+.sidebar .side-caption{
+  color:#f0d77e;
+}
+.sidebar .nav-account-actions a{
+  color:#fff;
+  -webkit-text-fill-color:#fff;
+}
+@media(max-width:900px){
+  .sidebar{
+    background:linear-gradient(180deg,#102b67 0%,#123879 55%,#0d285d 100%)!important;
+    color:#fff!important;
+  }
+  .sidebar #admin-navigation{
+    background:transparent;
+  }
+  .sidebar #admin-navigation a{
+    min-height:54px;
+    padding:14px 18px;
+    color:#f7f9ff!important;
+    -webkit-text-fill-color:#f7f9ff!important;
+    background:rgba(255,255,255,.085)!important;
+    border:1px solid rgba(255,255,255,.1)!important;
+    border-radius:15px!important;
+  }
+  .sidebar #admin-navigation a.active,
+  .sidebar #admin-navigation a:hover{
+    background:linear-gradient(110deg,#1747b8,#245bd2)!important;
+    color:#fff!important;
+    -webkit-text-fill-color:#fff!important;
+    border-color:rgba(230,195,79,.5)!important;
+  }
+  .sidebar #admin-navigation .side-caption,
+  .sidebar .side-caption{
+    color:#f0d77e!important;
+  }
+  .sidebar .brand strong,.sidebar .brand span,
+  .sidebar .sidebar-bottom,.sidebar .sidebar-bottom b,
+  .sidebar .sidebar-bottom small{
+    color:#fff!important;
+  }
+}
+/* Ne pas modifier les couleurs des faces imprimées de la carte PVC. */
+@media print{
+  .puna-id-card,.puna-id-card-back{color:initial}
+}
