@@ -2683,11 +2683,15 @@ def gestion_membres():
                 _pdf_document("DÉCISION SUR LA DEMANDE D’ADHÉSION", [("Référence",member.reference),("Nom",f"{member.last_name} {member.first_name}"),("Décision","Rejetée"),("Motif",member.review_note)]))
         return redirect(url_for("gestion_membres"))
     origin_filter=request.args.get("origin_province","").strip()
+    origin_territory_filter=request.args.get("origin_territory","").strip()
+    origin_commune_filter=request.args.get("origin_commune","").strip()
     residence_filter=request.args.get("residence_province","").strip()
     territory_filter=request.args.get("residence_territory","").strip()
     commune_filter=request.args.get("residence_commune","").strip()
     query=MembershipApplication.query
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
+    if origin_territory_filter: query=query.filter(MembershipApplication.origin_territory==origin_territory_filter)
+    if origin_commune_filter: query=query.filter(MembershipApplication.origin_commune==origin_commune_filter)
     if residence_filter: query=query.filter(MembershipApplication.province==residence_filter)
     if territory_filter: query=query.filter(db.or_(MembershipApplication.current_territory==territory_filter,MembershipApplication.territory==territory_filter))
     if commune_filter: query=query.filter(MembershipApplication.current_commune==commune_filter)
@@ -2708,7 +2712,8 @@ def gestion_membres():
         presence_by_reference[account.member_reference]=bool(seen and (now-seen).total_seconds() <= 120)
     return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference,
         provinces=[p["name"] for p in geo_data.get("provinces",[])],
-        origin_filter=origin_filter,residence_filter=residence_filter,territory_filter=territory_filter,commune_filter=commune_filter,
+        origin_filter=origin_filter,origin_territory_filter=origin_territory_filter,origin_commune_filter=origin_commune_filter,
+        residence_filter=residence_filter,territory_filter=territory_filter,commune_filter=commune_filter,
         origin_counts=origin_counts,residence_counts=residence_counts)
 
 @app.route("/cotisation", methods=["GET","POST"])
