@@ -1,24 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Carte de membre · {{ member.member_number }}{% endblock %}
 {% block content %}
-<section class="member-card-page" style="--card-primary:{{ card_settings.card_primary_color }};--card-accent:{{ card_settings.card_accent_color }}">
- <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte de membre PUNA</h1><p>Recto et verso au format PVC standard 85,6 × 54 mm.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">Retour aux membres</a></div></div>
+{% set category_key = member.category or 'effectif' %}
+{% set category_label = {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(category_key,category_key|upper) %}
+<section class="member-card-page" data-category="{{ category_key|e }}" style="--card-primary:{{ card_settings.card_primary_color }};--card-accent:{{ card_settings.card_accent_color }}">
+ <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte officielle de membre</h1><p>Carte PVC professionnelle · 85,6 × 54 mm · Recto et verso assortis.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a></div></div>
  {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
  <div class="member-card-preview">
-  <article class="puna-id-card">
+  <article class="puna-id-card" aria-label="Recto de la carte de membre">
    <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>{{ card_settings.party_name }}</strong><small>CARTE OFFICIELLE DE MEMBRE</small></div><span>RDC</span></header>
    <div class="id-card-main">{% if photo_uri %}<img class="id-card-photo" src="{{ photo_uri }}" alt="Photo du membre">{% else %}<div class="id-card-photo id-photo-empty">PHOTO</div>{% endif %}
-    <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>NOM</small><b>{{ member.last_name }} {{ member.post_nom or '' }}</b><small>PRÉNOM</small><b>{{ member.first_name }}</b><small>CATÉGORIE</small><b class="member-category-label">{{ {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(member.category,member.category|upper) }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b></div>
+    <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>IDENTITÉ</small><b>{{ member.last_name }} {{ member.post_nom or '' }} {{ member.first_name }}</b><small>CATÉGORIE</small><b class="member-category-label">{{ category_label }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b></div>
    </div>
    <footer><div><small>RÉSIDENCE</small><b>{{ member.province }}{% if member.current_commune %} · {{ member.current_commune }}{% elif member.city %} · {{ member.city }}{% endif %}</b><small>ORIGINE</small><b>{{ member.origin_province or 'Non renseignée' }}{% if member.origin_territory %} · {{ member.origin_territory }}{% endif %}</b></div><img class="member-card-qr" src="{{ url_for('carte_membre_qr',reference=member.reference) }}" alt="QR code de vérification"></footer>
   </article>
-  <article class="puna-id-card-back">
-   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt=""><div><strong>{{ card_settings.party_name }}</strong><small>{{ card_settings.card_motto }}</small></div></header>
-   <div class="card-back-content"><div class="back-seal">PUNA<span>UNITÉ NATIONALE</span></div><div class="back-commitment"><b>ENGAGEMENT DU MEMBRE</b><p>{{ card_settings.card_back_text }}</p></div><div class="card-signatures"><span>Secrétariat général</span><span>Autorité habilitée</span></div></div>
+  <article class="puna-id-card-back" aria-label="Verso de la carte de membre">
+   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>{{ card_settings.party_name }}</strong><small>PAIX · UNITÉ · TRAVAIL</small></div></header>
+   <div class="card-back-content"><div class="back-seal">PUNA<span>PARTI DE L’UNITÉ NATIONALE</span></div><div class="back-commitment"><b>ENGAGEMENT DU MEMBRE</b><p>{{ card_settings.card_back_text }}</p><p>Cette carte est personnelle. Elle atteste l’appartenance du titulaire au PUNA, sous réserve des dispositions statutaires et réglementaires.</p></div><div class="card-signatures"><span>Secrétariat général</span><span>Autorité habilitée</span></div></div>
    <footer><span>{{ card_settings.card_footer }}</span><span>{{ card_settings.card_validity }}</span></footer>
   </article>
  </div>
  <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte délivrée le {{ issued_at[:10] }}. Validité annuelle jusqu’au {{ valid_until or "date à vérifier" }}.{% else %}Carte prête à être contrôlée avant délivrance. La validité annuelle commence à la date de délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
- <p class="card-print-note">Pour une impression PVC : choisissez le format 85,6 × 54 mm, échelle 100 % et recto-verso avec retournement sur le bord long. Sans duplex, imprimez les deux pages séparément.</p>
+ <p class="card-print-note">Pour une impression PVC : format 85,6 × 54 mm, échelle 100 % et recto-verso avec retournement sur le bord long. Sans duplex, imprimez les deux faces séparément.</p>
 </section>
 {% endblock %}
