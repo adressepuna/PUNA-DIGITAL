@@ -2738,7 +2738,7 @@ def bulk_membership_actions():
         for member,account,temporary_password in prepared:
             if temporary_password:
                 sent=_send_member_email(member.email,"PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nAdresse de connexion : {url_for('member_login', _external=True)}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
                     None,None)
                 sent_count+=1 if sent else 0
             _send_membership_document(member,"FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
@@ -2787,7 +2787,7 @@ def gestion_membres():
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
             if temporary_password:
                 sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nAdresse de connexion : {url_for('member_login', _external=True)}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
                     None, None)
                 if sent:
                     flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
