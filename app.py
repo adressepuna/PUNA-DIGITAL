@@ -2680,6 +2680,25 @@ def local_membership():
     return _membership_submission(local_mode=True)
 
 
+def _next_member_number(year=None):
+    """Retourne le prochain numéro libre pour l'année, sans se baser sur l'ID du dossier."""
+    year = year or datetime.now(timezone.utc).year
+    prefix = f"PUNA-M-{year}-"
+    rows = MembershipApplication.query.filter(
+        MembershipApplication.member_number.like(prefix + "%")
+    ).with_entities(MembershipApplication.member_number).all()
+    used = set()
+    for (number,) in rows:
+        try:
+            used.add(int(number.rsplit("-", 1)[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+    next_number = max(used, default=0) + 1
+    while next_number in used:
+        next_number += 1
+    return f"{prefix}{next_number:06d}"
+
+
 @app.route("/membres/actions-groupees", methods=["POST"])
 @role_required("super_admin","secretariat","organisation")
 def bulk_membership_actions():
@@ -2708,7 +2727,7 @@ def bulk_membership_actions():
             member.review_note=""
             member.reviewed_at=now
             if not member.member_number:
-                member.member_number=f"PUNA-M-{now.year}-{member.id:06d}"
+                member.member_number=_next_member_number(now.year)
             db.session.flush()
             account,temporary_password=_member_account_for(member,create=True,with_password=True)
             prepared.append((member,account,temporary_password))
@@ -2762,7 +2781,7 @@ def gestion_membres():
         if action=="approve":
             member.status="approved"
             if not member.member_number:
-                member.member_number=f"PUNA-M-{datetime.now(timezone.utc).year}-{member.id:06d}"
+                member.member_number=_next_member_number()
             member.review_note=""
             db.session.flush()
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
