@@ -2210,7 +2210,7 @@ def email_campaign_test(campaign_id):
         if _send_member_email(address, "[TEST] " + subject, body, None, None):
             flash("E-mail de test envoyé.", "success")
         else:
-            flash("Échec du test. Vérifiez les variables SMTP Railway.", "error")
+            flash("Échec de l’envoi du test. Vérifiez SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD et SMTP_FROM dans les variables Railway, puis consultez les journaux du service pour connaître le motif précis du refus.", "error")
     return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
 
 
