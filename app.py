@@ -157,13 +157,24 @@ def _brevo_json_request(path, payload):
         return False, str(exc)[:300]
 
 
+def _brevo_phone_number(phone):
+    """Normalise un numéro congolais en format international sans + ni espaces."""
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if digits.startswith("0"):
+        digits = "243" + digits[1:]
+    if not (6 <= len(digits) <= 15):
+        return ""
+    return digits
+
+
 def _send_member_sms(phone, message):
     """SMS transactionnel Brevo. Nécessite un expéditeur SMS validé."""
     sender = os.environ.get("BREVO_SMS_SENDER", "").strip()
-    if not sender or not phone:
-        return False, "Expéditeur SMS ou téléphone non configuré"
+    recipient = _brevo_phone_number(phone)
+    if not sender or not recipient:
+        return False, "Expéditeur SMS ou téléphone international valide non configuré"
     return _brevo_json_request("transactionalSMS/send", {
-        "sender": sender, "recipient": phone.strip(), "content": str(message)[:1500],
+        "sender": sender, "recipient": recipient, "content": str(message)[:1500],
         "type": "transactional", "unicodeEnabled": True, "tag": "puna-digital"
     })
 
@@ -172,14 +183,15 @@ def _send_member_whatsapp(phone, template_params):
     """WhatsApp transactionnel Brevo via un modèle approuvé Meta/Brevo."""
     sender = os.environ.get("BREVO_WHATSAPP_SENDER_NUMBER", "").strip()
     template_id = os.environ.get("BREVO_WHATSAPP_TEMPLATE_ID", "").strip()
-    if not sender or not template_id or not phone:
-        return False, "Numéro expéditeur ou modèle WhatsApp approuvé non configuré"
+    recipient = _brevo_phone_number(phone)
+    if not sender or not template_id or not recipient:
+        return False, "Numéro expéditeur, téléphone valide ou modèle WhatsApp approuvé non configuré"
     try:
         template_id = int(template_id)
     except ValueError:
         return False, "BREVO_WHATSAPP_TEMPLATE_ID doit être un identifiant numérique"
     return _brevo_json_request("whatsapp/sendMessage", {
-        "senderNumber": sender, "contactNumbers": [phone.strip()],
+        "senderNumber": sender, "contactNumbers": [recipient],
         "templateId": template_id, "params": template_params
     })
 
