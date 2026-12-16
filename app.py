@@ -1002,6 +1002,38 @@ class NotificationDelivery(db.Model):
     error_message = db.Column(db.String(500))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
+class BroadcastCampaign(db.Model):
+    __tablename__ = "broadcast_campaign"
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    subject = db.Column(db.String(200), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    target_type = db.Column(db.String(30), nullable=False, default="all")
+    target_value = db.Column(db.String(180))
+    channels = db.Column(db.String(80), nullable=False, default="email")
+    status = db.Column(db.String(24), nullable=False, default="draft", index=True)
+    total_recipients = db.Column(db.Integer, nullable=False, default=0)
+    sent_count = db.Column(db.Integer, nullable=False, default=0)
+    failed_count = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    completed_at = db.Column(db.DateTime(timezone=True))
+
+
+class BroadcastRecipient(db.Model):
+    __tablename__ = "broadcast_recipient"
+    __table_args__ = (UniqueConstraint("campaign_id", "member_reference", "channel", name="uq_broadcast_member_channel"),)
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("broadcast_campaign.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_reference = db.Column(db.String(24), nullable=False, index=True)
+    channel = db.Column(db.String(20), nullable=False)
+    destination = db.Column(db.String(180), nullable=False)
+    first_name = db.Column(db.String(100), nullable=False, default="")
+    last_name = db.Column(db.String(120), nullable=False, default="")
+    member_number = db.Column(db.String(32))
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    error_message = db.Column(db.String(300))
+    sent_at = db.Column(db.DateTime(timezone=True))
+
 
 
 def _notify_member(member_reference, title, message, category="information", target_url="/espace-membre"):
@@ -2383,6 +2415,201 @@ def _campaign_send_batch(campaign, batch_size=10):
         campaign.status = "sending"
     db.session.commit()
     return {"sent": sent_now, "failed": failed_now, "pending": pending}
+
+
+
+def _broadcast_members(campaign):
+    query = MembershipApplication.query.filter(
+        MembershipApplication.status == "approved",
+        MembershipApplication.consent.is_(True))
+    value = (campaign.target_value or "").strip()
+    if campaign.target_type == "province" and value:
+        query = query.filter(MembershipApplication.province == value)
+    elif campaign.target_type == "commune" and value:
+        query = query.filter(MembershipApplication.current_commune == value)
+    elif campaign.target_type == "federation" and value:
+        query = query.filter(MembershipApplication.federation == value)
+    elif campaign.target_type == "structure" and value:
+        try:
+            root_id = int(value)
+        except ValueError:
+            return []
+        units = OrganizationalUnit.query.filter_by(active=True).all()
+        children = {}
+        for unit in units:
+            children.setdefault(unit.parent_id, []).append(unit.id)
+        unit_ids, stack = set(), [root_id]
+        while stack:
+            current = stack.pop()
+            if current in unit_ids:
+                continue
+            unit_ids.add(current)
+            stack.extend(children.get(current, []))
+        member_ids = [row[0] for row in db.session.query(PartyOfficial.member_id).filter(
+            PartyOfficial.active.is_(True), PartyOfficial.unit_id.in_(unit_ids),
+            PartyOfficial.member_id.isnot(None)).distinct().all()]
+        if not member_ids:
+            return []
+        query = query.filter(MembershipApplication.id.in_(member_ids))
+    return query.order_by(MembershipApplication.id.asc()).all()
+
+
+def _broadcast_destination(member, channel):
+    if channel == "email":
+        value = (member.email or "").strip().lower()
+        return value if _campaign_email_valid(value) else ""
+    if channel in ("sms", "whatsapp"):
+        return member.phone if _brevo_phone_number(member.phone) else ""
+    return ""
+
+
+def _broadcast_preview(campaign):
+    members = _broadcast_members(campaign)
+    counts = {channel: 0 for channel in (campaign.channels or "").split(",") if channel}
+    seen = {channel: set() for channel in counts}
+    for member in members:
+        for channel in counts:
+            destination = _broadcast_destination(member, channel)
+            normalized = destination.lower() if channel == "email" else _brevo_phone_number(destination)
+            if normalized and normalized not in seen[channel]:
+                seen[channel].add(normalized)
+                counts[channel] += 1
+    return len(members), counts
+
+
+def _broadcast_prepare(campaign):
+    if campaign.status != "draft":
+        return False
+    members = _broadcast_members(campaign)
+    channels = [c for c in (campaign.channels or "").split(",") if c in ("email", "sms", "whatsapp")]
+    added = 0
+    for channel in channels:
+        seen = set()
+        for member in members:
+            destination = _broadcast_destination(member, channel)
+            normalized = destination.lower() if channel == "email" else _brevo_phone_number(destination)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            db.session.add(BroadcastRecipient(campaign_id=campaign.id,
+                member_reference=member.reference, channel=channel, destination=destination,
+                first_name=member.first_name or "", last_name=member.last_name or "",
+                member_number=member.member_number, status="pending"))
+            added += 1
+    campaign.total_recipients = added
+    campaign.status = "sending" if added else "sent"
+    if not added:
+        campaign.completed_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return True
+
+
+def _broadcast_send_batch(campaign, batch_size=10):
+    if campaign.status != "sending":
+        return {"sent": 0, "failed": 0, "pending": 0}
+    rows = BroadcastRecipient.query.filter_by(campaign_id=campaign.id, status="pending").order_by(
+        BroadcastRecipient.id.asc()).limit(batch_size).all()
+    sent_now = failed_now = 0
+    for row in rows:
+        member = MembershipApplication.query.filter_by(reference=row.member_reference, status="approved",
+            consent=True).first()
+        if not member:
+            ok, detail = False, "Membre non éligible ou consentement absent."
+        else:
+            subject = _campaign_render(campaign.subject, row)[:200]
+            message = _campaign_render(campaign.body, row)
+            if row.channel == "email":
+                ok = _send_member_email(row.destination, subject, message, None, None)
+                detail = None if ok else "Échec e-mail Brevo."
+            elif row.channel == "sms":
+                ok, detail = _send_member_sms(row.destination, message)
+            else:
+                ok, detail = _send_member_whatsapp(row.destination, {"subject": subject[:120], "message": message[:900]})
+        row.status = "sent" if ok else "failed"
+        row.sent_at = datetime.now(timezone.utc) if ok else None
+        row.error_message = None if ok else str(detail or "Envoi refusé")[:300]
+        db.session.add(NotificationDelivery(member_reference=row.member_reference, channel=row.channel,
+            status="accepted" if ok else "failed", error_message=None if ok else row.error_message))
+        db.session.commit()
+        sent_now += int(bool(ok))
+        failed_now += int(not ok)
+    pending = BroadcastRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
+    campaign.sent_count = BroadcastRecipient.query.filter_by(campaign_id=campaign.id, status="sent").count()
+    campaign.failed_count = BroadcastRecipient.query.filter_by(campaign_id=campaign.id, status="failed").count()
+    if pending == 0:
+        campaign.status = "completed" if campaign.failed_count == 0 else "partial"
+        campaign.completed_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return {"sent": sent_now, "failed": failed_now, "pending": pending}
+
+
+@app.route("/diffusion", methods=["GET", "POST"])
+@role_required("super_admin", "communication", "secretariat")
+def manage_broadcasts():
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()[:160]
+        subject = request.form.get("subject", "").strip()[:200]
+        body = request.form.get("body", "").strip()
+        target_type = request.form.get("target_type", "all")
+        target_value = request.form.get("target_value", "").strip()[:180] or None
+        channels = sorted(set(request.form.getlist("channels")) & {"email", "sms", "whatsapp"})
+        if not title or not subject or not body or len(body) > 12000 or not channels:
+            flash("Complétez le titre, l’objet, le message et choisissez au moins un canal.", "error")
+        elif target_type not in {"all", "province", "commune", "federation", "structure"}:
+            flash("Cible de diffusion invalide.", "error")
+        elif target_type != "all" and not target_value:
+            flash("Sélectionnez une valeur pour cette cible.", "error")
+        else:
+            campaign = BroadcastCampaign(title=title, subject=subject, body=body,
+                target_type=target_type, target_value=target_value, channels=",".join(channels), status="draft")
+            db.session.add(campaign)
+            db.session.commit()
+            _audit("création brouillon diffusion", "communications", campaign.id, title)
+            db.session.commit()
+            return redirect(url_for("broadcast_detail", campaign_id=campaign.id))
+    provinces = [r[0] for r in db.session.query(MembershipApplication.province).filter(
+        MembershipApplication.province.isnot(None), MembershipApplication.province != "").distinct().order_by(
+        MembershipApplication.province).all()]
+    communes = [r[0] for r in db.session.query(MembershipApplication.current_commune).filter(
+        MembershipApplication.current_commune.isnot(None), MembershipApplication.current_commune != "").distinct().order_by(
+        MembershipApplication.current_commune).all()]
+    federations = [r[0] for r in db.session.query(MembershipApplication.federation).filter(
+        MembershipApplication.federation.isnot(None), MembershipApplication.federation != "").distinct().order_by(
+        MembershipApplication.federation).all()]
+    structures = OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.level, OrganizationalUnit.name).all()
+    campaigns = BroadcastCampaign.query.order_by(BroadcastCampaign.created_at.desc()).limit(50).all()
+    return render_template("broadcasts.html", provinces=provinces, communes=communes,
+        federations=federations, structures=structures, campaigns=campaigns)
+
+
+@app.route("/diffusion/<int:campaign_id>")
+@role_required("super_admin", "communication", "secretariat")
+def broadcast_detail(campaign_id):
+    campaign = db.get_or_404(BroadcastCampaign, campaign_id)
+    total, channel_counts = _broadcast_preview(campaign) if campaign.status == "draft" else (0, {})
+    recipients = BroadcastRecipient.query.filter_by(campaign_id=campaign.id).order_by(
+        BroadcastRecipient.id.desc()).limit(100).all()
+    pending = BroadcastRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
+    return render_template("broadcast_detail.html", campaign=campaign, preview_total=total,
+        channel_counts=channel_counts, recipients=recipients, pending_count=pending)
+
+
+@app.route("/diffusion/<int:campaign_id>/envoyer", methods=["POST"])
+@role_required("super_admin", "communication", "secretariat")
+def broadcast_send(campaign_id):
+    campaign = db.get_or_404(BroadcastCampaign, campaign_id)
+    if campaign.status == "draft":
+        if request.form.get("confirm_send") != "yes":
+            flash("Confirmez explicitement la diffusion.", "error")
+            return redirect(url_for("broadcast_detail", campaign_id=campaign.id))
+        _broadcast_prepare(campaign)
+    if campaign.status == "sending":
+        result = _broadcast_send_batch(campaign, 10)
+        flash(f"Lot traité : {result['sent']} accepté(s), {result['failed']} échec(s), {result['pending']} restant(s).", 
+              "success" if result["failed"] == 0 else "error")
+    else:
+        flash("Cette diffusion ne peut plus être lancée dans son état actuel.", "error")
+    return redirect(url_for("broadcast_detail", campaign_id=campaign.id))
 
 
 @app.route("/campagnes-mail", methods=["GET", "POST"])
