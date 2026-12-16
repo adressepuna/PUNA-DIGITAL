@@ -111,13 +111,13 @@ def _send_member_welcome_email(member, account, temporary_password=None):
     login_url = url_for("member_login", _external=True)
     if temporary_password:
         access = (
-            f"Votre identifiant de connexion : {account.username}\n"
+            f"Votre adresse e-mail de connexion : {member.email}\n"
             f"Votre mot de passe provisoire : {temporary_password}\n"
             "Pour votre sécurité, vous devrez choisir un nouveau mot de passe dès votre première connexion."
         )
     else:
         access = (
-            f"Votre identifiant de connexion : {account.username}\n"
+            f"Votre adresse e-mail de connexion : {member.email}\n"
             "Votre espace membre existe déjà. Utilisez votre mot de passe personnel habituel."
         )
     message = (
@@ -1026,6 +1026,16 @@ ADMIN_ROLES={
 
 with app.app_context():
     db.create_all()
+    # Migration unique : réinitialiser une seule fois les mots de passe des membres déjà validés.
+    with db.engine.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS app_migration (key VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
+        migration_done = conn.execute(text("SELECT 1 FROM app_migration WHERE key = :key"), {"key": "member_default_password_20261216"}).first()
+        if not migration_done:
+            conn.execute(
+                text("UPDATE member_account SET password_hash = :password_hash, must_change_password = TRUE WHERE member_reference IN (SELECT reference FROM membership_application WHERE status = 'approved')"),
+                {"password_hash": generate_password_hash("Puna@1960")},
+            )
+            conn.execute(text("INSERT INTO app_migration (key) VALUES (:key)"), {"key": "member_default_password_20261216"})
     for key, value in TARIFF_DEFAULTS.items():
         if ApplicationSetting.query.filter_by(key=key).first() is None:
             db.session.add(ApplicationSetting(key=key, value=value))
@@ -1127,7 +1137,7 @@ def _member_account_for(member, create=False, with_password=False):
     account = MemberAccount.query.filter_by(member_reference=member.reference).first()
     temporary_password = None
     if account is None and create and member.status == "approved" and member.member_number:
-        temporary_password = secrets.token_urlsafe(12)
+        temporary_password = "Puna@1960"
         account = MemberAccount(
             member_reference=member.reference,
             username=member.member_number,
@@ -1468,10 +1478,17 @@ def admin_logout():
 @app.route("/espace-membre/connexion", methods=["GET", "POST"])
 def member_login():
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-        account = MemberAccount.query.filter_by(username=username, active=True).first()
-        member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first() if account else None
+        matching_members = MembershipApplication.query.filter(
+            db.func.lower(MembershipApplication.email) == email,
+            MembershipApplication.status == "approved",
+        ).all() if email else []
+        if len(matching_members) > 1:
+            flash("Cette adresse e-mail est associée à plusieurs adhésions validées. Contactez le secrétariat pour régulariser les dossiers.", "error")
+            return render_template("member_login.html")
+        member = matching_members[0] if matching_members else None
+        account = MemberAccount.query.filter_by(member_reference=member.reference, active=True).first() if member else None
         if account and member and check_password_hash(account.password_hash, password):
             selected_language = session.get("language", "fr")
             session.clear()
@@ -1506,7 +1523,7 @@ def member_change_password():
         confirm = request.form.get("confirm_password", "")
         if len(new_password) < 10:
             flash("Choisissez un mot de passe d’au moins 10 caractères.", "error")
-        elif new_password == "PUNA":
+        elif new_password == "Puna@1960":
             flash("Le mot de passe provisoire ne peut pas être conservé.", "error")
         elif new_password != confirm:
             flash("Les deux mots de passe ne correspondent pas.", "error")
