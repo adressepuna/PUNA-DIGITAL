@@ -162,9 +162,9 @@ def _send_member_sms(phone, message):
     sender = os.environ.get("BREVO_SMS_SENDER", "").strip()
     if not sender or not phone:
         return False, "Expéditeur SMS ou téléphone non configuré"
-    return _brevo_json_request("transactionalSMS/sms", {
+    return _brevo_json_request("transactionalSMS/send", {
         "sender": sender, "recipient": phone.strip(), "content": str(message)[:1500],
-        "type": "transactional"
+        "type": "transactional", "unicodeEnabled": True, "tag": "puna-digital"
     })
 
 
@@ -2975,14 +2975,13 @@ def gestion_membres():
             if welcome_sent:
                 flash(
                     "Adhésion validée. Le message de bienvenue, les informations d’accès "
-                    "et la fiche PDF ont été transmis à l’adresse e-mail du membre.",
+                    "et la fiche PDF ont été transmis via les canaux disponibles (e-mail, SMS, WhatsApp).",
                     "success"
                 )
             else:
                 flash(
                     "Adhésion validée, mais l’e-mail de bienvenue n’a pas pu être envoyé. "
-                    "Vérifiez la configuration SMTP et les journaux Railway avant de communiquer "
-                    "les accès au membre.",
+                    "Vérifiez les coordonnées du membre, les paramètres Brevo SMS/WhatsApp et les journaux Railway.",
                     "warning"
                 )
         elif action=="reject":
