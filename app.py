@@ -132,6 +132,95 @@ def _send_membership_document(member, title, subject, filename):
         filename, pdf)
 
 
+
+def _brevo_json_request(path, payload):
+    """Appel JSON authentifié à l'API Brevo; ne journalise jamais la clé."""
+    from urllib.request import Request, urlopen
+    from urllib.error import HTTPError, URLError
+    api_key = os.environ.get("BREVO_API_KEY", "").strip()
+    if not api_key:
+        return False, "BREVO_API_KEY manquante"
+    try:
+        req = Request("https://api.brevo.com/v3/" + path.lstrip("/"),
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"accept":"application/json","api-key":api_key,"content-type":"application/json"},
+            method="POST")
+        with urlopen(req, timeout=25) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            return response.status in (200,201,202), raw[:500]
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        app.logger.error("Brevo %s refusé (HTTP %s): %s", path, exc.code, detail)
+        return False, "Brevo HTTP " + str(exc.code) + ": " + detail
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        app.logger.exception("Erreur Brevo %s: %s", path, exc)
+        return False, str(exc)[:300]
+
+
+def _brevo_phone_number(phone):
+    """Normalise un numéro congolais en format international sans + ni espaces."""
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if digits.startswith("0"):
+        digits = "243" + digits[1:]
+    if not (6 <= len(digits) <= 15):
+        return ""
+    return digits
+
+
+def _send_member_sms(phone, message):
+    """SMS transactionnel Brevo. Nécessite un expéditeur SMS validé."""
+    sender = os.environ.get("BREVO_SMS_SENDER", "").strip()
+    recipient = _brevo_phone_number(phone)
+    if not sender or not recipient:
+        return False, "Expéditeur SMS ou téléphone international valide non configuré"
+    return _brevo_json_request("transactionalSMS/send", {
+        "sender": sender, "recipient": recipient, "content": str(message)[:1500],
+        "type": "transactional", "unicodeEnabled": True, "tag": "puna-digital"
+    })
+
+
+def _send_member_whatsapp(phone, template_params):
+    """WhatsApp transactionnel Brevo via un modèle approuvé Meta/Brevo."""
+    sender = os.environ.get("BREVO_WHATSAPP_SENDER_NUMBER", "").strip()
+    template_id = os.environ.get("BREVO_WHATSAPP_TEMPLATE_ID", "").strip()
+    recipient = _brevo_phone_number(phone)
+    if not sender or not template_id or not recipient:
+        return False, "Numéro expéditeur, téléphone valide ou modèle WhatsApp approuvé non configuré"
+    try:
+        template_id = int(template_id)
+    except ValueError:
+        return False, "BREVO_WHATSAPP_TEMPLATE_ID doit être un identifiant numérique"
+    return _brevo_json_request("whatsapp/sendMessage", {
+        "senderNumber": sender, "contactNumbers": [recipient],
+        "templateId": template_id, "params": template_params
+    })
+
+
+def _send_member_multichannel(member, subject, message, channels=None, attachment_name=None, attachment_bytes=None):
+    """Envoie sur les canaux demandés et conserve un résultat indépendant par canal."""
+    channels = set(channels or ("email", "sms", "whatsapp"))
+    results = {}
+    if "email" in channels:
+        results["email"] = _send_member_email(member.email, subject, message, attachment_name, attachment_bytes)
+    if "sms" in channels:
+        ok, detail = _send_member_sms(member.phone, message)
+        results["sms"] = ok
+        if not ok:
+            app.logger.warning("SMS membre %s non envoyé: %s", member.reference, detail)
+    if "whatsapp" in channels:
+        # Le modèle WhatsApp doit être créé et approuvé dans Brevo avec ces paramètres.
+        params = {"subject": subject[:120], "message": message[:900]}
+        ok, detail = _send_member_whatsapp(member.phone, params)
+        results["whatsapp"] = ok
+        if not ok:
+            app.logger.warning("WhatsApp membre %s non envoyé: %s", member.reference, detail)
+    for channel, ok in results.items():
+        db.session.add(NotificationDelivery(member_reference=member.reference, channel=channel,
+            status="accepted" if ok else "failed",
+            error_message=None if ok else "Échec ou canal non configuré"))
+    db.session.commit()
+    return results
+
 def _send_member_welcome_email(member, account, temporary_password=None):
     """Envoie un seul message de bienvenue avec la fiche PDF de validation."""
     pdf = _pdf_document("FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE", [
@@ -165,13 +254,14 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\n\n"
         "Le Secrétariat national\nPARTI DE L’UNITÉ NATIONALE"
     )
-    return _send_member_email(
-        member.email,
-        "PUNA DIGITAL - Bienvenue, votre adhésion est validée",
-        message,
-        f"Validation-adhesion-{member.member_number}.pdf",
-        pdf,
+    results = _send_member_multichannel(
+        member, "PUNA DIGITAL - Bienvenue, votre adhésion est validée", message,
+        channels=("email", "sms", "whatsapp"),
+        attachment_name=f"Validation-adhesion-{member.member_number}.pdf",
+        attachment_bytes=pdf,
     )
+    # Au moins un canal doit accepter le message; les autres résultats restent traçables.
+    return any(results.values())
 
 
 def _send_contribution_receipt(contribution, member):
@@ -901,6 +991,17 @@ class EmailCampaignRecipient(db.Model):
     status = db.Column(db.String(20), nullable=False, default="pending", index=True)
     error_message = db.Column(db.String(300))
     sent_at = db.Column(db.DateTime(timezone=True))
+
+class NotificationDelivery(db.Model):
+    """Historique indépendant des envois externes par membre et par canal."""
+    __tablename__ = "notification_delivery"
+    id = db.Column(db.Integer, primary_key=True)
+    member_reference = db.Column(db.String(24), nullable=False, index=True)
+    channel = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    error_message = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
 
 
 def _notify_member(member_reference, title, message, category="information", target_url="/espace-membre"):
@@ -2886,14 +2987,13 @@ def gestion_membres():
             if welcome_sent:
                 flash(
                     "Adhésion validée. Le message de bienvenue, les informations d’accès "
-                    "et la fiche PDF ont été transmis à l’adresse e-mail du membre.",
+                    "et la fiche PDF ont été transmis via les canaux disponibles (e-mail, SMS, WhatsApp).",
                     "success"
                 )
             else:
                 flash(
                     "Adhésion validée, mais l’e-mail de bienvenue n’a pas pu être envoyé. "
-                    "Vérifiez la configuration SMTP et les journaux Railway avant de communiquer "
-                    "les accès au membre.",
+                    "Vérifiez les coordonnées du membre, les paramètres Brevo SMS/WhatsApp et les journaux Railway.",
                     "warning"
                 )
         elif action=="reject":
