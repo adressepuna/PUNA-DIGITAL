@@ -702,3 +702,9 @@ body:not(.public-body):before{content:"";position:fixed;z-index:1300;top:0;left:
 html{scroll-padding-top:78px}
 @media(max-width:760px){.topbar{top:0!important;height:58px!important;min-height:58px!important;padding:5px 0!important;margin:0 -2px 0!important}.main{scroll-margin-top:60px}.member-accordion-summary{align-items:flex-start}.member-summary-meta{padding-top:1px}}
 @media(prefers-reduced-motion:reduce){.member-accordion-body{animation:none}.member-accordion,.member-summary-chevron,.topbar{transition:none!important}}
+
+
+.puna-reveal-ready{opacity:0;transform:translate3d(0,16px,0);transition:opacity .52s cubic-bezier(.2,.7,.2,1) var(--puna-reveal-delay,0ms),transform .52s cubic-bezier(.2,.7,.2,1) var(--puna-reveal-delay,0ms)}
+.puna-reveal-ready.puna-revealed{opacity:1;transform:translate3d(0,0,0)}
+@media(min-width:761px){.sidebar{position:sticky!important;top:0!important;height:100vh!important;max-height:100vh!important;overflow-y:auto!important;align-self:flex-start!important;scrollbar-width:thin;scrollbar-color:#4562a5 transparent}}
+@media(prefers-reduced-motion:reduce){.puna-reveal-ready{transition:none!important;transform:none!important;opacity:1!important}}
