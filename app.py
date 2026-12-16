@@ -1,4 +1,4 @@
-import os, secrets, base64, re, smtplib, json, urllib.parse, urllib.request
+import os, secrets, base64, re, json, html, urllib.parse, urllib.request
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -52,30 +52,64 @@ def _pdf_document(title, rows):
 
 
 def _send_member_email(recipient, subject, message, attachment_name, attachment_bytes):
+    """Envoie les e-mails PUNA via l'API transactionnelle Brevo (sans SMTP)."""
+    import base64
+    import json
+    from urllib.request import Request, urlopen
+    from urllib.error import HTTPError, URLError
+
     recipient = (recipient or "").strip()
     if not recipient or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", recipient):
         app.logger.warning("E-mail membre non envoyé: adresse absente ou invalide.")
         return False
-    host = os.environ.get("SMTP_HOST", "").strip()
-    username = os.environ.get("SMTP_USER", "").strip()
-    password = os.environ.get("SMTP_PASSWORD", "")
-    sender = os.environ.get("SMTP_FROM", username).strip()
-    if not all((host, username, password, sender)):
-        app.logger.warning("E-mail non envoyé: configuration SMTP incomplète.")
+
+    api_key = os.environ.get("BREVO_API_KEY", "").strip()
+    sender_email = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
+    sender_name = os.environ.get("BREVO_SENDER_NAME", "PUNA DIGITAL").strip() or "PUNA DIGITAL"
+    reply_to = os.environ.get("BREVO_REPLY_TO", "").strip()
+    if not api_key or not sender_email:
+        app.logger.error("E-mail non envoyé: BREVO_API_KEY ou BREVO_SENDER_EMAIL manquant dans Railway.")
         return False
+
+    plain_message = str(message or "")
+    html_message = "<html><body><div style='font-family:Arial,sans-serif;white-space:pre-wrap;line-height:1.6'>" + html.escape(plain_message) + "</div></body></html>"
+    payload = {
+        "sender": {"name": sender_name, "email": sender_email},
+        "to": [{"email": recipient}],
+        "subject": str(subject or "PUNA DIGITAL")[:200],
+        "textContent": plain_message,
+        "htmlContent": html_message,
+        "tags": ["puna-digital"],
+    }
+    if reply_to and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", reply_to):
+        payload["replyTo"] = {"email": reply_to, "name": sender_name}
+    if attachment_bytes is not None and attachment_name:
+        payload["attachment"] = [{
+            "name": attachment_name,
+            "content": base64.b64encode(attachment_bytes).decode("ascii"),
+        }]
+
     try:
-        mail = EmailMessage()
-        mail["Subject"], mail["From"], mail["To"] = subject, sender, recipient
-        mail.set_content(message)
-        if attachment_bytes is not None and attachment_name:
-            mail.add_attachment(attachment_bytes, maintype="application", subtype="pdf", filename=attachment_name)
-        with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=20) as server:
-            server.starttls()
-            server.login(username, password)
-            server.send_message(mail)
-        return True
+        request_data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=request_data,
+            headers={"accept": "application/json", "api-key": api_key, "content-type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req, timeout=25) as response:
+            result = json.loads(response.read().decode("utf-8") or "{}")
+            app.logger.info("E-mail Brevo accepté; destinataire=%s; message_id=%s", recipient, result.get("messageId"))
+            return response.status in (200, 201, 202)
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:1000]
+        app.logger.error("Brevo a refusé l'e-mail (HTTP %s): %s", exc.code, detail)
+        return False
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        app.logger.exception("Erreur de communication avec l'API Brevo: %s", exc)
+        return False
     except Exception:
-        app.logger.exception("Échec d'envoi du courriel membre.")
+        app.logger.exception("Échec inattendu de l'envoi via l'API Brevo.")
         return False
 
 
@@ -334,7 +368,7 @@ UI_TRANSLATIONS["en"].update({
 "La grille tarifaire a été enregistrée.":"Pricing table saved.",
 "Le titre, l’objet et le message sont obligatoires.":"Title, subject and message are required.",
 "Brouillon créé. Aucun e-mail n’a encore été envoyé.":"Draft created. No email has been sent yet.",
-"SMTP n’est pas configuré. Ajoutez les variables SMTP dans Railway avant l’envoi.":"SMTP is not configured. Add the SMTP variables in Railway before sending.",
+"L’API Brevo n’est pas configurée. Ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL dans les variables Railway avant l’envoi.":"SMTP is not configured. Add the SMTP variables in Railway before sending.",
 "E-mail de test envoyé.":"Test email sent.",
 "Confirmez explicitement l’envoi.":"Please explicitly confirm sending.",
 "Décision enregistrée.":"Decision saved.",
@@ -2081,8 +2115,8 @@ def manage_tariffs():
 
 
 
-def _smtp_is_configured():
-    return all(os.environ.get(key, "").strip() for key in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+def _email_api_is_configured():
+    return all(os.environ.get(key, "").strip() for key in ("BREVO_API_KEY", "BREVO_SENDER_EMAIL"))
 
 
 def _campaign_email_valid(address):
@@ -2141,7 +2175,7 @@ def _campaign_send_batch(campaign, batch_size=10):
             sent_now += 1
         else:
             recipient.status = "failed"
-            recipient.error_message = "Échec SMTP : vérifier la configuration et les journaux."
+            recipient.error_message = "Échec API Brevo : vérifier la clé, l’expéditeur et les journaux Railway."
             failed_now += 1
         db.session.commit()
     pending = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id, status="pending").count()
@@ -2200,8 +2234,8 @@ def email_campaign_test(campaign_id):
     address = request.form.get("test_email", "").strip().lower()
     if not _campaign_email_valid(address):
         flash("Saisissez une adresse e-mail valide pour le test.", "error")
-    elif not _smtp_is_configured():
-        flash("SMTP n’est pas configuré. Ajoutez SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD et SMTP_FROM dans Railway.", "error")
+    elif not _email_api_is_configured():
+        flash("L’API Brevo n’est pas configurée. Ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL dans les variables Railway.", "error")
     else:
         class TestRecipient:
             first_name, last_name, member_number, member_reference = "Test", "PUNA", "TEST", "TEST"
@@ -2210,7 +2244,7 @@ def email_campaign_test(campaign_id):
         if _send_member_email(address, "[TEST] " + subject, body, None, None):
             flash("E-mail de test envoyé.", "success")
         else:
-            flash("Échec de l’envoi du test. Vérifiez SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD et SMTP_FROM dans les variables Railway, puis consultez les journaux du service pour connaître le motif précis du refus.", "error")
+            flash("Échec de l’envoi via Brevo. Vérifiez BREVO_API_KEY, BREVO_SENDER_EMAIL et les journaux Railway pour connaître le motif précis du refus.", "error")
     return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
 
 
@@ -2218,8 +2252,8 @@ def email_campaign_test(campaign_id):
 @role_required("super_admin","communication","secretariat")
 def email_campaign_send(campaign_id):
     campaign = db.get_or_404(EmailCampaign, campaign_id)
-    if not _smtp_is_configured():
-        flash("SMTP n’est pas configuré. Ajoutez les variables SMTP dans Railway avant l’envoi.", "error")
+    if not _email_api_is_configured():
+        flash("L’API Brevo n’est pas configurée. Ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL dans les variables Railway avant l’envoi.", "error")
         return redirect(url_for("email_campaign_detail", campaign_id=campaign.id))
     if campaign.status == "draft":
         if request.form.get("confirm_send") != "yes":
@@ -2283,7 +2317,7 @@ def campaign_api_send(campaign_id):
         return {"error": "unauthorized", "message": "Clé API absente ou invalide."}, 401
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     data = request.get_json(silent=True) or {}
-    if not _smtp_is_configured():
+    if not _email_api_is_configured():
         return {"error": "smtp_not_configured", "message": "La configuration SMTP doit être ajoutée dans Railway avant l’envoi."}, 503
     if campaign.status == "draft":
         if data.get("confirm") is not True:
