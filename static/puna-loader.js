@@ -18,6 +18,7 @@
   const show = (message = "Préparation de votre espace…") => {
     finished = false; startedAt = Date.now();
     screen.classList.remove("is-leaving");
+    screen.style.display = "grid";
     screen.setAttribute("aria-hidden","false");
     setProgress(8);
     status.textContent = message;
@@ -38,6 +39,7 @@
     setTimeout(() => {
       screen.classList.add("is-leaving");
       screen.setAttribute("aria-hidden","true");
+      screen.style.display = "none";
     }, delay + 220);
   };
   show();
@@ -58,11 +60,8 @@
     show("Ouverture de la rubrique…");
   }, true);
 
-  document.addEventListener("submit", event => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement) || form.target === "_blank") return;
-    show("Traitement de votre demande…");
-  }, true);
+  // Ne jamais afficher le voile au-dessus des champs pendant une soumission.
+  // Le navigateur et le formulaire gèrent leur propre état de validation/envoi.
 
   window.addEventListener("pageshow", event => {
     if (event.persisted) {
