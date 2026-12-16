@@ -966,3 +966,27 @@ def test_admin_password_recovery_does_not_disclose_unknown_email(monkeypatch):
     assert response.status_code == 200
     assert b"Si un compte actif est associ" in response.data
     assert sent == []
+
+
+def test_membership_form_separates_origin_from_current_residence():
+    client = app.test_client()
+    response = client.get("/adhesion")
+    assert response.status_code == 200
+    assert b'name="origin_province"' in response.data
+    assert b'name="origin_territory"' in response.data
+    assert b'name="origin_commune"' in response.data
+    assert b'name="current_locality"' in response.data
+    assert b'membership-geography.js' in response.data
+
+
+def test_members_admin_geographic_pockets_and_filters(monkeypatch):
+    import re
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setenv("ADMIN_USERNAME", "test-admin-geography")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", generate_password_hash("Test-Password-123!"))
+    client = app.test_client()
+    _login_admin(client, "test-admin-geography", "Test-Password-123!")
+    response = client.get("/membres?origin_province=Mongala&residence_province=Kinshasa")
+    assert response.status_code == 200
+    assert b"Classement g" in response.data
+    assert b"Province d'origine" in response.data or b"Province d’origine" in response.data
