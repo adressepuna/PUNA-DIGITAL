@@ -2661,6 +2661,78 @@ def local_membership():
     return _membership_submission(local_mode=True)
 
 
+@app.route("/membres/actions-groupees", methods=["POST"])
+@role_required("super_admin","secretariat","organisation")
+def bulk_membership_actions():
+    action=request.form.get("action","")
+    raw_ids=request.form.getlist("member_ids")
+    ids=[]
+    for value in raw_ids:
+        try:
+            item_id=int(value)
+            if item_id>0 and item_id not in ids: ids.append(item_id)
+        except (TypeError,ValueError):
+            continue
+    if not ids:
+        flash("Sélectionnez au moins un dossier avant de continuer.","error")
+        return redirect(url_for("gestion_membres"))
+    members=MembershipApplication.query.filter(MembershipApplication.id.in_(ids)).order_by(MembershipApplication.id.asc()).all()
+    now=datetime.now(timezone.utc)
+    if action=="approve_pending":
+        pending=[m for m in members if m.status=="pending"]
+        if not pending:
+            flash("Aucune demande en attente dans votre sélection.","warning")
+            return redirect(url_for("gestion_membres"))
+        prepared=[]
+        for member in pending:
+            member.status="approved"
+            member.review_note=""
+            member.reviewed_at=now
+            if not member.member_number:
+                member.member_number=f"PUNA-M-{now.year}-{member.id:06d}"
+            db.session.flush()
+            account,temporary_password=_member_account_for(member,create=True,with_password=True)
+            prepared.append((member,account,temporary_password))
+            _audit("validation groupée adhésion","adhésion",member.id,
+                   f"{member.reference} · numéro {member.member_number}")
+        db.session.commit()
+        sent_count=0
+        for member,account,temporary_password in prepared:
+            if temporary_password:
+                sent=_send_member_email(member.email,"PUNA DIGITAL - Activation de votre espace membre",
+                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
+                    None,None)
+                sent_count+=1 if sent else 0
+            _send_membership_document(member,"FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
+                "PUNA DIGITAL - Votre adhésion est validée",f"Validation-adhesion-{member.member_number}.pdf")
+        flash(f"{len(prepared)} demande(s) validée(s) en lot. {sent_count} message(s) d’activation transmis par e-mail. Les autres identifiants sont disponibles au secrétariat pour remise confidentielle.","success")
+    elif action=="reserve_numbers":
+        eligible=[m for m in members if m.status=="approved" and not m.member_number]
+        if not eligible:
+            flash("Aucun membre validé sans numéro dans votre sélection. Les numéros existants ont été conservés.","warning")
+            return redirect(url_for("gestion_membres"))
+        year=now.year
+        prefix=f"PUNA-M-{year}-"
+        existing=MembershipApplication.query.filter(MembershipApplication.member_number.like(prefix+"%")).with_entities(MembershipApplication.member_number).all()
+        used=set()
+        for (number,) in existing:
+            try: used.add(int(number.rsplit("-",1)[1]))
+            except (TypeError,ValueError,IndexError): pass
+        next_number=max(used,default=0)+1
+        for member in eligible:
+            while next_number in used: next_number+=1
+            member.member_number=f"{prefix}{next_number:06d}"
+            used.add(next_number)
+            next_number+=1
+            _audit("réservation numéro membre","adhésion",member.id,
+                   f"{member.reference} · numéro réservé {member.member_number}")
+        db.session.commit()
+        flash(f"{len(eligible)} numéro(s) de membre réservé(s) pour les adhésions déjà validées. Les dossiers et les cartes existantes n’ont pas été modifiés.","success")
+    else:
+        flash("Action groupée non reconnue.","error")
+    return redirect(url_for("gestion_membres"))
+
+
 @app.route("/membres", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def gestion_membres():
