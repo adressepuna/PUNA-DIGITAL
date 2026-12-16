@@ -1,0 +1,44 @@
+/* PUNA DIGITAL — lisibilité globale et contraste accessible */
+:root{color-scheme:light;--puna-text:#142544;--puna-muted-strong:#52627b;--puna-action:#123b9b;--puna-action-hover:#0b2f80;--puna-gold:#f2d45d}
+html body{color:var(--puna-text)}
+html body :is(button,[type=button],[type=submit],[type=reset],.btn,.btn-primary,.btn-gold,.btn-quiet,.btn-small,.btn-link,.review-approve,.member-expand-all,.login-submit,.header-cta){
+  opacity:1!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;
+  font-weight:700;line-height:1.35;visibility:visible
+}
+html body :is(.btn-primary,.review-approve,.member-expand-all,.login-submit,.header-cta){
+  background:#123b9b!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border:1px solid #123b9b!important;box-shadow:0 3px 10px rgba(18,59,155,.18)
+}
+html body :is(.btn-primary,.review-approve,.member-expand-all,.login-submit,.header-cta):hover{
+  background:#0b2f80!important;color:#fff!important;-webkit-text-fill-color:#fff!important
+}
+html body :is(.btn-gold,.btn-gold:hover){
+  background:#f2d45d!important;color:#142544!important;-webkit-text-fill-color:#142544!important;
+  border:1px solid #d5b63e!important
+}
+html body :is(.btn-quiet,.btn-small,.btn-link){
+  background:#f8faff!important;color:#17366d!important;-webkit-text-fill-color:#17366d!important;
+  border:1px solid #cbd6e7!important
+}
+html body button:disabled,html body [type=submit]:disabled{
+  opacity:1!important;color:#52627b!important;-webkit-text-fill-color:#52627b!important;
+  background:#e8edf5!important;cursor:not-allowed
+}
+html body :is(input,select,textarea){color:#172b4d;-webkit-text-fill-color:#172b4d;opacity:1}
+html body :is(input,select,textarea)::placeholder{color:#65748b!important;-webkit-text-fill-color:#65748b!important;opacity:1!important}
+html body select option{color:#172b4d!important;background:#fff!important}
+html body :is(.muted,.text-muted,.member-list-caption,.stat-note,.module-card p,.notice p,small,.form-help,.help-text){
+  color:#52627b
+}
+html body :is(.eyebrow,.section-kicker,.page-kicker){color:#405575}
+html body :is(.form-alert,.notice,.alert){opacity:1}
+html body :is(.form-alert,.notice,.alert) :is(p,span,strong,a){opacity:1}
+html body a:not(.btn):not(.btn-primary):not(.btn-gold):not(.btn-quiet){text-underline-offset:3px}
+html body :is(button,a,[role=button],input,select,textarea):focus-visible{
+  outline:3px solid #e5bd39!important;outline-offset:3px!important
+}
+@media(max-width:760px){
+ html body :is(button,[type=button],[type=submit],.btn,.btn-primary,.btn-gold,.btn-quiet,.btn-small,.review-approve,.member-expand-all,.login-submit){
+  min-height:44px;font-size:14px!important;white-space:normal;overflow-wrap:anywhere
+ }
+}
