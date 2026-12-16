@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Tests des notifications · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="section-kicker">CONFIGURATION · COMMUNICATION</div>
+  <h1>Tests des notifications</h1>
+  <p>Configurez le numéro de test et vérifiez séparément les trois canaux Brevo.</p>
+</section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}
+<div class="form-alert {{ category }}">{{ message }}</div>
+{% endfor %}{% endwith %}
+<div class="panel premium-form" style="max-width:900px;padding:24px;margin:20px 0">
+  <h2>Numéro de téléphone de test</h2>
+  <p class="muted">Numéro initial : +243 821 573 199. Vous pouvez le modifier ici sans changer le code ni redéployer l’application.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="save">
+    <label>Numéro international
+      <input type="tel" name="test_phone" value="{{ test_phone }}" required maxlength="30" placeholder="+243821573199">
+    </label>
+    <button class="btn-primary" type="submit">Enregistrer le numéro</button>
+  </form>
+</div>
+<div class="panel premium-form" style="max-width:900px;padding:24px;margin:20px 0">
+  <h2>Vérifier les canaux individuellement</h2>
+  <p>Chaque bouton envoie uniquement un message de test. Aucun membre ou groupe d’adhérents ne sera contacté.</p>
+  <form method="post" style="margin:18px 0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="test_sms">
+    <input type="hidden" name="test_phone" value="{{ test_phone }}">
+    <h3>1. SMS</h3>
+    <p class="muted">Destinataire : {{ test_phone }}</p>
+    <button class="btn-primary" type="submit">Envoyer un SMS de test</button>
+  </form>
+  <hr>
+  <form method="post" style="margin:18px 0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="test_whatsapp">
+    <input type="hidden" name="test_phone" value="{{ test_phone }}">
+    <h3>2. WhatsApp</h3>
+    <p class="muted">Destinataire : {{ test_phone }}. Nécessite un expéditeur et un modèle WhatsApp approuvé dans Brevo.</p>
+    <button class="btn-primary" type="submit">Envoyer un WhatsApp de test</button>
+  </form>
+  <hr>
+  <form method="post" style="margin:18px 0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="test_email">
+    <input type="hidden" name="test_phone" value="{{ test_phone }}">
+    <h3>3. E-mail</h3>
+    <label>Votre adresse e-mail de test
+      <input type="email" name="test_email" required placeholder="vous@example.com">
+    </label>
+    <button class="btn-primary" type="submit">Envoyer un e-mail de test</button>
+  </form>
+</div>
+{% endblock %}
