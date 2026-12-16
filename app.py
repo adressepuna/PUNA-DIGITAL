@@ -1047,6 +1047,7 @@ with app.app_context():
         for name, kind in additions.items():
             if name not in existing:
                 conn.execute(text(f'ALTER TABLE membership_application ADD COLUMN "{name}" {kind}'))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_membership_application_origin_province ON membership_application (origin_province)"))
 
 def admin_required(view):
     @wraps(view)
