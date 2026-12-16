@@ -2370,27 +2370,25 @@ def membership_service_worker():
 
 
 
-def _verify_turnstile(token):
-    secret=os.environ.get("TURNSTILE_SECRET_KEY","").strip()
+def _verify_recaptcha(token):
+    secret=os.environ.get("RECAPTCHA_SECRET_KEY","").strip()
     if not secret:
-        # En local/hors-ligne, le formulaire reste testable; en production, CAPTCHA obligatoire.
+        # En production, l'absence de clé doit bloquer toute adhésion publique.
         return not bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("PORT"))
     if not token:
         return False
     payload=urllib.parse.urlencode({"secret":secret,"response":token,"remoteip":request.remote_addr or ""}).encode()
-    req=urllib.request.Request("https://challenges.cloudflare.com/turnstile/v0/siteverify",data=payload,headers={"Content-Type":"application/x-www-form-urlencoded"})
+    req=urllib.request.Request("https://www.google.com/recaptcha/api/siteverify",data=payload,headers={"Content-Type":"application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req,timeout=5) as response:
+        with urllib.request.urlopen(req,timeout=8) as response:
             result=json.loads(response.read().decode("utf-8"))
         if not result.get("success"):
-            # Journaliser uniquement les codes, jamais le jeton du candidat.
             codes=result.get("error-codes") or []
-            app.logger.info("Contrôle Turnstile refusé (codes=%s).", ",".join(str(x) for x in codes))
+            app.logger.info("Contrôle reCAPTCHA refusé (codes=%s).",",".join(str(x) for x in codes))
         return bool(result.get("success"))
     except Exception:
-        app.logger.warning("Vérification CAPTCHA indisponible pour une demande d'adhésion.")
+        app.logger.warning("Vérification reCAPTCHA indisponible pour une demande d’adhésion.")
         return False
-
 
 
 def _membership_submission(local_mode=False):
@@ -2416,13 +2414,13 @@ def _membership_submission(local_mode=False):
         # Le contrôle anti-robot est réservé au formulaire public. L’agent authentifié
         # conserve les mêmes validations métier et les mêmes pièces obligatoires.
         if not local_mode:
-            turnstile_token=request.form.get("cf-turnstile-response","").strip()
-            if not os.environ.get("TURNSTILE_SITE_KEY","").strip() or not os.environ.get("TURNSTILE_SECRET_KEY","").strip():
-                errors.append("Le contrôle anti-robot n’est pas correctement configuré. Le Secrétariat technique doit vérifier les clés Cloudflare Turnstile.")
-            elif not turnstile_token:
-                errors.append("Faites défiler jusqu’au contrôle Cloudflare, validez la vérification anti-robot, puis renvoyez le formulaire.")
-            elif not _verify_turnstile(turnstile_token):
-                errors.append("La vérification anti-robot a expiré ou n’a pas été reconnue. Recommencez le contrôle Cloudflare, puis réessayez.")
+            recaptcha_token=request.form.get("g-recaptcha-response","").strip()
+            if not os.environ.get("RECAPTCHA_SITE_KEY","").strip() or not os.environ.get("RECAPTCHA_SECRET_KEY","").strip():
+                errors.append("Le contrôle Google reCAPTCHA n’est pas configuré. Le Secrétariat technique doit ajouter les deux clés reCAPTCHA dans Railway.")
+            elif not recaptcha_token:
+                errors.append("Cochez la case « Je ne suis pas un robot » du contrôle Google reCAPTCHA, puis renvoyez le formulaire.")
+            elif not _verify_recaptcha(recaptcha_token):
+                errors.append("La vérification Google reCAPTCHA a expiré ou n’a pas été reconnue. Recommencez le contrôle, puis réessayez.")
         required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
         if data.get("province") == "Kinshasa":
             if not data.get("district") or not data.get("commune"):
@@ -2537,7 +2535,7 @@ def _membership_submission(local_mode=False):
             for error in errors:
                 flash(error,"error")
             return render_template("adhesion.html",data=data,selected_education=education,
-                turnstile_site_key=os.environ.get("TURNSTILE_SITE_KEY",""),local_mode=local_mode,geo_data=geo_data),400
+                recaptcha_site_key=os.environ.get("RECAPTCHA_SITE_KEY",""),local_mode=local_mode,geo_data=geo_data),400
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
             reference=ref,first_name=data["first_name"],last_name=data["last_name"],
