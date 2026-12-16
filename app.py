@@ -275,6 +275,29 @@ def _send_contribution_receipt(contribution, member):
         f"Bonjour {member.first_name},\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
         f"Recu-{contribution.reference}.pdf", pdf)
 
+
+def _send_finance_entry_receipt(entry, member):
+    """Envoie le reçu PDF de toute recette locale liée à un membre validé."""
+    pdf = _pdf_document("REÇU OFFICIEL - PAIEMENT CONFIRMÉ", [
+        ("Référence reçu", entry.reference or f"FIN-{entry.id}"),
+        ("Référence membre", member.reference),
+        ("Numéro de membre", member.member_number or "—"),
+        ("Membre", f"{member.last_name} {member.post_nom or ''} {member.first_name}".strip()),
+        ("Nature du paiement", entry.category),
+        ("Description", entry.description),
+        ("Montant payé", f"{entry.amount} {entry.currency}"),
+        ("Mode de paiement", entry.payment_method or "—"),
+        ("Référence de transaction", entry.reference or "Validation administrative"),
+        ("Statut", "PAIEMENT CONFIRMÉ"),
+        ("Date", (entry.occurred_at or datetime.now(timezone.utc)).strftime("%d/%m/%Y %H:%M UTC")),
+    ])
+    reference = entry.reference or f"FIN-{entry.id}"
+    return _send_member_email(
+        member.email, "PUNA DIGITAL - Reçu de paiement confirmé",
+        f"Bonjour {member.first_name},\nVotre paiement ({entry.category}) a été enregistré et confirmé. "
+        f"Votre reçu officiel est joint. Référence : {reference}.",
+        f"Recu-{reference}.pdf", pdf)
+
 SUPPORTED_LANGUAGES = ("fr", "en", "ln")
 LANGUAGE_LABELS = {"fr": "Français", "en": "English", "ln": "Lingála"}
 UI_TRANSLATIONS = {
@@ -2024,7 +2047,11 @@ def record_local_contribution():
             f"Votre cotisation {ref} a été enregistrée par le service financier.",
             "cotisation","/espace-membre#cotisations")
         db.session.commit()
-        flash("Cotisation du membre enregistrée en recettes. Le reçu PUNA est prêt à imprimer.","success")
+        receipt_sent = _send_contribution_receipt(contribution, member)
+        flash("Cotisation du membre enregistrée en recettes. " +
+              ("Le reçu PDF a été envoyé par e-mail et est prêt à imprimer." if receipt_sent else
+               "Le reçu est prêt à imprimer, mais son envoi par e-mail a échoué; vérifiez la configuration Brevo."),
+              "success" if receipt_sent else "warning")
         return redirect(url_for("contribution_receipt",contribution_id=contribution.id,format="a4"))
     entry=FinanceEntry(entry_type=kind,category=category,description=description,
         amount=amount,currency=currency,reference=payment_ref,
@@ -2035,7 +2062,14 @@ def record_local_contribution():
     _audit("enregistrement financier local",kind,entry.id,
         f"{category} · {counterparty} · {amount} {currency} · {payment_ref}")
     db.session.commit()
-    flash(("Recette" if kind=="income" else "Dépense")+" locale enregistrée dans la comptabilité.","success")
+    if kind == "income" and member:
+        receipt_sent = _send_finance_entry_receipt(entry, member)
+        flash("Recette enregistrée. " +
+              ("Le reçu PDF a été envoyé au membre par e-mail." if receipt_sent else
+               "Le reçu n’a pas pu être envoyé; vérifiez la configuration Brevo."),
+              "success" if receipt_sent else "warning")
+    else:
+        flash(("Recette" if kind=="income" else "Dépense")+" locale enregistrée dans la comptabilité.","success")
     return redirect(url_for("finances_module"))
 
 
