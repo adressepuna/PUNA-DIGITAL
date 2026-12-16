@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="{{ current_language|default('fr') }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reçu financier PUNA · {{ entry.reference or ('FIN-' ~ entry.id) }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#15264b;background:#f3f5f9;font:13px Arial,sans-serif}
+.toolbar{text-align:center;padding:14px}.toolbar a,.toolbar button{display:inline-block;margin:4px;padding:10px 16px;border:0;border-radius:7px;background:#102b67;color:white;text-decoration:none;font-weight:700;cursor:pointer}
+.sheet{width:190mm;margin:0 auto 12px;background:white;padding:8mm}
+.receipt{height:132mm;border:1.5px solid #102b67;border-radius:9px;padding:8mm 10mm;position:relative;margin-bottom:5mm;overflow:hidden}
+.head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #d5a52b;padding-bottom:9px}
+.head img{width:55px;height:55px;object-fit:contain}.brand{font-size:11px;font-weight:700;letter-spacing:1px}.brand strong{display:block;font-size:19px;color:#102b67}
+.copy{margin-left:auto;border:1px solid #d5a52b;border-radius:20px;padding:5px 10px;font-weight:bold;font-size:10px}
+.title{text-align:center;margin:13px 0 5px;font-size:19px;font-weight:800}.subtitle{text-align:center;color:#64748b;font-size:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:16px 0}.field{border-bottom:1px dashed #cbd5e1;padding:5px 0;min-width:0}
+.field small{display:block;color:#64748b;text-transform:uppercase;font-size:9px;margin-bottom:3px}.field b{font-size:12px;overflow-wrap:anywhere}
+.amount{margin:10px 0;padding:11px;border-radius:8px;background:#eff5ff;border:1px solid #b8c9e5;display:flex;justify-content:space-between;align-items:center}
+.amount strong{font-size:22px;color:#102b67}.status{color:#166534;font-weight:800}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-top:18px}.sign div{border-top:1px solid #64748b;text-align:center;padding-top:5px;font-size:10px}
+.foot{text-align:center;font-size:9px;color:#64748b;border-top:1px solid #dbe3ee;padding-top:6px;margin-top:14px}
+body.thermal{background:#fff;color:#111;font:12px/1.4 Arial,sans-serif}.thermal .sheet{width:74mm;margin:0 auto;padding:3mm}.thermal .receipt{height:auto;min-height:0;border:0;border-radius:0;padding:3mm 0;margin:0;text-align:center}
+.thermal .head{display:block;border-bottom:1px dashed #222;padding-bottom:8px}.thermal .head img{width:20mm;height:20mm}.thermal .brand strong{font-size:15px}.thermal .copy{display:none}
+.thermal .title{font-size:15px;margin:9px 0}.thermal .grid{display:block;margin:10px 0}.thermal .field{display:flex;justify-content:space-between;gap:7px;text-align:left;padding:4px 0}.thermal .field small{font-size:10px;text-transform:none;margin:0}.thermal .field b{max-width:55%;text-align:right;font-size:11px}
+.thermal .amount{display:block;background:#fff;border:0;border-top:1px dashed #222;border-bottom:1px dashed #222;border-radius:0;padding:9px 0}.thermal .amount strong{display:block;font-size:20px;margin-top:5px}
+.thermal .sign{display:block;text-align:left}.thermal .sign div{margin-top:20px}.thermal .foot{border-top:1px dashed #222}
+@page{size:A4;margin:5mm}@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;padding:0;width:auto}.receipt{break-inside:avoid;margin-bottom:4mm}.thermal .sheet{width:74mm;margin:0 auto;padding:0}}
+</style></head>
+<body class="{{ 'thermal' if receipt_format=='thermal' else 'a4' }}">
+<div class="toolbar">
+<a href="{{ url_for('finance_entry_receipt',entry_id=entry.id,format='a4') }}">Format A4</a>
+<a href="{{ url_for('finance_entry_receipt',entry_id=entry.id,format='thermal') }}">Thermique 80 mm</a>
+<button onclick="window.print()">Imprimer</button>
+</div>
+<main class="sheet">
+{% for copy_label in (['COPIE SERVICE FINANCIER','COPIE DU PAYEUR / MEMBRE'] if receipt_format=='a4' else ['']) %}
+<section class="receipt">
+<header class="head"><img src="{{ url_for('brand_logo',key='primary') }}" alt="PUNA"><div class="brand">PARTI DE L’UNITÉ NATIONALE<strong>PUNA DIGITAL</strong><span>PAIX · UNITÉ · TRAVAIL</span></div><span class="copy">{{ copy_label }}</span></header>
+<div class="title">REÇU OFFICIEL DE PAIEMENT</div><div class="subtitle">Justificatif d’un encaissement enregistré</div>
+<div class="grid">
+<div class="field"><small>Référence du reçu</small><b>{{ entry.reference or ('FIN-' ~ entry.id) }}</b></div>
+<div class="field"><small>Date du paiement</small><b>{{ (entry.occurred_at or printed_at).strftime('%d/%m/%Y %H:%M') }}</b></div>
+<div class="field"><small>Payeur / membre</small><b>{% if member %}{{ member.last_name }} {{ member.post_nom or '' }} {{ member.first_name }}{% else %}{{ entry.counterparty_name or 'Non renseigné' }}{% endif %}</b></div>
+<div class="field"><small>Numéro de membre</small><b>{{ (member.member_number or member.reference) if member else '—' }}</b></div>
+<div class="field"><small>Nature du paiement</small><b>{{ entry.category }}</b></div>
+<div class="field"><small>Description</small><b>{{ entry.description }}</b></div>
+<div class="field"><small>Mode de paiement</small><b>{{ (entry.payment_method or '—')|replace('_',' ')|upper }}</b></div>
+<div class="field"><small>Référence de transaction</small><b>{{ entry.reference or '—' }}</b></div>
+</div>
+<div class="amount"><span><small>MONTANT REÇU</small><br><b class="status">PAIEMENT ENREGISTRÉ</b></span><strong>{{ entry.amount }} {{ entry.currency }}</strong></div>
+<div class="sign"><div>Signature du caissier</div><div>Signature du payeur</div></div>
+<div class="foot">PUNA DIGITAL · Document généré par le système. Conservez ce reçu pour vos archives.</div>
+</section>
+{% endfor %}
+</main></body></html>

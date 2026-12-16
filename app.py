@@ -2090,6 +2090,24 @@ def contribution_receipt(contribution_id):
         contribution=contribution,member=member,printed_at=datetime.now(timezone.utc))
 
 
+@app.route("/finances/operation/<int:entry_id>/recu")
+@role_required("super_admin","finances")
+def finance_entry_receipt(entry_id):
+    entry=db.session.get(FinanceEntry,entry_id) or abort(404)
+    if entry.entry_type!="income" or entry.voided_at:
+        abort(404)
+    member=MembershipApplication.query.filter_by(
+        reference=entry.member_reference,status="approved").first() if entry.member_reference else None
+    receipt_format=request.args.get("format","a4").lower()
+    if receipt_format not in {"a4","thermal"}:
+        abort(400)
+    _audit("impression reçu recette","finance",entry.id,
+        f"{entry.reference or 'FIN-'+str(entry.id)} · format {receipt_format}")
+    db.session.commit()
+    return render_template("finance_entry_receipt.html",entry=entry,member=member,
+        receipt_format=receipt_format,printed_at=datetime.now(timezone.utc))
+
+
 @app.route("/parametres/carrousel", methods=["GET", "POST"])
 @role_required("super_admin")
 def manage_home_carousel():
