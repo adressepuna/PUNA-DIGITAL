@@ -2847,9 +2847,15 @@ def cotisation():
         if not member:
             flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
             return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+        dues_period=datetime.now(timezone.utc).strftime("%Y-%m")
+        dues_key="dues_period_"+str(member.id)+"_"+dues_period
+        if ApplicationSetting.query.filter_by(key=dues_key).first():
+            flash("La cotisation de "+dues_period+" est déjà enregistrée ou en attente de confirmation. Contactez le service financier.","warning")
+            return render_template("cotisation.html",malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
         ref="PAY-"+secrets.token_hex(5).upper()
         db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,
             currency=currency,method=method,payer_phone=phone))
+        db.session.add(ApplicationSetting(key=dues_key,value="pending:"+ref))
         db.session.commit()
         return render_template("cotisation_confirmation.html",reference=ref,method=method,
             malipo_enabled=_malipo_enabled())
