@@ -1678,17 +1678,24 @@ def admin_logout():
 @app.route("/espace-membre/connexion", methods=["GET", "POST"])
 def member_login():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
+        identifier = (request.form.get("username") or request.form.get("identifier") or request.form.get("email") or "").strip()
+        email = identifier.lower()
         password = request.form.get("password", "")
-        matching_members = MembershipApplication.query.filter(
-            db.func.lower(MembershipApplication.email) == email,
-            MembershipApplication.status == "approved",
-        ).all() if email else []
-        if len(matching_members) > 1:
-            flash("Cette adresse e-mail est associée à plusieurs adhésions validées. Contactez le secrétariat pour régulariser les dossiers.", "error")
-            return render_template("member_login.html")
-        member = matching_members[0] if matching_members else None
-        account = MemberAccount.query.filter_by(member_reference=member.reference, active=True).first() if member else None
+        # L'identifiant officiel du membre est prioritaire; l'adresse e-mail reste acceptée.
+        account = MemberAccount.query.filter_by(username=identifier, active=True).first() if identifier else None
+        member = MembershipApplication.query.filter_by(
+            reference=account.member_reference, status="approved"
+        ).first() if account else None
+        if not account and email:
+            matching_members = MembershipApplication.query.filter(
+                db.func.lower(MembershipApplication.email) == email,
+                MembershipApplication.status == "approved",
+            ).all()
+            if len(matching_members) > 1:
+                flash("Cette adresse e-mail est associée à plusieurs adhésions validées. Contactez le secrétariat pour régulariser les dossiers.", "error")
+                return render_template("member_login.html")
+            member = matching_members[0] if matching_members else None
+            account = MemberAccount.query.filter_by(member_reference=member.reference, active=True).first() if member else None
         if account and member and check_password_hash(account.password_hash, password):
             selected_language = session.get("language", "fr")
             session.clear()
