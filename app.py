@@ -1146,6 +1146,16 @@ class FinanceEntry(db.Model):
     counterparty_name=db.Column(db.String(180),nullable=True)
     payment_method=db.Column(db.String(32),nullable=True)
 
+class AdminTrashEntry(db.Model):
+    """Registre des éléments déplacés dans la corbeille administrative."""
+    id=db.Column(db.Integer,primary_key=True)
+    entity=db.Column(db.String(40),nullable=False,index=True)
+    item_id=db.Column(db.Integer,nullable=False,index=True)
+    label=db.Column(db.String(240),nullable=False,default="")
+    deleted_by=db.Column(db.String(80),nullable=False)
+    deleted_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    __table_args__=(UniqueConstraint("entity","item_id",name="uq_admin_trash_entity_item"),)
+
 class AuditLog(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     actor=db.Column(db.String(80),nullable=False)
@@ -4284,6 +4294,9 @@ def archive_module_record(entity,item_id):
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    label=(getattr(item,"name",None) or getattr(item,"title",None) or getattr(item,"full_name",None) or str(item_id))[:240]
+    if not AdminTrashEntry.query.filter_by(entity=entity,item_id=item_id).first():
+        db.session.add(AdminTrashEntry(entity=entity,item_id=item_id,label=label,deleted_by=session.get("admin_username","administrateur")))
     if entity in {"structures","responsables"}: item.active=False
     elif entity=="activites": item.status="cancelled"
     elif entity=="actualites": item.is_published=False
@@ -4308,10 +4321,66 @@ def restore_module_record(entity,item_id):
     elif entity=="actualites":
         item.is_published=False; item.published_at=None
     elif entity=="documents": item.is_public=False
+    trash=AdminTrashEntry.query.filter_by(entity=entity,item_id=item_id).first()
+    if trash: db.session.delete(trash)
     _audit("restauration",entity,item.id)
     db.session.commit()
     flash("Élément restauré dans le référentiel. Sa visibilité publique reste désactivée.","success")
     return redirect(url_for({"structures":"structures_module","responsables":"responsables_module","activites":"activites_module","actualites":"actualites_module","documents":"documents_module"}[entity]))
+
+TRASH_MODELS={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
+
+@app.route("/corbeille",methods=["GET"])
+@role_required("super_admin")
+def admin_trash():
+    entries=AdminTrashEntry.query.order_by(AdminTrashEntry.deleted_at.desc()).all()
+    return render_template("admin_trash.html",entries=entries)
+
+@app.route("/corbeille/<int:entry_id>/restaurer",methods=["POST"])
+@role_required("super_admin")
+def admin_trash_restore(entry_id):
+    entry=db.session.get(AdminTrashEntry,entry_id) or abort(404)
+    model=TRASH_MODELS.get(entry.entity)
+    if model is None: abort(400)
+    item=db.session.get(model,entry.item_id)
+    if item is None:
+        db.session.delete(entry); db.session.commit()
+        flash("Élément source introuvable; entrée retirée de la corbeille.","warning")
+        return redirect(url_for("admin_trash"))
+    if entry.entity in {"structures","responsables"}: item.active=True
+    elif entry.entity=="activites" and item.status=="cancelled": item.status="planned"
+    elif entry.entity=="actualites": item.is_published=False; item.published_at=None
+    elif entry.entity=="documents": item.is_public=False
+    db.session.delete(entry); _audit("restauration",entry.entity,item.id,"Depuis la corbeille")
+    db.session.commit(); flash("Élément restauré.","success")
+    return redirect(url_for("admin_trash"))
+
+@app.route("/corbeille/<int:entry_id>/supprimer",methods=["POST"])
+@role_required("super_admin")
+def admin_trash_delete(entry_id):
+    entry=db.session.get(AdminTrashEntry,entry_id) or abort(404)
+    model=TRASH_MODELS.get(entry.entity)
+    if model is None: abort(400)
+    item=db.session.get(model,entry.item_id)
+    if item is not None: db.session.delete(item)
+    _audit("suppression définitive",entry.entity,entry.item_id,entry.label)
+    db.session.delete(entry); db.session.commit()
+    flash("Suppression définitive effectuée.","success")
+    return redirect(url_for("admin_trash"))
+
+@app.route("/corbeille/vider",methods=["POST"])
+@role_required("super_admin")
+def admin_trash_empty():
+    entries=AdminTrashEntry.query.all()
+    for entry in entries:
+        model=TRASH_MODELS.get(entry.entity)
+        if model:
+            item=db.session.get(model,entry.item_id)
+            if item is not None: db.session.delete(item)
+        _audit("suppression définitive",entry.entity,entry.item_id,entry.label)
+        db.session.delete(entry)
+    db.session.commit(); flash("Corbeille vidée définitivement.","success")
+    return redirect(url_for("admin_trash"))
 
 @app.route("/audit",methods=["GET"])
 @role_required("super_admin")
