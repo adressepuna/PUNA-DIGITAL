@@ -2672,7 +2672,21 @@ def gestion_membres():
                 f"Decision-{member.reference}.pdf",
                 _pdf_document("DÉCISION SUR LA DEMANDE D’ADHÉSION", [("Référence",member.reference),("Nom",f"{member.last_name} {member.first_name}"),("Décision","Rejetée"),("Motif",member.review_note)]))
         return redirect(url_for("gestion_membres"))
-    applications=MembershipApplication.query.order_by(MembershipApplication.created_at.desc()).limit(300).all()
+    origin_filter=request.args.get("origin_province","").strip()
+    residence_filter=request.args.get("residence_province","").strip()
+    territory_filter=request.args.get("residence_territory","").strip()
+    commune_filter=request.args.get("residence_commune","").strip()
+    query=MembershipApplication.query
+    if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
+    if residence_filter: query=query.filter(MembershipApplication.province==residence_filter)
+    if territory_filter: query=query.filter(db.or_(MembershipApplication.current_territory==territory_filter,MembershipApplication.territory==territory_filter))
+    if commune_filter: query=query.filter(MembershipApplication.current_commune==commune_filter)
+    applications=query.order_by(MembershipApplication.created_at.desc()).limit(500).all()
+    geo_data=json.load(open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8"))
+    origin_pockets=db.session.query(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
+    residence_pockets=db.session.query(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
+    origin_counts={name:count for name,count in origin_pockets}
+    residence_counts={name:count for name,count in residence_pockets}
     references=[item.reference for item in applications]
     accounts=MemberAccount.query.filter(MemberAccount.member_reference.in_(references)).all() if references else []
     now=datetime.now(timezone.utc)
@@ -2682,7 +2696,10 @@ def gestion_membres():
         if seen and seen.tzinfo is None:
             seen=seen.replace(tzinfo=timezone.utc)
         presence_by_reference[account.member_reference]=bool(seen and (now-seen).total_seconds() <= 120)
-    return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference)
+    return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference,
+        provinces=[p["name"] for p in geo_data.get("provinces",[])],
+        origin_filter=origin_filter,residence_filter=residence_filter,territory_filter=territory_filter,commune_filter=commune_filter,
+        origin_counts=origin_counts,residence_counts=residence_counts)
 
 @app.route("/cotisation", methods=["GET","POST"])
 def cotisation():
@@ -3490,7 +3507,9 @@ def edit_membership_application(reference):
     fields={
       "first_name":(100,True),"last_name":(120,True),"post_nom":(120,False),
       "phone":(40,True),"email":(180,False),"province":(100,True),
-      "city":(100,True),"territory":(120,False),"physical_address":(255,False)
+      "city":(100,True),"territory":(120,False),"physical_address":(255,False),
+      "current_district":(120,False),"current_territory":(120,False),"current_commune":(120,False),"current_locality":(160,False),
+      "origin_province":(100,True),"origin_district":(120,False),"origin_territory":(120,False),"origin_commune":(120,False),"origin_locality":(160,False)
     }
     changes=[]
     for field,(limit,required) in fields.items():
