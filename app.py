@@ -2559,7 +2559,7 @@ def _member_card_settings():
 def manage_member_cards():
     keys=("party_name","card_motto","card_primary_color","card_accent_color","card_back_text","card_validity","card_footer")
     if request.method=="POST":
-        values={k:request.form.get(k,"").strip()[:500] for k in keys}
+        values={k:request.form.get(k,"").strip()[:160] for k in keys}
         if not values["party_name"] or not values["card_motto"] or not values["card_back_text"]:
             flash("Le nom du parti, la devise et le texte du verso sont obligatoires.","error")
             return redirect(url_for("manage_member_cards"))
