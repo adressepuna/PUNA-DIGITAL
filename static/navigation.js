@@ -62,7 +62,7 @@
       nav.style.setProperty("opacity", "1", "important");
       nav.style.setProperty("pointer-events", "auto", "important");
       nav.style.setProperty("transform", "translateX(0)", "important");
-      nav.style.setProperty("background", "#10213b", "important");
+      nav.style.setProperty("background", "linear-gradient(165deg,#061e6e 0%,#0b329e 58%,#071b57 100%)", "important");
       nav.style.setProperty("flex-direction", "column", "important");
       document.body.classList.add("menu-open");
       document.documentElement.classList.add("menu-open");
