@@ -2617,8 +2617,17 @@ def carte_membre(reference):
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
     issued=ApplicationSetting.query.filter_by(key="card_issued_"+str(member.id)).first()
+    valid_until=None
+    if issued:
+        try:
+            issued_dt=datetime.fromisoformat(issued.value.replace("Z","+00:00"))
+            try: valid_dt=issued_dt.replace(year=issued_dt.year+1)
+            except ValueError: valid_dt=issued_dt.replace(year=issued_dt.year+1,day=28)
+            valid_until=valid_dt.strftime("%d/%m/%Y")
+        except (ValueError,TypeError):
+            valid_until=None
     return render_template("member_card.html",member=member,photo_uri=photo_uri,
-        card_settings=_member_card_settings(),issued_at=issued.value if issued else None)
+        card_settings=_member_card_settings(),issued_at=issued.value if issued else None,valid_until=valid_until)
 
 
 
