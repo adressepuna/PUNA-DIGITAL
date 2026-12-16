@@ -990,3 +990,13 @@ def test_members_admin_geographic_pockets_and_filters(monkeypatch):
     assert response.status_code == 200
     assert b"Classement g" in response.data
     assert b"Province d'origine" in response.data or b"Province d’origine" in response.data
+
+
+def test_public_membership_form_uses_google_recaptcha_v2(monkeypatch):
+    monkeypatch.setenv("RECAPTCHA_SITE_KEY", "test-public-site-key")
+    client = app.test_client()
+    response = client.get("/adhesion")
+    assert response.status_code == 200
+    assert b'g-recaptcha' in response.data
+    assert b'google.com/recaptcha/api.js' in response.data
+    assert b'cf-turnstile' not in response.data
