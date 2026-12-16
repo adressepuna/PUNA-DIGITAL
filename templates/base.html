@@ -59,7 +59,8 @@
   </aside>
   <main class="main">
     <header class="topbar">
-      <div class="crumb">PUNA <span>/</span> {{ tr('Espace numérique') }}</div>
+      <div class="crumb"><a href="/gestion" aria-label="Retour au centre de pilotage">PUNA</a><span>/</span><a href="/gestion">{{ tr("Espace numérique") }}</a></div>
+      <div class="page-history-controls" aria-label="Navigation entre les pages"><button type="button" data-page-history="back" aria-label="Page précédente" title="Page précédente">←</button><button type="button" data-page-history="forward" aria-label="Page suivante" title="Page suivante">→</button></div>
       <div class="top-actions"><label class="language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
           <span class="top-profile-avatar">
