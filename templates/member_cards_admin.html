@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Paramètres des cartes · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="section-kicker">IDENTITÉ DES DOCUMENTS</div><h1>Configuration des cartes de membre</h1><p>Personnalisez les éléments communs au recto et au verso. Les changements n’altèrent aucun dossier membre.</p></section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+<form method="post" class="panel premium-form card-settings-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <section><h2>Identité officielle</h2><div class="form-grid"><label>Nom affiché<input name="party_name" maxlength="160" required value="{{ card_settings.party_name }}"></label><label>Devise<input name="card_motto" maxlength="160" required value="{{ card_settings.card_motto }}"></label><label>Couleur principale<input type="color" name="card_primary_color" value="{{ card_settings.card_primary_color }}"></label><label>Couleur d’accentuation<input type="color" name="card_accent_color" value="{{ card_settings.card_accent_color }}"></label></div></section>
+ <section><h2>Verso et validité</h2><div class="form-grid"><label class="full-field">Texte d’engagement<textarea name="card_back_text" rows="4" maxlength="500" required>{{ card_settings.card_back_text }}</textarea></label><label>Validité<input name="card_validity" maxlength="160" value="{{ card_settings.card_validity }}"></label><label>Pied de carte<input name="card_footer" maxlength="160" value="{{ card_settings.card_footer }}"></label></div></section>
+ <div class="branding-actions"><button class="btn-primary" type="submit">Enregistrer les paramètres</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">Retour aux membres</a></div>
+</form>
+{% endblock %}
