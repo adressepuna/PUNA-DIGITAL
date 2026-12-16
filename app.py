@@ -2711,7 +2711,10 @@ def gestion_membres():
     residence_filter=request.args.get("residence_province","").strip()
     territory_filter=request.args.get("residence_territory","").strip()
     commune_filter=request.args.get("residence_commune","").strip()
+    status_filter=request.args.get("status","").strip().lower()
     query=MembershipApplication.query
+    if status_filter in {"pending","approved","rejected"}:
+        query=query.filter(MembershipApplication.status==status_filter)
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
     if origin_territory_filter: query=query.filter(MembershipApplication.origin_territory==origin_territory_filter)
     if origin_commune_filter: query=query.filter(MembershipApplication.origin_commune==origin_commune_filter)
