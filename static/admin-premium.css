@@ -565,3 +565,55 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
 tr[hidden]{display:none!important}
 @media(max-width:760px){.puna-table-tools{gap:7px;padding:10px}.puna-table-tools input{flex:1 1 100%;width:100%}.puna-table-tools select{flex:1 1 45%;min-width:0}.puna-table-count{flex:1 1 45%}.puna-table-actions{width:100%;margin:2px 0 0}.puna-tool-btn{flex:1 1 0;padding:8px 6px;font-size:10px}}
 @media print{@page{size:A4 landscape;margin:14mm}body.puna-printing{background:#fff!important;color:#142544!important}body.puna-printing *{visibility:hidden!important}body.puna-printing .main,body.puna-printing .main *{visibility:visible!important}body.puna-printing .main{position:absolute!important;left:0!important;top:0!important;width:100%!important;padding:0!important}body.puna-printing .sidebar,body.puna-printing .topbar,body.puna-printing .public-footer,body.puna-printing .puna-table-tools,.record-actions,button,form{display:none!important}body.puna-printing table{width:100%!important;border-collapse:collapse!important;font-size:9pt!important}body.puna-printing th{background:#102b67!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.puna-printing td,body.puna-printing th{border:1px solid #ccd5e3!important;padding:6px!important}body.puna-printing tr[hidden]{display:none!important}body.puna-printing .panel{box-shadow:none!important;border:0!important}}
+
+
+/* PUNA DIGITAL — navigation et ergonomie mobile renforcées */
+.control-kpi-link{display:block;color:inherit;text-decoration:none;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.control-kpi-link:hover,.control-kpi-link:focus-visible{transform:translateY(-3px);border-color:#9db6e9;box-shadow:0 12px 28px rgba(20,55,130,.14);outline:none}
+.control-kpi-link:focus-visible{outline:3px solid #d8b84f;outline-offset:3px}
+.kpi-open-hint{display:block;margin-top:8px;color:#244b9a;font-size:10px;font-weight:800;letter-spacing:.02em}
+.crumb a{color:inherit;text-decoration:none;font-weight:700;border-radius:6px;padding:4px 2px}
+.crumb a:hover,.crumb a:focus-visible{color:#1744b5;text-decoration:underline;text-underline-offset:4px}
+.page-history-controls{display:flex;align-items:center;gap:7px;margin-left:auto}
+.page-history-controls button{display:grid;place-items:center;width:38px;height:38px;border:1px solid #d9e2f1;border-radius:11px;background:#fff;color:#123b91;font-size:22px;font-weight:800;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.page-history-controls button:hover{background:#edf3ff;border-color:#9bb4e5;transform:translateY(-1px)}
+.page-history-controls button:focus-visible{outline:3px solid #d7b64f;outline-offset:2px}
+.members-mobile-hint{display:none}
+@media(max-width:760px){
+ .control-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+ .control-kpi{padding:14px 12px;min-height:155px}
+ .control-kpi strong{font-size:27px}
+ .control-kpi span,.control-kpi small{font-size:11px}
+ .control-charts,.control-bottom{grid-template-columns:minmax(0,1fr)!important}
+ .control-panel-head{align-items:flex-start;flex-wrap:wrap}
+ .control-chart-area{height:220px}
+ .topbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+ .page-history-controls{margin-left:auto}
+ .members-mobile-hint{display:block;margin:8px 0 12px;padding:11px 13px;border:1px solid #dce6f7;border-radius:11px;background:#eef4ff;color:#294779;font-size:12px;line-height:1.55}
+ .admin-table-wrap{overflow:visible!important;border:0!important;background:transparent!important;box-shadow:none!important}
+ .admin-table{display:block!important;width:100%!important;min-width:0!important;border:0!important}
+ .admin-table thead{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+ .admin-table tbody{display:grid!important;gap:14px!important;width:100%!important}
+ .admin-table tbody tr{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;padding:14px!important;border:1px solid #dce5f3!important;border-radius:17px!important;background:#fff!important;box-shadow:0 8px 22px rgba(18,42,84,.06)!important}
+ .admin-table tbody td{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:5px!important;min-width:0!important;padding:10px 2px!important;border:0!important;border-bottom:1px solid #edf1f7!important;font-size:13px!important;overflow-wrap:anywhere!important}
+ .admin-table tbody td:nth-child(1),.admin-table tbody td:nth-child(2),.admin-table tbody td:nth-child(3),.admin-table tbody td:nth-child(4){grid-column:1/-1!important}
+ .admin-table tbody td:nth-child(1):before{content:"RÉFÉRENCE";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(2):before{content:"IDENTITÉ";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(3):before{content:"CONTACT";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(4):before{content:"LOCALISATION";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(5):before{content:"CATÉGORIE";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(6):before{content:"STATUT";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(7):before{content:"PRÉSENCE";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td:nth-child(8){grid-column:1/-1!important;border:0!important;padding-top:14px!important}
+ .admin-table tbody td:nth-child(8):before{content:"ACTIONS DU DOSSIER";font-size:9px;font-weight:800;letter-spacing:.1em;color:#71809a}
+ .admin-table tbody td small{display:block;line-height:1.55;overflow-wrap:anywhere}
+ .admin-table .review-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:9px!important;width:100%!important}
+ .admin-table .review-actions input[name="review_note"]{grid-column:1/-1!important;grid-row:1!important;width:100%!important;min-width:0!important;min-height:46px!important}
+ .admin-table .review-actions button{min-height:48px!important;width:100%!important;font-size:14px!important}
+ .admin-table .review-actions .review-approve{grid-column:1!important;grid-row:2!important}
+ .admin-table .review-actions .review-reject{grid-column:2!important;grid-row:2!important}
+ .admin-table .record-actions{width:100%!important}
+ .admin-table .record-actions summary{min-height:42px;display:flex;align-items:center;color:#1744a5;font-weight:800}
+ .admin-table .record-actions form{display:grid!important;grid-template-columns:1fr!important;gap:9px!important;width:100%!important;max-width:100%!important}
+}
+@media(max-width:390px){.control-kpis{grid-template-columns:1fr 1fr!important}.control-kpi{min-height:145px;padding:12px 10px}.page-history-controls button{width:35px;height:35px}}
