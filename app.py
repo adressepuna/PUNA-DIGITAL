@@ -633,6 +633,16 @@ class MembershipApplication(db.Model):
     civil_status=db.Column(db.String(40))
     territory=db.Column(db.String(120))
     physical_address=db.Column(db.String(255))
+    # Localisation actuelle (province déjà stockée dans province) et origine sont distinctes.
+    current_district=db.Column(db.String(120))
+    current_territory=db.Column(db.String(120))
+    current_commune=db.Column(db.String(120))
+    current_locality=db.Column(db.String(160))
+    origin_province=db.Column(db.String(100), index=True)
+    origin_district=db.Column(db.String(120))
+    origin_territory=db.Column(db.String(120))
+    origin_commune=db.Column(db.String(120))
+    origin_locality=db.Column(db.String(160))
     education_levels=db.Column(db.String(255))
     federation=db.Column(db.String(160))
     engagement_quality=db.Column(db.String(160))
@@ -1020,7 +1030,12 @@ with app.app_context():
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
       "photo_mimetype":"VARCHAR(80)", "member_number":"VARCHAR(32)",
-      "reviewed_at":"TIMESTAMP WITH TIME ZONE", "review_note":"VARCHAR(500)"
+      "reviewed_at":"TIMESTAMP WITH TIME ZONE", "review_note":"VARCHAR(500)",
+      "current_district":"VARCHAR(120)", "current_territory":"VARCHAR(120)",
+      "current_commune":"VARCHAR(120)", "current_locality":"VARCHAR(160)",
+      "origin_province":"VARCHAR(100)", "origin_district":"VARCHAR(120)",
+      "origin_territory":"VARCHAR(120)", "origin_commune":"VARCHAR(120)",
+      "origin_locality":"VARCHAR(160)"
     }
     with db.engine.begin() as conn:
         for name, kind in additions.items():
@@ -2378,7 +2393,7 @@ def _membership_submission(local_mode=False):
         geo_data={"provinces":[],"kinshasa":{"districts":{},"communes":[]}}
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
@@ -2391,7 +2406,7 @@ def _membership_submission(local_mode=False):
         # conserve les mêmes validations métier et les mêmes pièces obligatoires.
         if not local_mode and not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()):
             errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
         if data.get("province") == "Kinshasa":
             if not data.get("district") or not data.get("commune"):
                 errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
@@ -2416,6 +2431,30 @@ def _membership_submission(local_mode=False):
         except (TypeError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
+        # Validation indépendante des deux localisations : l'origine ne doit jamais
+        # être déduite automatiquement de la résidence actuelle.
+        if data.get("origin_province") == "Kinshasa":
+            if not data.get("origin_district") or not data.get("origin_commune"):
+                errors.append("Pour la province d’origine Kinshasa, sélectionnez le district et la commune.")
+        elif not data.get("origin_territory"):
+            errors.append("Sélectionnez le territoire ou la ville de la province d’origine.")
+        try:
+            origin_ref=next((p for p in geo_data["provinces"] if p["name"]==data["origin_province"]),None)
+            if not origin_ref:
+                errors.append("La province d’origine sélectionnée n’est pas reconnue.")
+            elif data["origin_province"]=="Kinshasa":
+                valid_origin=geo_data["kinshasa"]["districts"].get(data["origin_district"],[])
+                if data["origin_commune"] not in valid_origin:
+                    errors.append("Le district et la commune d’origine ne correspondent pas.")
+            else:
+                origin_territory=next((t for t in origin_ref["territories"] if t["name"]==data["origin_territory"]),None)
+                if not origin_territory:
+                    errors.append("Le territoire d’origine ne correspond pas à la province.")
+                elif data["origin_commune"] and data["origin_commune"] not in origin_territory["subdivisions"]:
+                    errors.append("La commune ou subdivision d’origine ne correspond pas au territoire.")
+        except (TypeError,ValueError,KeyError):
+            app.logger.exception("Référentiel administratif de la province d’origine indisponible.")
+            errors.append("Le référentiel de la province d’origine est momentanément indisponible.")
         requested_category=data["category"]
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
@@ -2491,6 +2530,11 @@ def _membership_submission(local_mode=False):
             post_nom=data["post_nom"],birth_place=data["birth_place"],birth_date=data["birth_date"],
             civil_status=data["civil_status"],territory=(("District "+data["district"]+" · Commune "+data["commune"])
                 if data["province"]=="Kinshasa" else data["territory"]),
+            current_district=data["district"],current_territory=data["territory"],
+            current_commune=data["commune"],current_locality=data["current_locality"],
+            origin_province=data["origin_province"],origin_district=data["origin_district"],
+            origin_territory=data["origin_territory"],origin_commune=data["origin_commune"],
+            origin_locality=data["origin_locality"],
             physical_address=data["physical_address"],education_levels=", ".join(education),
             federation=data["federation"],engagement_quality=data["engagement_quality"],
             signature_data=signature,photo_data=photo_bytes,photo_mimetype=photo_type
