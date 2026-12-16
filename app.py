@@ -1,4 +1,4 @@
-import os, secrets, base64, re, smtplib, json, urllib.parse, urllib.request
+import os, secrets, base64, re, json, html, urllib.parse, urllib.request
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
