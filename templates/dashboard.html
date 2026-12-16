@@ -9,11 +9,12 @@
 
   <section class="control-kpis" aria-label="Indicateurs essentiels">
     {% for item in dashboard_kpis %}
-    <article class="control-kpi control-kpi-{{ loop.index0 }}" style="--kpi-index:{{ loop.index0 }};--kpi-progress:{{ [88,72,54,94][loop.index0 % 4] }}%">
+    {% set kpi_target = {'Candidatures reçues':'/membres?status=all','Adhésions validées':'/membres?status=approved','Dossiers en attente':'/membres?status=pending','Demandes rejetées':'/membres?status=rejected','Cotisations à vérifier':'/finances/cotisations?status=pending','Structures enregistrées':'/structures'}.get(item.label, '/gestion') %}
+    <a class="control-kpi control-kpi-link control-kpi-{{ loop.index0 }}" href="{{ kpi_target }}" aria-label="Ouvrir {{ tr(item.label) }}" style="--kpi-index:{{ loop.index0 }};--kpi-progress:{{ [88,72,54,94][loop.index0 % 4] }}%">
       <div class="control-kpi-top"><span>{{ tr(item.label) }}</span><i aria-hidden="true">{% if loop.index0 == 0 %}↗{% elif loop.index0 == 1 %}✓{% elif loop.index0 == 2 %}◷{% else %}⌘{% endif %}</i></div>
       <strong class="kpi-count" data-count="{{ item.value|int }}">0</strong>
-      <small>{{ tr(item.note) }}</small><div class="kpi-sparkline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-    </article>
+      <small>{{ tr(item.note) }}</small><div class="kpi-sparkline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span class="kpi-open-hint">Ouvrir la liste →</span>
+    </a>
     {% endfor %}
   </section>
 
