@@ -4,7 +4,7 @@
 {% set category_key = member.category or 'effectif' %}
 {% set category_label = {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(category_key,category_key|upper) %}
 <section class="member-card-page" data-category="{{ category_key|e }}" style="--card-primary:{{ card_settings.card_primary_color }};--card-accent:{{ card_settings.card_accent_color }}">
- <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte officielle de membre</h1><p>Carte PVC professionnelle · 85,6 × 54 mm · Recto et verso assortis.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a></div></div>
+ <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte de membre PUNA</h1><p>Carte PVC professionnelle · 85,6 × 54 mm · Recto et verso assortis.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a></div></div>
  {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
  <div class="member-card-preview">
   <article class="puna-id-card" aria-label="Recto de la carte de membre">
