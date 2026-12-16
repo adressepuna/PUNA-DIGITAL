@@ -2548,6 +2548,51 @@ def adhesion():
     return _membership_submission(local_mode=False)
 
 
+def _member_card_settings():
+    defaults={"party_name":"PARTI DE L’UNITÉ NATIONALE","card_motto":"PAIX · UNITÉ · TRAVAIL","card_primary_color":"#102b67","card_accent_color":"#c49a2c","card_back_text":"Le titulaire s’engage à respecter les Statuts, le Règlement intérieur et les décisions régulièrement prises par les organes compétents du PUNA.","card_validity":"Valable jusqu’à décision contraire du Secrétariat général","card_footer":"Carte personnelle · Non cessible"}
+    saved={x.key:x.value for x in ApplicationSetting.query.filter(ApplicationSetting.key.in_(list(defaults))).all()}
+    return {k:saved.get(k,v) for k,v in defaults.items()}
+
+
+@app.route("/parametres/cartes",methods=["GET","POST"])
+@role_required("super_admin")
+def manage_member_cards():
+    keys=("party_name","card_motto","card_primary_color","card_accent_color","card_back_text","card_validity","card_footer")
+    if request.method=="POST":
+        values={k:request.form.get(k,"").strip()[:160] for k in keys}
+        if not values["party_name"] or not values["card_motto"] or not values["card_back_text"]:
+            flash("Le nom du parti, la devise et le texte du verso sont obligatoires.","error")
+            return redirect(url_for("manage_member_cards"))
+        for k in ("card_primary_color","card_accent_color"):
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}",values[k]):
+                flash("Couleur invalide : utilisez le format #RRGGBB.","error")
+                return redirect(url_for("manage_member_cards"))
+        for k,v in values.items():
+            setting=ApplicationSetting.query.filter_by(key=k).first()
+            if setting is None: db.session.add(ApplicationSetting(key=k,value=v))
+            else: setting.value=v
+        _audit("configuration cartes membres","paramètres",None,"Modèles recto-verso mis à jour")
+        db.session.commit()
+        flash("Les paramètres des cartes de membre ont été enregistrés.","success")
+        return redirect(url_for("manage_member_cards"))
+    return render_template("member_cards_admin.html",card_settings=_member_card_settings())
+
+
+@app.route("/membres/<reference>/carte/delivrer",methods=["POST"])
+@role_required("super_admin","secretariat","organisation")
+def issue_member_card(reference):
+    member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    key="card_issued_"+str(member.id)
+    setting=ApplicationSetting.query.filter_by(key=key).first()
+    issued=datetime.now(timezone.utc).isoformat()
+    if setting is None: db.session.add(ApplicationSetting(key=key,value=issued))
+    else: setting.value=issued
+    _audit("délivrance carte membre","adhésion",member.id,member.member_number or member.reference)
+    db.session.commit()
+    flash("La délivrance de la carte a été enregistrée dans le registre.","success")
+    return redirect(url_for("carte_membre",reference=reference))
+
+
 @app.route("/membres/<reference>/carte")
 @role_required("super_admin","secretariat","organisation")
 def carte_membre(reference):
@@ -2557,7 +2602,9 @@ def carte_membre(reference):
     photo_uri=None
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
-    return render_template("member_card.html",member=member,photo_uri=photo_uri)
+    issued=ApplicationSetting.query.filter_by(key="card_issued_"+str(member.id)).first()
+    return render_template("member_card.html",member=member,photo_uri=photo_uri,
+        card_settings=_member_card_settings(),issued_at=issued.value if issued else None)
 
 
 
