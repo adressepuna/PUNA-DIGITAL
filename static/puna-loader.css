@@ -54,3 +54,7 @@
 
 /* Message discret placé juste au-dessus de la tirette */
 #puna-loading-screen .puna-loader-status{display:block!important;margin:0 0 10px!important;color:#e8edf8;font:500 12px/1.4 'DM Sans',sans-serif;letter-spacing:.035em}
+
+/* FOBAK-inspired hardening: loader is never a hit-test layer over forms. */
+#puna-loading-screen{pointer-events:none!important;}
+#puna-loading-screen.is-leaving{display:none!important;}
