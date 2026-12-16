@@ -1684,9 +1684,19 @@ def manage_contributions():
             )
             db.session.add(entry)
             db.session.flush()
+            dues_period=contribution.created_at.astimezone(timezone.utc).strftime("%Y-%m")
+            dues_key="dues_period_"+str(member.id)+"_"+dues_period
+            dues_setting=ApplicationSetting.query.filter_by(key=dues_key).first()
+            if dues_setting: dues_setting.value="paid:"+contribution.reference
+            else: db.session.add(ApplicationSetting(key=dues_key,value="paid:"+contribution.reference))
             _audit("confirmation cotisation", "cotisation", contribution.id,
                    f"{contribution.reference} · transaction {transaction} · écriture {entry.id}")
         else:
+            if member:
+                dues_period=contribution.created_at.astimezone(timezone.utc).strftime("%Y-%m")
+                dues_key="dues_period_"+str(member.id)+"_"+dues_period
+                dues_setting=ApplicationSetting.query.filter_by(key=dues_key).first()
+                if dues_setting and dues_setting.value.endswith(contribution.reference): db.session.delete(dues_setting)
             _audit("rejet cotisation", "cotisation", contribution.id, contribution.reference)
         contribution.status = new_status
         labels = {"confirmed": "confirmée", "rejected": "rejetée"}
