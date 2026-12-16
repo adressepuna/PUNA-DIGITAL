@@ -83,4 +83,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   window.addEventListener("pageshow", () => close());
   if (window.innerWidth <= 760) moveToLayer();
+  document.querySelectorAll("[data-page-history]").forEach(control => control.addEventListener("click", () => { const direction=control.dataset.pageHistory; if(direction==="back"){ if(window.history.length>1) window.history.back(); else window.location.assign("/gestion"); } else if(direction==="forward" && window.history.length>1) window.history.forward(); }));
 });

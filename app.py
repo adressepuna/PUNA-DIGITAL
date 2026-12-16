@@ -1705,7 +1705,11 @@ def manage_contributions():
                     _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
             flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
-    contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
+    contribution_status=request.args.get("status","").strip().lower()
+    contribution_query=ContributionRequest.query
+    if contribution_status in {"pending","confirmed","rejected"}:
+        contribution_query=contribution_query.filter(ContributionRequest.status==contribution_status)
+    contributions = contribution_query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     approved_members = MembershipApplication.query.filter_by(status="approved").order_by(
         MembershipApplication.last_name.asc(), MembershipApplication.first_name.asc()).all()
     return render_template("contributions_admin.html", contributions=contributions,
@@ -2711,7 +2715,10 @@ def gestion_membres():
     residence_filter=request.args.get("residence_province","").strip()
     territory_filter=request.args.get("residence_territory","").strip()
     commune_filter=request.args.get("residence_commune","").strip()
+    status_filter=request.args.get("status","").strip().lower()
     query=MembershipApplication.query
+    if status_filter in {"pending","approved","rejected"}:
+        query=query.filter(MembershipApplication.status==status_filter)
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
     if origin_territory_filter: query=query.filter(MembershipApplication.origin_territory==origin_territory_filter)
     if origin_commune_filter: query=query.filter(MembershipApplication.origin_commune==origin_commune_filter)
