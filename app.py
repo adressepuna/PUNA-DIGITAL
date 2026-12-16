@@ -83,8 +83,14 @@ def _send_membership_document(member, title, subject, filename):
     pdf = _pdf_document(title, [
         ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
-        ("E-mail", member.email), ("Téléphone", member.phone), ("Province", member.province),
-        ("Ville / territoire", member.territory or member.city), ("Fédération", member.federation),
+        ("E-mail", member.email), ("Téléphone", member.phone),
+        ("Province actuelle / résidence", member.province),
+        ("District / territoire actuel", member.current_district or member.current_territory or member.territory or member.city),
+        ("Commune actuelle", member.current_commune or "—"), ("Quartier / localité actuelle", member.current_locality or "—"),
+        ("Province d’origine", member.origin_province or "Non renseignée"),
+        ("District / territoire d’origine", member.origin_district or member.origin_territory or "—"),
+        ("Commune / secteur d’origine", member.origin_commune or "—"), ("Localité d’origine", member.origin_locality or "—"),
+        ("Fédération", member.federation),
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, subject,
@@ -633,6 +639,16 @@ class MembershipApplication(db.Model):
     civil_status=db.Column(db.String(40))
     territory=db.Column(db.String(120))
     physical_address=db.Column(db.String(255))
+    # Localisation actuelle (province déjà stockée dans province) et origine sont distinctes.
+    current_district=db.Column(db.String(120))
+    current_territory=db.Column(db.String(120))
+    current_commune=db.Column(db.String(120))
+    current_locality=db.Column(db.String(160))
+    origin_province=db.Column(db.String(100), index=True)
+    origin_district=db.Column(db.String(120))
+    origin_territory=db.Column(db.String(120))
+    origin_commune=db.Column(db.String(120))
+    origin_locality=db.Column(db.String(160))
     education_levels=db.Column(db.String(255))
     federation=db.Column(db.String(160))
     engagement_quality=db.Column(db.String(160))
@@ -1020,12 +1036,18 @@ with app.app_context():
       "education_levels":"VARCHAR(255)", "federation":"VARCHAR(160)", "engagement_quality":"VARCHAR(160)",
       "signature_data":"TEXT", "photo_data":"BYTEA" if db.engine.dialect.name=="postgresql" else "BLOB",
       "photo_mimetype":"VARCHAR(80)", "member_number":"VARCHAR(32)",
-      "reviewed_at":"TIMESTAMP WITH TIME ZONE", "review_note":"VARCHAR(500)"
+      "reviewed_at":"TIMESTAMP WITH TIME ZONE", "review_note":"VARCHAR(500)",
+      "current_district":"VARCHAR(120)", "current_territory":"VARCHAR(120)",
+      "current_commune":"VARCHAR(120)", "current_locality":"VARCHAR(160)",
+      "origin_province":"VARCHAR(100)", "origin_district":"VARCHAR(120)",
+      "origin_territory":"VARCHAR(120)", "origin_commune":"VARCHAR(120)",
+      "origin_locality":"VARCHAR(160)"
     }
     with db.engine.begin() as conn:
         for name, kind in additions.items():
             if name not in existing:
                 conn.execute(text(f'ALTER TABLE membership_application ADD COLUMN "{name}" {kind}'))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_membership_application_origin_province ON membership_application (origin_province)"))
 
 def admin_required(view):
     @wraps(view)
@@ -2360,6 +2382,10 @@ def _verify_turnstile(token):
     try:
         with urllib.request.urlopen(req,timeout=5) as response:
             result=json.loads(response.read().decode("utf-8"))
+        if not result.get("success"):
+            # Journaliser uniquement les codes, jamais le jeton du candidat.
+            codes=result.get("error-codes") or []
+            app.logger.info("Contrôle Turnstile refusé (codes=%s).", ",".join(str(x) for x in codes))
         return bool(result.get("success"))
     except Exception:
         app.logger.warning("Vérification CAPTCHA indisponible pour une demande d'adhésion.")
@@ -2378,7 +2404,7 @@ def _membership_submission(local_mode=False):
         geo_data={"provinces":[],"kinshasa":{"districts":{},"communes":[]}}
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
@@ -2389,9 +2415,15 @@ def _membership_submission(local_mode=False):
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot est réservé au formulaire public. L’agent authentifié
         # conserve les mêmes validations métier et les mêmes pièces obligatoires.
-        if not local_mode and not _verify_turnstile(request.form.get("cf-turnstile-response","").strip()):
-            errors.append("Veuillez confirmer la vérification anti-robot puis réessayer.")
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation")
+        if not local_mode:
+            turnstile_token=request.form.get("cf-turnstile-response","").strip()
+            if not os.environ.get("TURNSTILE_SITE_KEY","").strip() or not os.environ.get("TURNSTILE_SECRET_KEY","").strip():
+                errors.append("Le contrôle anti-robot n’est pas correctement configuré. Le Secrétariat technique doit vérifier les clés Cloudflare Turnstile.")
+            elif not turnstile_token:
+                errors.append("Faites défiler jusqu’au contrôle Cloudflare, validez la vérification anti-robot, puis renvoyez le formulaire.")
+            elif not _verify_turnstile(turnstile_token):
+                errors.append("La vérification anti-robot a expiré ou n’a pas été reconnue. Recommencez le contrôle Cloudflare, puis réessayez.")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
         if data.get("province") == "Kinshasa":
             if not data.get("district") or not data.get("commune"):
                 errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
@@ -2416,6 +2448,30 @@ def _membership_submission(local_mode=False):
         except (TypeError,ValueError,KeyError):
             app.logger.exception("Référentiel administratif PUNA indisponible.")
             errors.append("Le référentiel administratif est momentanément indisponible.")
+        # Validation indépendante des deux localisations : l'origine ne doit jamais
+        # être déduite automatiquement de la résidence actuelle.
+        if data.get("origin_province") == "Kinshasa":
+            if not data.get("origin_district") or not data.get("origin_commune"):
+                errors.append("Pour la province d’origine Kinshasa, sélectionnez le district et la commune.")
+        elif not data.get("origin_territory"):
+            errors.append("Sélectionnez le territoire ou la ville de la province d’origine.")
+        try:
+            origin_ref=next((p for p in geo_data["provinces"] if p["name"]==data["origin_province"]),None)
+            if not origin_ref:
+                errors.append("La province d’origine sélectionnée n’est pas reconnue.")
+            elif data["origin_province"]=="Kinshasa":
+                valid_origin=geo_data["kinshasa"]["districts"].get(data["origin_district"],[])
+                if data["origin_commune"] not in valid_origin:
+                    errors.append("Le district et la commune d’origine ne correspondent pas.")
+            else:
+                origin_territory=next((t for t in origin_ref["territories"] if t["name"]==data["origin_territory"]),None)
+                if not origin_territory:
+                    errors.append("Le territoire d’origine ne correspond pas à la province.")
+                elif data["origin_commune"] and data["origin_commune"] not in origin_territory["subdivisions"]:
+                    errors.append("La commune ou subdivision d’origine ne correspond pas au territoire.")
+        except (TypeError,ValueError,KeyError):
+            app.logger.exception("Référentiel administratif de la province d’origine indisponible.")
+            errors.append("Le référentiel de la province d’origine est momentanément indisponible.")
         requested_category=data["category"]
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
@@ -2491,6 +2547,11 @@ def _membership_submission(local_mode=False):
             post_nom=data["post_nom"],birth_place=data["birth_place"],birth_date=data["birth_date"],
             civil_status=data["civil_status"],territory=(("District "+data["district"]+" · Commune "+data["commune"])
                 if data["province"]=="Kinshasa" else data["territory"]),
+            current_district=data["district"],current_territory=data["territory"],
+            current_commune=data["commune"],current_locality=data["current_locality"],
+            origin_province=data["origin_province"],origin_district=data["origin_district"],
+            origin_territory=data["origin_territory"],origin_commune=data["origin_commune"],
+            origin_locality=data["origin_locality"],
             physical_address=data["physical_address"],education_levels=", ".join(education),
             federation=data["federation"],engagement_quality=data["engagement_quality"],
             signature_data=signature,photo_data=photo_bytes,photo_mimetype=photo_type
@@ -2628,7 +2689,25 @@ def gestion_membres():
                 f"Decision-{member.reference}.pdf",
                 _pdf_document("DÉCISION SUR LA DEMANDE D’ADHÉSION", [("Référence",member.reference),("Nom",f"{member.last_name} {member.first_name}"),("Décision","Rejetée"),("Motif",member.review_note)]))
         return redirect(url_for("gestion_membres"))
-    applications=MembershipApplication.query.order_by(MembershipApplication.created_at.desc()).limit(300).all()
+    origin_filter=request.args.get("origin_province","").strip()
+    origin_territory_filter=request.args.get("origin_territory","").strip()
+    origin_commune_filter=request.args.get("origin_commune","").strip()
+    residence_filter=request.args.get("residence_province","").strip()
+    territory_filter=request.args.get("residence_territory","").strip()
+    commune_filter=request.args.get("residence_commune","").strip()
+    query=MembershipApplication.query
+    if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
+    if origin_territory_filter: query=query.filter(MembershipApplication.origin_territory==origin_territory_filter)
+    if origin_commune_filter: query=query.filter(MembershipApplication.origin_commune==origin_commune_filter)
+    if residence_filter: query=query.filter(MembershipApplication.province==residence_filter)
+    if territory_filter: query=query.filter(db.or_(MembershipApplication.current_territory==territory_filter,MembershipApplication.territory==territory_filter))
+    if commune_filter: query=query.filter(MembershipApplication.current_commune==commune_filter)
+    applications=query.order_by(MembershipApplication.created_at.desc()).limit(500).all()
+    geo_data=json.load(open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8"))
+    origin_pockets=db.session.query(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
+    residence_pockets=db.session.query(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
+    origin_counts={name:count for name,count in origin_pockets}
+    residence_counts={name:count for name,count in residence_pockets}
     references=[item.reference for item in applications]
     accounts=MemberAccount.query.filter(MemberAccount.member_reference.in_(references)).all() if references else []
     now=datetime.now(timezone.utc)
@@ -2638,7 +2717,11 @@ def gestion_membres():
         if seen and seen.tzinfo is None:
             seen=seen.replace(tzinfo=timezone.utc)
         presence_by_reference[account.member_reference]=bool(seen and (now-seen).total_seconds() <= 120)
-    return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference)
+    return render_template("members_admin.html",applications=applications,presence_by_reference=presence_by_reference,
+        provinces=[p["name"] for p in geo_data.get("provinces",[])],
+        origin_filter=origin_filter,origin_territory_filter=origin_territory_filter,origin_commune_filter=origin_commune_filter,
+        residence_filter=residence_filter,territory_filter=territory_filter,commune_filter=commune_filter,
+        origin_counts=origin_counts,residence_counts=residence_counts)
 
 @app.route("/cotisation", methods=["GET","POST"])
 def cotisation():
@@ -3446,7 +3529,9 @@ def edit_membership_application(reference):
     fields={
       "first_name":(100,True),"last_name":(120,True),"post_nom":(120,False),
       "phone":(40,True),"email":(180,False),"province":(100,True),
-      "city":(100,True),"territory":(120,False),"physical_address":(255,False)
+      "city":(100,True),"territory":(120,False),"physical_address":(255,False),
+      "current_district":(120,False),"current_territory":(120,False),"current_commune":(120,False),"current_locality":(160,False),
+      "origin_province":(100,False),"origin_district":(120,False),"origin_territory":(120,False),"origin_commune":(120,False),"origin_locality":(160,False)
     }
     changes=[]
     for field,(limit,required) in fields.items():

@@ -32,6 +32,8 @@
     </div>
     <div class="form-grid" style="margin-bottom:24px">
       <p><b>Nom :</b> {{ member.last_name }} <small>(non modifiable)</small></p><p><b>Post-nom :</b> {{ member.post_nom or '—' }} <small>(non modifiable)</small></p><p><b>Prénom :</b> {{ member.first_name }} <small>(non modifiable)</small></p><p><b>Numéro membre :</b> {{ member.member_number or '—' }} <small>(officiel)</small></p>
+      <p><b>Origine :</b> {{ member.origin_province or 'Non renseignée' }}{% if member.origin_territory %} · {{ member.origin_territory }}{% endif %}{% if member.origin_commune %} · {{ member.origin_commune }}{% endif %}</p>
+      <p><b>Résidence actuelle :</b> {{ member.province }}{% if member.current_territory %} · {{ member.current_territory }}{% elif member.territory %} · {{ member.territory }}{% endif %}{% if member.current_commune %} · {{ member.current_commune }}{% elif member.city %} · {{ member.city }}{% endif %}{% if member.current_locality %} · {{ member.current_locality }}{% endif %}</p>
     </div>
     <form method="post" action="{{ url_for('update_member_profile') }}" class="public-form premium-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
