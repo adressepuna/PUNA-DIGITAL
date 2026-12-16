@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Diffusion multicanale · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="section-kicker">COMMUNICATION · DIFFUSION</div>
+  <h1>Centre de diffusion multicanale</h1>
+  <p>Préparez une communication officielle et ciblez les membres concernés.</p>
+</section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+<div class="panel premium-form" style="max-width:1000px;padding:24px;margin:20px 0">
+<h2>Créer une nouvelle diffusion</h2>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Titre interne <input name="title" required maxlength="160" placeholder="Ex. Communication officielle – Décembre"></label>
+<label>Objet du message <input name="subject" required maxlength="200" placeholder="Bonjour {first_name}, information importante du PUNA"></label>
+<label>Message <textarea name="body" required rows="7" maxlength="12000" placeholder="Rédigez votre message. Variables disponibles : {first_name}, {last_name}, {member_number}, {reference}."></textarea></label>
+<h3>Destinataires</h3>
+<label>Type de cible
+<select name="target_type" id="broadcast-target" required>
+<option value="all">Tous les membres éligibles</option><option value="province">Une province</option><option value="commune">Une commune</option><option value="federation">Une fédération</option><option value="structure">Une structure organisationnelle (et ses structures enfants)</option>
+</select></label>
+<label id="target-value-wrap">Valeur de la cible
+<select name="target_value" id="broadcast-value">
+<option value="">— Sélectionner —</option>
+{% for p in provinces %}<option data-type="province" value="{{ p }}">{{ p }}</option>{% endfor %}
+{% for c in communes %}<option data-type="commune" value="{{ c }}">{{ c }}</option>{% endfor %}
+{% for f in federations %}<option data-type="federation" value="{{ f }}">{{ f }}</option>{% endfor %}
+{% for u in structures %}<option data-type="structure" value="{{ u.id }}">{{ u.name }} — {{ u.level }}{% if u.province %} ({{ u.province }}){% endif %}</option>{% endfor %}
+</select></label>
+<h3>Canaux d’envoi</h3>
+<label><input type="checkbox" name="channels" value="email" checked> E-mail</label>
+<label><input type="checkbox" name="channels" value="sms"> SMS</label>
+<label><input type="checkbox" name="channels" value="whatsapp"> WhatsApp</label>
+<p class="muted">Les destinataires sont limités aux adhésions validées avec consentement. Les coordonnées invalides et doublons sont exclus pour chaque canal.</p>
+<button class="btn-primary" type="submit">Créer le brouillon et voir l’aperçu</button>
+</form>
+</div>
+<div class="panel" style="max-width:1000px;padding:24px;margin:20px 0">
+<h2>Diffusions récentes</h2>
+{% if campaigns %}<div style="overflow-x:auto"><table><thead><tr><th>Titre</th><th>Cible</th><th>Canaux</th><th>État</th><th>Créée le</th></tr></thead><tbody>
+{% for c in campaigns %}<tr><td><a href="{{ url_for('broadcast_detail',campaign_id=c.id) }}">{{ c.title }}</a></td><td>{{ c.target_type }}{% if c.target_value %} · {{ c.target_value }}{% endif %}</td><td>{{ c.channels|replace(',',', ') }}</td><td>{{ c.status }}</td><td>{{ c.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>Aucune diffusion préparée pour le moment.</p>{% endif %}
+</div>
+<script>
+(function(){
+ const target=document.getElementById('broadcast-target'), value=document.getElementById('broadcast-value');
+ function filter(){const t=target.value;let visible=0;for(const o of value.options){if(!o.value){o.hidden=false;continue;}o.hidden=o.dataset.type!==t;if(!o.hidden)visible++;}if(value.selectedOptions.length && value.selectedOptions[0].hidden)value.value='';value.required=t!=='all';value.disabled=t==='all';}
+ target.addEventListener('change',filter);filter();
+})();
+</script>
+{% endblock %}
