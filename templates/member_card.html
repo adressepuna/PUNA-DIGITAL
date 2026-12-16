@@ -1,16 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Carte de membre · {{ member.member_number }}{% endblock %}
 {% block content %}
-<section class="member-card-page">
- <div class="card-page-toolbar"><div><div class="eyebrow">DOCUMENT ADMINISTRATIF</div><h1>Carte de membre PUNA</h1><p>Vérifiez l’identité et le numéro avant impression.</p></div><button class="btn-primary" type="button" onclick="window.print()">Imprimer la carte</button></div>
- <article class="puna-id-card">
-  <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>PARTI DE L’UNITÉ NATIONALE</strong><small>CARTE DE MEMBRE · PUNA</small></div><span>RDC</span></header>
-  <div class="id-card-main">{% if photo_uri %}<img class="id-card-photo" src="{{ photo_uri }}" alt="Photo du membre">{% else %}<div class="id-card-photo id-photo-empty">PHOTO</div>{% endif %}
-   <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>NOM</small><b>{{ member.last_name }} {{ member.post_nom or '' }}</b><small>POST-NOM & PRÉNOM</small><b>{{ member.first_name }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b><small>PROVINCE DE RÉSIDENCE</small><b>{{ member.province }}{% if member.current_district %} · {{ member.current_district }}{% endif %}{% if member.current_territory %} · {{ member.current_territory }}{% elif member.territory %} · {{ member.territory }}{% endif %}{% if member.current_commune %} · {{ member.current_commune }}{% endif %}{% if member.current_locality %} · {{ member.current_locality }}{% endif %}</b><small>PROVINCE D’ORIGINE</small><b>{{ member.origin_province or 'Non renseignée' }}{% if member.origin_district %} · {{ member.origin_district }}{% endif %}{% if member.origin_territory %} · {{ member.origin_territory }}{% endif %}{% if member.origin_commune %} · {{ member.origin_commune }}{% endif %}{% if member.origin_locality %} · {{ member.origin_locality }}{% endif %}</b></div>
-  </div>
-  <footer><span>Catégorie : {{ {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(member.category,member.category|upper) }}</span><span>Émise le {{ member.reviewed_at.strftime('%d/%m/%Y') if member.reviewed_at else '—' }}</span><img class="member-card-qr" src="{{ url_for('carte_membre_qr',reference=member.reference) }}" alt="QR code de vérification de la carte"></footer>
- </article>
- <article class="puna-id-card-back"><header><strong>PARTI DE L’UNITÉ NATIONALE</strong><small>PAIX · AMOUR · TRAVAIL</small></header><div class="card-back-content"><div><b>ENGAGEMENT DU MEMBRE</b><p>Le titulaire s’engage à respecter les Statuts, le Règlement intérieur et les décisions régulièrement prises par les organes compétents du PUNA.</p></div><div class="card-signatures"><span>Secrétariat général</span><span>Autorité habilitée</span></div></div><footer><span>Carte personnelle · Non cessible</span><span>Référence : {{ member.reference }}</span></footer></article>
- <p class="card-print-note">Aperçu de carte recto-verso. Le verso devra recevoir les signatures et le cachet officiels avant délivrance définitive.</p>
+<section class="member-card-page" style="--card-primary:{{ card_settings.card_primary_color }};--card-accent:{{ card_settings.card_accent_color }}">
+ <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte de membre PUNA</h1><p>Recto et verso au format PVC standard 85,6 × 54 mm.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">Retour aux membres</a></div></div>
+ {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+ <div class="member-card-preview">
+  <article class="puna-id-card">
+   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>{{ card_settings.party_name }}</strong><small>CARTE OFFICIELLE DE MEMBRE</small></div><span>RDC</span></header>
+   <div class="id-card-main">{% if photo_uri %}<img class="id-card-photo" src="{{ photo_uri }}" alt="Photo du membre">{% else %}<div class="id-card-photo id-photo-empty">PHOTO</div>{% endif %}
+    <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>NOM</small><b>{{ member.last_name }} {{ member.post_nom or '' }}</b><small>PRÉNOM</small><b>{{ member.first_name }}</b><small>CATÉGORIE</small><b class="member-category-label">{{ {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(member.category,member.category|upper) }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b></div>
+   </div>
+   <footer><div><small>RÉSIDENCE</small><b>{{ member.province }}{% if member.current_commune %} · {{ member.current_commune }}{% elif member.city %} · {{ member.city }}{% endif %}</b><small>ORIGINE</small><b>{{ member.origin_province or 'Non renseignée' }}{% if member.origin_territory %} · {{ member.origin_territory }}{% endif %}</b></div><img class="member-card-qr" src="{{ url_for('carte_membre_qr',reference=member.reference) }}" alt="QR code de vérification"></footer>
+  </article>
+  <article class="puna-id-card-back">
+   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt=""><div><strong>{{ card_settings.party_name }}</strong><small>{{ card_settings.card_motto }}</small></div></header>
+   <div class="card-back-content"><div class="back-seal">PUNA<span>UNITÉ NATIONALE</span></div><div class="back-commitment"><b>ENGAGEMENT DU MEMBRE</b><p>{{ card_settings.card_back_text }}</p></div><div class="card-signatures"><span>Secrétariat général</span><span>Autorité habilitée</span></div></div>
+   <footer><span>{{ card_settings.card_footer }}</span><span>{{ card_settings.card_validity }}</span></footer>
+  </article>
+ </div>
+ <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte marquée comme délivrée le {{ issued_at[:10] }}.{% else %}Carte prête à être contrôlée avant délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
+ <p class="card-print-note">Pour une impression PVC : choisissez le format 85,6 × 54 mm, échelle 100 % et recto-verso avec retournement sur le bord long. Sans duplex, imprimez les deux pages séparément.</p>
 </section>
 {% endblock %}
