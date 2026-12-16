@@ -230,3 +230,30 @@ body:not(.public-body) .main :is(input,select,textarea)::placeholder{
 @media print{
   .puna-id-card,.puna-id-card-back{color:initial}
 }
+
+
+/* Tableau de bord : contraste renforcé et cartes compactes, notamment sur mobile */
+.puna-control .control-heading h1,
+.puna-control .control-heading p,
+.puna-control .control-heading .control-eyebrow { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+.puna-control .control-heading p { color:rgba(255,255,255,.96) !important; }
+.puna-control .control-kpi { padding:14px 16px; }
+.puna-control .control-kpi-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.puna-control .control-kpi-top > span:first-child { color:#29446f !important; font-size:12px; font-weight:800; }
+.puna-control .control-kpi-icon { display:inline-flex !important; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:34px; border-radius:11px; background:#edf3ff; font-size:18px !important; line-height:1; }
+.puna-control .control-kpi small { color:#53647e !important; font-size:11px; }
+.puna-control .kpi-open-hint { display:block; margin-top:8px; color:#1747b8; font-size:11px; font-weight:800; }
+.puna-control .kpi-sparkline { display:none !important; }
+@media(max-width:760px) {
+ .puna-control { padding:14px 10px 22px !important; }
+ .puna-control .control-heading { padding:19px 17px !important; margin:4px 0 14px !important; border-radius:17px !important; }
+ .puna-control .control-heading h1 { font-size:25px !important; }
+ .puna-control .control-heading p { font-size:12px !important; line-height:1.55; }
+ .puna-control .control-kpis { gap:8px !important; margin-bottom:13px !important; }
+ .puna-control .control-kpi { min-height:0; padding:11px !important; border-radius:15px !important; }
+ .puna-control .control-kpi-top > span:first-child { font-size:11px !important; line-height:1.35; }
+ .puna-control .control-kpi-icon { flex-basis:29px; width:29px; height:29px; font-size:16px !important; }
+ .puna-control .control-kpi strong { margin:7px 0 2px !important; font-size:24px !important; }
+ .puna-control .control-kpi small { font-size:10px !important; line-height:1.4; }
+ .puna-control .kpi-open-hint { margin-top:6px; font-size:10px; }
+}
