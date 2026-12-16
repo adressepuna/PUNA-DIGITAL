@@ -1705,7 +1705,11 @@ def manage_contributions():
                     _pdf_document("DEMANDE DE COTISATION NON CONFIRMÉE", [("Référence",contribution.reference),("Statut","Rejetée"),("Montant",f"{contribution.amount} {contribution.currency}")]))
             flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
-    contributions = ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
+    contribution_status=request.args.get("status","").strip().lower()
+    contribution_query=ContributionRequest.query
+    if contribution_status in {"pending","confirmed","rejected"}:
+        contribution_query=contribution_query.filter(ContributionRequest.status==contribution_status)
+    contributions = contribution_query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
     approved_members = MembershipApplication.query.filter_by(status="approved").order_by(
         MembershipApplication.last_name.asc(), MembershipApplication.first_name.asc()).all()
     return render_template("contributions_admin.html", contributions=contributions,
