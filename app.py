@@ -94,7 +94,7 @@ def _send_membership_document(member, title, subject, filename):
         ("Statut", {"pending":"Demande reçue - en examen","approved":"Adhésion validée","rejected":"Demande rejetée"}.get(member.status,member.status)),
         ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, subject,
-        f"Bonjour {member.first_name},\\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
+        f"Bonjour {member.first_name},\nVeuillez trouver en pièce jointe votre document PUNA DIGITAL. Référence : {member.reference}.",
         filename, pdf)
 
 
@@ -111,25 +111,25 @@ def _send_member_welcome_email(member, account, temporary_password=None):
     login_url = url_for("member_login", _external=True)
     if temporary_password:
         access = (
-            f"Votre identifiant de connexion : {account.username}\\n"
-            f"Votre mot de passe provisoire : {temporary_password}\\n"
+            f"Votre identifiant de connexion : {account.username}\n"
+            f"Votre mot de passe provisoire : {temporary_password}\n"
             "Pour votre sécurité, vous devrez choisir un nouveau mot de passe dès votre première connexion."
         )
     else:
         access = (
-            f"Votre identifiant de connexion : {account.username}\\n"
+            f"Votre identifiant de connexion : {account.username}\n"
             "Votre espace membre existe déjà. Utilisez votre mot de passe personnel habituel."
         )
     message = (
-        f"Bonjour {member.first_name},\\n\\n"
+        f"Bonjour {member.first_name},\n\n"
         "Félicitations ! Votre demande d’adhésion au Parti de l’Unité Nationale (PUNA) a été approuvée. "
-        "Bienvenue au sein du parti.\\n\\n"
-        f"Votre numéro officiel de membre est : {member.member_number}.\\n"
-        f"{access}\\n"
-        f"Accédez à votre espace membre : {login_url}\\n\\n"
+        "Bienvenue au sein du parti.\n\n"
+        f"Votre numéro officiel de membre est : {member.member_number}.\n"
+        f"{access}\n"
+        f"Accédez à votre espace membre : {login_url}\n\n"
         "Votre fiche de validation est jointe à ce message. "
-        "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\\n\\n"
-        "Le Secrétariat national\\nPARTI DE L’UNITÉ NATIONALE"
+        "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\n\n"
+        "Le Secrétariat national\nPARTI DE L’UNITÉ NATIONALE"
     )
     return _send_member_email(
         member.email,
@@ -148,7 +148,7 @@ def _send_contribution_receipt(contribution, member):
         ("Canal", contribution.method), ("Transaction", contribution.provider_transaction or "Validation administrative"),
         ("Statut", "PAIEMENT CONFIRMÉ"), ("Date", datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"))])
     return _send_member_email(member.email, "PUNA DIGITAL - Reçu de cotisation confirmé",
-        f"Bonjour {member.first_name},\\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
+        f"Bonjour {member.first_name},\nVotre cotisation a été confirmée. Votre reçu est joint. Référence : {contribution.reference}.",
         f"Recu-{contribution.reference}.pdf", pdf)
 
 SUPPORTED_LANGUAGES = ("fr", "en", "ln")
