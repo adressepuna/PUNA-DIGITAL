@@ -989,7 +989,7 @@ def test_members_admin_geographic_pockets_and_filters(monkeypatch):
     response = client.get("/membres?origin_province=Mongala&residence_province=Kinshasa")
     assert response.status_code == 200
     assert b"Classement g" in response.data
-    assert b"Province d'origine" in response.data or b"Province d’origine" in response.data
+    assert b"Province d'origine" in response.data or "Province d’origine".encode("utf-8") in response.data
 
 
 def test_public_membership_form_does_not_require_captcha_before_domain_setup():
