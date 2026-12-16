@@ -22,6 +22,26 @@
   </form>
 </div>
 <div class="panel premium-form" style="max-width:900px;padding:24px;margin:20px 0">
+  <h2>Tester les notifications sur un membre déjà enregistré</h2>
+  <p>Choisissez un membre dont l’adhésion est validée. Les tests utilisent ses coordonnées déjà enregistrées. Chaque bouton envoie uniquement un message de test à ce membre, jamais à toute la liste.</p>
+  <form method="post" style="margin:18px 0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Membre à tester
+      <select name="member_id" required>
+        <option value="">-- Choisir un membre validé --</option>
+        {% for member in registered_members %}
+        <option value="{{ member.id }}">{{ member.member_number or member.reference }} · {{ member.last_name }} {{ member.first_name }} · {{ member.email }} · {{ member.phone }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px">
+      <button class="btn-primary" type="submit" name="action" value="member_test_email">Tester l’e-mail</button>
+      <button class="btn-primary" type="submit" name="action" value="member_test_sms">Tester le SMS</button>
+      <button class="btn-primary" type="submit" name="action" value="member_test_whatsapp">Tester WhatsApp</button>
+    </div>
+  </form>
+  {% if not registered_members %}<p class="muted">Aucun membre validé n’est disponible pour le moment.</p>{% endif %}
+  <hr>
   <h2>Vérifier les canaux individuellement</h2>
   <p>Chaque bouton envoie uniquement un message de test. Aucun membre ou groupe d’adhérents ne sera contacté.</p>
   <form method="post" style="margin:18px 0">
