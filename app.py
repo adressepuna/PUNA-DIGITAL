@@ -98,6 +98,48 @@ def _send_membership_document(member, title, subject, filename):
         filename, pdf)
 
 
+def _send_member_welcome_email(member, account, temporary_password=None):
+    """Envoie un seul message de bienvenue avec la fiche PDF de validation."""
+    pdf = _pdf_document("FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE", [
+        ("Référence", member.reference),
+        ("Numéro de membre", member.member_number or "En attente"),
+        ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
+        ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)),
+        ("Statut", "ADHÉSION VALIDÉE"),
+        ("Date de validation", (member.reviewed_at or datetime.now(timezone.utc)).strftime("%d/%m/%Y %H:%M UTC")),
+    ])
+    login_url = url_for("member_login", _external=True)
+    if temporary_password:
+        access = (
+            f"Votre identifiant de connexion : {account.username}\\n"
+            f"Votre mot de passe provisoire : {temporary_password}\\n"
+            "Pour votre sécurité, vous devrez choisir un nouveau mot de passe dès votre première connexion."
+        )
+    else:
+        access = (
+            f"Votre identifiant de connexion : {account.username}\\n"
+            "Votre espace membre existe déjà. Utilisez votre mot de passe personnel habituel."
+        )
+    message = (
+        f"Bonjour {member.first_name},\\n\\n"
+        "Félicitations ! Votre demande d’adhésion au Parti de l’Unité Nationale (PUNA) a été approuvée. "
+        "Bienvenue au sein du parti.\\n\\n"
+        f"Votre numéro officiel de membre est : {member.member_number}.\\n"
+        f"{access}\\n"
+        f"Accédez à votre espace membre : {login_url}\\n\\n"
+        "Votre fiche de validation est jointe à ce message. "
+        "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\\n\\n"
+        "Le Secrétariat national\\nPARTI DE L’UNITÉ NATIONALE"
+    )
+    return _send_member_email(
+        member.email,
+        "PUNA DIGITAL - Bienvenue, votre adhésion est validée",
+        message,
+        f"Validation-adhesion-{member.member_number}.pdf",
+        pdf,
+    )
+
+
 def _send_contribution_receipt(contribution, member):
     pdf = _pdf_document("REÇU DE COTISATION - PAIEMENT CONFIRMÉ", [
         ("Référence reçu", contribution.reference), ("Référence membre", member.reference),
@@ -2735,15 +2777,17 @@ def bulk_membership_actions():
                    f"{member.reference} · numéro {member.member_number}")
         db.session.commit()
         sent_count=0
+        failed_count=0
         for member,account,temporary_password in prepared:
-            if temporary_password:
-                sent=_send_member_email(member.email,"PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nAdresse de connexion : {url_for('member_login', _external=True)}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
-                    None,None)
-                sent_count+=1 if sent else 0
-            _send_membership_document(member,"FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
-                "PUNA DIGITAL - Votre adhésion est validée",f"Validation-adhesion-{member.member_number}.pdf")
-        flash(f"{len(prepared)} demande(s) validée(s) en lot. {sent_count} message(s) d’activation transmis par e-mail. Les autres identifiants sont disponibles au secrétariat pour remise confidentielle.","success")
+            sent=_send_member_welcome_email(member,account,temporary_password)
+            sent_count += 1 if sent else 0
+            failed_count += 0 if sent else 1
+        flash(
+            f"{len(prepared)} demande(s) validée(s) en lot. "
+            f"{sent_count} e-mail(s) de bienvenue avec fiche PDF transmis. "
+            f"{failed_count} échec(s) d’envoi : vérifiez la configuration SMTP et les journaux Railway.",
+            "success" if failed_count == 0 else "warning"
+        )
     elif action=="reserve_numbers":
         eligible=[m for m in members if m.status=="approved" and not m.member_number]
         if not eligible:
@@ -2785,16 +2829,22 @@ def gestion_membres():
             member.review_note=""
             db.session.flush()
             account, temporary_password = _member_account_for(member, create=True, with_password=True)
-            if temporary_password:
-                sent = _send_member_email(member.email, "PUNA DIGITAL - Activation de votre espace membre",
-                    f"Bonjour {member.first_name},\\nVotre adhésion a été validée. Identifiant : {account.username}\\nMot de passe provisoire : {temporary_password}\\nAdresse de connexion : {url_for('member_login', _external=True)}\\nConnectez-vous à l’espace membre puis choisissez immédiatement un mot de passe personnel. Ne partagez pas ce message.",
-                    None, None)
-                if sent:
-                    flash(f"Adhésion validée. Les identifiants de première connexion ont été transmis à l’adresse e-mail du membre.", "success")
-                else:
-                    flash(f"Adhésion validée. Identifiant : {account.username} · Code provisoire à transmettre de manière confidentielle : {temporary_password}. Il devra être changé à la première connexion.", "success")
+            # L’envoi est effectué après validation et commit, avec la même logique
+            # que lors d’une validation groupée.
+            welcome_sent = _send_member_welcome_email(member, account, temporary_password)
+            if welcome_sent:
+                flash(
+                    "Adhésion validée. Le message de bienvenue, les informations d’accès "
+                    "et la fiche PDF ont été transmis à l’adresse e-mail du membre.",
+                    "success"
+                )
             else:
-                flash(f"Adhésion validée. Le compte membre existait déjà : {account.username}. Aucun nouveau mot de passe n’a été créé.", "success")
+                flash(
+                    "Adhésion validée, mais l’e-mail de bienvenue n’a pas pu être envoyé. "
+                    "Vérifiez la configuration SMTP et les journaux Railway avant de communiquer "
+                    "les accès au membre.",
+                    "warning"
+                )
         elif action=="reject":
             note=request.form.get("review_note","").strip()[:500]
             if not note:
@@ -2810,10 +2860,7 @@ def gestion_membres():
         _audit("validation adhésion" if action=="approve" else "rejet adhésion","adhésion",member.id,
                f"{member.reference} · statut {member.status}")
         db.session.commit()
-        if action == "approve":
-            _send_membership_document(member, "FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE",
-                "PUNA DIGITAL - Votre adhésion est validée", f"Validation-adhesion-{member.member_number}.pdf")
-        elif action == "reject":
+        if action == "reject":
             _send_member_email(member.email, "PUNA DIGITAL - Décision sur votre demande d’adhésion",
                 f"Bonjour {member.first_name},\\nVotre demande n’a pas été retenue. Motif : {member.review_note or 'Veuillez contacter le secrétariat.'}",
                 f"Decision-{member.reference}.pdf",
