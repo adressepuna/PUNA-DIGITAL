@@ -22,6 +22,13 @@
  </form>
 </section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+<section class="panel member-bulk-panel">
+ <form id="bulkMembershipActions" method="post" action="{{ url_for('bulk_membership_actions') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div><span class="eyebrow">TRAITEMENT GROUPÉ</span><h2>Actions sur plusieurs dossiers</h2><p>Sélectionnez les dossiers concernés dans la liste. Les validations ne s’appliquent qu’aux demandes en attente ; la réservation de numéros ne concerne que les membres déjà validés.</p></div>
+  <div class="member-bulk-actions"><button class="btn-quiet" type="button" data-select-all-members>Tout sélectionner</button><button class="btn-primary" type="submit" name="action" value="approve_pending" onclick="return confirm('Confirmer la validation de toutes les demandes en attente sélectionnées ?');">Valider les demandes sélectionnées</button><button class="btn-gold" type="submit" name="action" value="reserve_numbers" onclick="return confirm('Attribuer un numéro unique aux membres validés sélectionnés qui n’en possèdent pas ?');">Réserver les numéros des autorités / membres</button></div>
+ </form>
+</section>
 <section class="member-accordion-section" data-member-accordion>
   <div class="member-list-toolbar">
     <div><span class="eyebrow">DOSSIERS À TRAITER</span><p class="member-list-caption">{{ applications|length }} dossier(s) affiché(s) · Touchez une fiche pour voir les détails et les actions.</p></div>
@@ -30,7 +37,7 @@
   <div class="member-accordion-list">
   {% for a in applications %}
     <details class="member-accordion" data-member-item>
-      <summary class="member-accordion-summary">
+      <summary class="member-accordion-summary"><input class="member-select-checkbox" type="checkbox" name="member_ids" value="{{ a.id }}" form="bulkMembershipActions" aria-label="Sélectionner {{ a.last_name }} {{ a.first_name }}">
         <span class="member-summary-main"><strong>{{ a.last_name }} {{ a.post_nom or '' }} {{ a.first_name }}</strong><small>{{ a.reference }} · {{ a.created_at.strftime('%d/%m/%Y') if a.created_at else '' }}</small></span>
         <span class="member-summary-meta"><span class="member-category">{{ {'fondateur':'Fondateur','honneur':'Honneur','effectif':'Effectif','sympathisant':'Sympathisant'}.get(a.category,a.category) }}</span><span class="admin-status {{ a.status }}">{{ {'pending':'En attente','approved':'Validée','rejected':'Rejetée'}.get(a.status,a.status) }}</span></span>
         <span class="member-summary-chevron" aria-hidden="true">⌄</span>

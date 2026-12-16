@@ -708,3 +708,13 @@ html{scroll-padding-top:78px}
 .puna-reveal-ready.puna-revealed{opacity:1;transform:translate3d(0,0,0)}
 @media(min-width:761px){.sidebar{position:sticky!important;top:0!important;height:100vh!important;max-height:100vh!important;overflow-y:auto!important;align-self:flex-start!important;scrollbar-width:thin;scrollbar-color:#4562a5 transparent}}
 @media(prefers-reduced-motion:reduce){.puna-reveal-ready{transition:none!important;transform:none!important;opacity:1!important}}
+
+
+/* PUNA — traitement groupé des adhésions */
+.member-bulk-panel{margin:16px 0;padding:16px 18px;border:1px solid #dfe7f3;border-radius:16px;background:linear-gradient(125deg,#fff,#f5f8ff);box-shadow:0 8px 22px rgba(16,42,91,.05)}
+.member-bulk-panel h2{margin:4px 0 6px;color:#172d56;font:800 17px Manrope,sans-serif}
+.member-bulk-panel p{max-width:760px;margin:0;color:#71809a;font:500 12px/1.55 'DM Sans',sans-serif}
+.member-bulk-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.member-bulk-actions button{min-height:42px;padding:9px 13px;font-size:11px}
+.member-select-checkbox{width:19px;height:19px;flex:0 0 19px;margin:0 2px 0 0;accent-color:#173fa9;cursor:pointer}
+@media(max-width:760px){.member-bulk-panel{padding:13px}.member-bulk-actions{display:grid;grid-template-columns:1fr}.member-bulk-actions button{width:100%;min-height:45px}.member-accordion-summary{gap:7px}.member-select-checkbox{width:17px;height:17px;flex-basis:17px;margin-top:5px}}
