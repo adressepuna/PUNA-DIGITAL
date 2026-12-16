@@ -13,6 +13,8 @@
  </div>
  <form method="get" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end">
   <label>Province d’origine<select name="origin_province"><option value="">Toutes</option>{% for p in provinces %}<option value="{{ p }}" {{ 'selected' if origin_filter==p else '' }}>{{ p }}</option>{% endfor %}</select></label>
+  <label>Territoire / ville d’origine<input name="origin_territory" value="{{ origin_territory_filter }}" placeholder="Territoire ou district"></label>
+  <label>Commune / secteur d’origine<input name="origin_commune" value="{{ origin_commune_filter }}" placeholder="Commune / chefferie"></label>
   <label>Province actuelle<select name="residence_province"><option value="">Toutes</option>{% for p in provinces %}<option value="{{ p }}" {{ 'selected' if residence_filter==p else '' }}>{{ p }}</option>{% endfor %}</select></label>
   <label>Territoire / ville actuel(le)<input name="residence_territory" value="{{ territory_filter }}" placeholder="Territoire, ville ou district"></label>
   <label>Commune actuelle<input name="residence_commune" value="{{ commune_filter }}" placeholder="Commune / secteur"></label>
