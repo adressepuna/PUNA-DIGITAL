@@ -3,6 +3,7 @@
   const screen = document.getElementById("puna-loading-screen");
   if (!screen || screen.dataset.ready === "1") return;
   screen.dataset.ready = "1";
+  screen.style.pointerEvents = "none";
   const fill = screen.querySelector(".puna-loader-fill");
   const status = screen.querySelector(".puna-loader-status");
   let progress = 8, timer = null, startedAt = Date.now(), finished = false;
