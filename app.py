@@ -848,7 +848,15 @@ UI_TRANSLATIONS["ln"].update({
 @app.context_processor
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
-    social_links = {key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in social_keys}
+    social_links = dict.fromkeys(social_keys, "")
+    for setting in ApplicationSetting.query.filter(ApplicationSetting.key.in_(["social_"+k for k in social_keys])):
+        value = (setting.value or "").strip()
+        try:
+            parsed = urllib.parse.urlsplit(value)
+        except ValueError:
+            continue
+        if parsed.scheme == "https" and parsed.hostname and (parsed.path.strip("/") or parsed.query):
+            social_links[setting.key[7:]] = value
     contact_info = {key: (ApplicationSetting.query.filter_by(key="contact_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="contact_" + key).first() else "" for key in ("email", "phone", "address")}
     return {"branding": _brand_values(), "social_links": social_links, "contact_info": contact_info, "tr": translate_ui, "get_flashed_messages": translated_flash_messages, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
 
