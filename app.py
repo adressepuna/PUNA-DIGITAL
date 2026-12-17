@@ -1221,6 +1221,40 @@ class PartyMedia(db.Model):
     published_at=db.Column(db.DateTime(timezone=True))
 
 
+class InventoryItem(db.Model):
+    __tablename__="inventory_item"
+    id=db.Column(db.Integer,primary_key=True)
+    asset_code=db.Column(db.String(40),unique=True,nullable=False,index=True)
+    name=db.Column(db.String(180),nullable=False)
+    category=db.Column(db.String(80),nullable=False)
+    quantity=db.Column(db.Integer,nullable=False,default=1)
+    condition=db.Column(db.String(30),nullable=False,default="bon")
+    location=db.Column(db.String(180),nullable=False)
+    province=db.Column(db.String(100),nullable=False,default="")
+    unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"),nullable=True,index=True)
+    custodian=db.Column(db.String(140),nullable=False,default="")
+    acquired_on=db.Column(db.String(20))
+    notes=db.Column(db.String(800),nullable=False,default="")
+    is_archived=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    created_by=db.Column(db.String(80),nullable=False,default="administrateur")
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    updated_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
+class InventoryMovement(db.Model):
+    __tablename__="inventory_movement"
+    id=db.Column(db.Integer,primary_key=True)
+    item_id=db.Column(db.Integer,db.ForeignKey("inventory_item.id",ondelete="CASCADE"),nullable=False,index=True)
+    movement_type=db.Column(db.String(30),nullable=False)
+    quantity=db.Column(db.Integer,nullable=False,default=1)
+    from_location=db.Column(db.String(180),nullable=False,default="")
+    to_location=db.Column(db.String(180),nullable=False,default="")
+    responsible=db.Column(db.String(140),nullable=False,default="")
+    note=db.Column(db.String(500),nullable=False,default="")
+    created_by=db.Column(db.String(80),nullable=False)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
 class FinanceEntry(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     entry_type=db.Column(db.String(16),nullable=False)
@@ -1296,7 +1330,7 @@ ADMIN_PERMISSION_MODULES={
  "structures":"Structures", "members":"Membres et adhésions", "officials":"Responsables",
  "activities":"Activités", "news":"Actualités", "documents":"Documents",
  "finances":"Finances", "communications":"Communication et diffusion",
- "publications":"Publications membres", "media":"Galerie photos et vidéos", "settings":"Paramètres", "administration":"Administration"
+ "publications":"Publications membres", "media":"Galerie photos et vidéos", "inventory":"Patrimoine et inventaire", "settings":"Paramètres", "administration":"Administration"
 }
 ADMIN_PERMISSION_ACTIONS={
  "read":"Consulter", "create":"Créer", "update":"Modifier", "validate":"Valider",
@@ -1357,6 +1391,16 @@ with app.app_context():
                 if permission and not AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first():
                     db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
         db.session.add(ApplicationSetting(key="rbac_media_permissions_seed_20261217",value="done"))
+    inventory_seed=ApplicationSetting.query.filter_by(key="rbac_inventory_permissions_seed_20261217").first()
+    if not inventory_seed:
+        for role_slug,actions in {"intendance":set(ADMIN_PERMISSION_ACTIONS),"presidence_nationale":{"read"},"secretariat":{"read"}}.items():
+            role_record=AdminRole.query.filter_by(slug=role_slug).first()
+            if not role_record: continue
+            for action in actions:
+                permission=AdminPermission.query.filter_by(code=f"inventory.{action}").first()
+                if permission and not AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first():
+                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+        db.session.add(ApplicationSetting(key="rbac_inventory_permissions_seed_20261217",value="done"))
     for existing_user in AdminUser.query.all():
         legacy_role=AdminRole.query.filter_by(slug=existing_user.role).first()
         if legacy_role and not AdminUserRole.query.filter_by(user_id=existing_user.id,role_id=legacy_role.id).first():
