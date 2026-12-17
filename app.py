@@ -1472,6 +1472,11 @@ def _admin_permission_codes(user_id):
             codes.add(code)
         else:
             codes.discard(code)
+    # Verrou absolu : aucune permission financière ne s'applique à un compte qui porte la fonction Intendance.
+    is_intendant=db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id).filter(
+        AdminUserRole.user_id==user_id,AdminRole.slug=="intendance",AdminRole.active.is_(True)).first()
+    if is_intendant:
+        codes={code for code in codes if not code.startswith("finances.")}
     return codes
 
 
