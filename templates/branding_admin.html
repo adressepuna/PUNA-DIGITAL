@@ -15,6 +15,9 @@
 <label>Nom de la plateforme<input name="platform_name" maxlength="80" value="{{ branding.platform_name }}" required></label>
 <label>Dénomination du parti<input name="party_name" maxlength="120" value="{{ branding.party_name }}" required></label>
 <label class="branding-wide">Devise / slogan<input name="slogan" maxlength="160" value="{{ branding.slogan }}"></label>
+<label>Adresse e-mail officielle<input type="email" name="contact_email" maxlength="180" value="{{ contact_info.email }}" placeholder="contact@punardc.org"></label>
+<label>Téléphone officiel<input type="tel" name="contact_phone" maxlength="60" value="{{ contact_info.phone }}" placeholder="+243..."></label>
+<label class="branding-wide">Adresse / siège officiel<input name="contact_address" maxlength="240" value="{{ contact_info.address }}" placeholder="Adresse du siège du parti"></label>
 <label>Couleur principale<input type="color" name="primary_color" value="{{ branding.primary_color }}"></label>
 <label>Couleur secondaire<input type="color" name="secondary_color" value="{{ branding.secondary_color }}"></label>
 
