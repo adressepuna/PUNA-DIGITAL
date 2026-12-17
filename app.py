@@ -4910,7 +4910,8 @@ def _audit(action,entity,entity_id=None,detail=""):
 
 
 def _malipo_enabled():
-    return bool(os.environ.get("MALIPO_API_KEY","").strip() and os.environ.get("MALIPO_WEBHOOK_SECRET","").strip())
+    key=os.environ.get("MALIPO_API_KEY","").strip()
+    return bool(key.startswith(("sk_test_","sk_live_")) and os.environ.get("MALIPO_WEBHOOK_SECRET","").strip())
 
 
 def _malipo_is_sandbox():
@@ -4943,9 +4944,7 @@ def _malipo_api_request(method,path,payload=None,idempotency_key=None):
             if not isinstance(result,dict): raise RuntimeError("Réponse du prestataire invalide.")
             return result
     except HTTPError as exc:
-        try: detail=exc.read(2048).decode("utf-8","replace")
-        except Exception: detail=""
-        app.logger.warning("Malipo HTTP %s: %s",exc.code,detail[:300])
+        app.logger.warning("Malipo HTTP %s",exc.code)
         raise RuntimeError("Le prestataire a refusé la demande (HTTP %s)."%exc.code)
     except (URLError,TimeoutError,ValueError) as exc:
         app.logger.warning("Malipo indisponible: %s",type(exc).__name__)
@@ -5088,8 +5087,7 @@ def malipo_start(reference):
         payload={"amount":gateway.amount_minor,"currency":gateway.currency,
             "description":"PUNA - Cotisation - "+contribution.reference,
             "metadata":{"puna_contribution_reference":contribution.reference,
-                        "puna_member_reference":member.reference,
-                        **({"card_brand":brand} if contribution.method=="card" else {})},
+                        "puna_member_reference":member.reference},
             "callback_url":callback}
         if contribution.method=="card": payload["payment_method"]="card"
         else: payload.update({"phone":contribution.payer_phone,"network":gateway.network})
