@@ -31,3 +31,9 @@
   .admin-top-navigation{display:none!important}
   .main{width:100%!important;max-width:100%!important;min-width:0!important;padding:0 14px 20px!important;box-sizing:border-box!important}
 }
+
+/* Grilles compactes des autorisations RBAC */
+.admin-permission-grid,.admin-role-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 12px;margin:12px 0 16px}
+.admin-permission-grid label,.admin-role-assignment-grid label{display:flex!important;flex-direction:row!important;align-items:center!important;gap:9px!important;min-height:38px;padding:8px 10px;border:1px solid #e1e7f0;border-radius:9px;background:#f9fbfe;color:#2a3c58;font-size:12px!important;font-weight:650!important}
+.admin-permission-grid input[type=checkbox],.admin-role-assignment-grid input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;margin:0;flex:0 0 18px;accent-color:#1b438d}
+@media(max-width:760px){.admin-permission-grid,.admin-role-assignment-grid{grid-template-columns:minmax(0,1fr)}}
