@@ -1320,6 +1320,10 @@ with app.app_context():
             for permission in AdminPermission.query.filter(AdminPermission.module.in_(role_modules)).all():
                 if role_slug=="lecture" and permission.action!="read":
                     continue
+                if role_slug=="presidence_nationale" and permission.action!="read":
+                    continue
+                if role_slug=="informaticien" and permission.action not in {"read","update"}:
+                    continue
                 exists=AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first()
                 if not exists:
                     db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
@@ -4496,7 +4500,9 @@ def administration_module():
     role_records=AdminRole.query.filter_by(active=True).order_by(AdminRole.name).all()
     permission_catalog=AdminPermission.query.filter(AdminPermission.module!="administration").order_by(AdminPermission.module,AdminPermission.action).all()
     assigned_roles={u.id:[row[0] for row in db.session.query(AdminRole.slug).join(AdminUserRole,AdminUserRole.role_id==AdminRole.id).filter(AdminUserRole.user_id==u.id,AdminRole.active.is_(True)).all()] for u in users}
-    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles)
+    role_permission_ids={r.id:{row[0] for row in db.session.query(AdminRolePermission.permission_id).filter_by(role_id=r.id).all()} for r in role_records}
+    user_permission_overrides={u.id:{row[0]:row[1] for row in db.session.query(AdminPermission.code,AdminUserPermission.allowed).join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id).filter(AdminUserPermission.user_id==u.id).all()} for u in users}
+    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles,role_permission_ids=role_permission_ids,user_permission_overrides=user_permission_overrides)
 
 @app.route("/administration/roles/creer",methods=["POST"])
 @admin_required
