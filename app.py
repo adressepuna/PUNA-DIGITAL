@@ -1091,6 +1091,55 @@ class AdminUser(db.Model):
     phone=db.Column(db.String(40))
     last_seen_at=db.Column(db.DateTime(timezone=True),nullable=True)
 
+class AdminRole(db.Model):
+    __tablename__="admin_role"
+    id=db.Column(db.Integer,primary_key=True)
+    slug=db.Column(db.String(60),unique=True,nullable=False,index=True)
+    name=db.Column(db.String(120),nullable=False)
+    description=db.Column(db.String(500),nullable=False,default="")
+    is_system=db.Column(db.Boolean,nullable=False,default=False)
+    active=db.Column(db.Boolean,nullable=False,default=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
+class AdminPermission(db.Model):
+    __tablename__="admin_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    code=db.Column(db.String(100),unique=True,nullable=False,index=True)
+    module=db.Column(db.String(60),nullable=False,index=True)
+    action=db.Column(db.String(30),nullable=False)
+    label=db.Column(db.String(140),nullable=False)
+
+
+class AdminRolePermission(db.Model):
+    __tablename__="admin_role_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    role_id=db.Column(db.Integer,db.ForeignKey("admin_role.id",ondelete="CASCADE"),nullable=False,index=True)
+    permission_id=db.Column(db.Integer,db.ForeignKey("admin_permission.id",ondelete="CASCADE"),nullable=False,index=True)
+    __table_args__=(UniqueConstraint("role_id","permission_id",name="uq_admin_role_permission"),)
+
+
+class AdminUserRole(db.Model):
+    __tablename__="admin_user_role"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,index=True)
+    role_id=db.Column(db.Integer,db.ForeignKey("admin_role.id",ondelete="CASCADE"),nullable=False,index=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    __table_args__=(UniqueConstraint("user_id","role_id",name="uq_admin_user_role"),)
+
+
+class AdminUserPermission(db.Model):
+    __tablename__="admin_user_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,index=True)
+    permission_id=db.Column(db.Integer,db.ForeignKey("admin_permission.id",ondelete="CASCADE"),nullable=False,index=True)
+    allowed=db.Column(db.Boolean,nullable=False,default=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    __table_args__=(UniqueConstraint("user_id","permission_id",name="uq_admin_user_permission"),)
+
+
 class OrganizationalUnit(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     name=db.Column(db.String(160),nullable=False)
