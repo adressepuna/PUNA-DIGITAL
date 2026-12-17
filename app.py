@@ -2823,6 +2823,57 @@ def campaign_api_status(campaign_id):
             "failed": campaign.failed_count, "pending": pending}, 200
 
 
+@app.route("/robots.txt")
+def robots_txt():
+    """Consignes d'exploration pour les moteurs de recherche."""
+    rules = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /connexion",
+        "Disallow: /administration",
+        "Disallow: /gestion",
+        "Disallow: /espace-membre/",
+        "Disallow: /membres/",
+        "Disallow: /parametres/",
+        "Disallow: /finances/",
+        "Disallow: /api/",
+        "Disallow: /webhooks/",
+        "Sitemap: https://punardc.org/sitemap.xml",
+        ""
+    ]
+    return app.response_class("\\n".join(rules), mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    """Sitemap XML des pages institutionnelles publiques du PUNA."""
+    base_url = "https://punardc.org"
+    public_paths = [
+        "/",
+        "/adhesion",
+        "/suivi",
+        "/cotisation",
+        "/representants/jean-didier-bolikango",
+        "/representants/elysee-bokumwana-maposo",
+    ]
+    lastmod = datetime.now(timezone.utc).date().isoformat()
+    entries = []
+    for path in public_paths:
+        loc = escape(base_url + path)
+        entries.append(
+            "<url><loc>{}</loc><lastmod>{}</lastmod></url>".format(loc, lastmod)
+        )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + "".join(entries)
+        + "</urlset>"
+    )
+    response = app.response_class(xml, mimetype="application/xml")
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
 @app.route("/health")
 def healthcheck():
     try:
