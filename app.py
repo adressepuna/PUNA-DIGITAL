@@ -118,6 +118,9 @@ def _send_membership_document(member, title, subject, filename):
         ("Référence", member.reference), ("Catégorie", {"fondateur":"Membre fondateur","honneur":"Membre d’honneur","effectif":"Membre effectif","sympathisant":"Membre sympathisant"}.get(member.category, member.category)), ("Nationalité", getattr(member,"nationality",None) or "—"), ("Numéro membre", member.member_number or "En attente"),
         ("Nom complet", f"{member.last_name} {member.post_nom or ''} {member.first_name}"),
         ("E-mail", member.email), ("Téléphone", member.phone),
+        ("Pays de résidence", getattr(member,"residence_country",None) or "République démocratique du Congo"),
+        ("Région / province de résidence", getattr(member,"residence_region",None) or member.province),
+        ("Ville de résidence", getattr(member,"residence_city",None) or member.city),
         ("Province actuelle / résidence", member.province),
         ("District / territoire actuel", member.current_district or member.current_territory or member.territory or member.city),
         ("Commune actuelle", member.current_commune or "—"), ("Quartier / localité actuelle", member.current_locality or "—"),
@@ -1380,7 +1383,7 @@ with app.app_context():
     db.create_all()
     # Migration additive des champs de résidence internationale (aucune donnée historique supprimée).
     membership_columns={column["name"] for column in inspect(db.engine).get_columns("membership_application")}
-    for column_name,column_type in (("residence_country","VARCHAR(100)"),("residence_region","VARCHAR(120)"),("residence_city","VARCHAR(120)")):
+    for column_name,column_type in (("residence_country","VARCHAR(100) DEFAULT 'République démocratique du Congo'"),("residence_region","VARCHAR(120)"),("residence_city","VARCHAR(120)")):
         if column_name not in membership_columns:
             db.session.execute(text(f"ALTER TABLE membership_application ADD COLUMN {column_name} {column_type}"))
     db.session.commit()
@@ -3519,7 +3522,7 @@ def _membership_submission(local_mode=False):
         if request.form.get("website_url","").strip():
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot Google sera ajouté après l’acquisition du nom de domaine.
-        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
+        required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","residence_country","physical_address","phone","federation","origin_province")
         is_drc=data.get("residence_country")=="République démocratique du Congo"
         if not data.get("residence_country"):
             errors.append("Sélectionnez votre pays de résidence.")
@@ -3531,6 +3534,8 @@ def _membership_submission(local_mode=False):
                 errors.append("Sélectionnez le territoire de votre province.")
         elif not data.get("residence_city"):
             errors.append("Indiquez votre ville de résidence à l’étranger.")
+        if is_drc and not data.get("province"):
+            errors.append("Sélectionnez votre province de résidence.")
         if any(not data[k] for k in required):
             errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
