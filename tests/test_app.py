@@ -1128,3 +1128,38 @@ def test_media_gallery_upload_publish_and_public_access():
     video_response=client.get(f"/medias/{video_id}/fichier")
     assert video_response.status_code==200 and video_response.mimetype=="video/mp4"
     assert client.get(f"/medias/{video_id}/miniature").status_code==200
+
+
+def test_intendance_can_manage_inventory_but_not_finances():
+    import re, secrets
+    from app import db, InventoryItem, InventoryMovement
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="intendance-test"
+        sess["admin_role"]="intendance"
+    page=client.get("/gestion/inventaire")
+    assert page.status_code==200
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    asset_code="PUNA-INV-TEST-"+secrets.token_hex(4).upper()
+    response=client.post("/gestion/inventaire",data={
+        "csrf_token":token,"asset_code":asset_code,"name":"Ordinateur de test",
+        "category":"Matériel informatique","quantity":"2","condition":"bon",
+        "province":"Kinshasa","location":"Siège national","custodian":"Service Intendance"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        item=InventoryItem.query.filter_by(asset_code=asset_code).first()
+        assert item is not None and item.quantity==2
+        item_id=item.id
+    response=client.post(f"/gestion/inventaire/{item_id}/mouvement",data={
+        "csrf_token":token,"movement_type":"affectation","quantity":"2",
+        "to_location":"Bureau administratif","responsible":"Agent de garde","note":"Affectation initiale"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        item=db.session.get(InventoryItem,item_id)
+        movement=InventoryMovement.query.filter_by(item_id=item_id).first()
+        assert item.location=="Bureau administratif"
+        assert movement is not None and movement.movement_type=="affectation"
+    assert client.get("/finances").status_code==403
