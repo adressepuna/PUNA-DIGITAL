@@ -2367,6 +2367,23 @@ def brand_logo(key):
     return redirect(url_for("static", filename="puna-logo.jpg"))
 
 
+@app.route("/favicon.ico")
+@app.route("/favicon.png")
+def public_favicon():
+    """Icône du site basée sur le logo principal configuré par le PUNA."""
+    asset = BrandAsset.query.filter_by(key="primary").first()
+    if asset:
+        response = send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=3600)
+    else:
+        response = send_file(
+            os.path.join(app.root_path, "static", "puna-logo.jpg"),
+            mimetype="image/jpeg",
+            max_age=3600,
+        )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.route("/parametres/tarifs", methods=["GET", "POST"])
 @role_required("super_admin","finances")
 def manage_tariffs():
@@ -2846,23 +2863,48 @@ def robots_txt():
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    """Sitemap XML des pages institutionnelles publiques du PUNA."""
+    """Sitemap XML actualisé avec toutes les ressources publiques indexables."""
     base_url = "https://punardc.org"
-    public_paths = [
-        "/",
-        "/adhesion",
-        "/suivi",
-        "/cotisation",
-        "/representants/jean-didier-bolikango",
-        "/representants/elysee-bokumwana-maposo",
-    ]
     lastmod = datetime.now(timezone.utc).date().isoformat()
+    public_urls = [
+        ("/", lastmod),
+        ("/adhesion", lastmod),
+        ("/suivi", lastmod),
+        ("/cotisation", lastmod),
+        ("/representants/jean-didier-bolikango", lastmod),
+        ("/representants/elysee-bokumwana-maposo", lastmod),
+    ]
+
+    # Ajouter automatiquement les fiches publiques des représentants actifs.
+    for official in PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.id.asc()).all():
+        public_urls.append((
+            url_for("public_official_detail", official_id=official.id),
+            (official.updated_at.date().isoformat()
+             if getattr(official, "updated_at", None)
+             else lastmod),
+        ))
+
+    # Seuls les documents explicitement marqués publics sont indexés.
+    for document in PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.id.asc()).all():
+        public_urls.append((
+            url_for("download_public_document", document_id=document.id),
+            document.uploaded_at.date().isoformat() if document.uploaded_at else lastmod,
+        ))
+
+    # Dédupliquer les URL sans perdre leur ordre.
+    seen = set()
     entries = []
-    for path in public_paths:
-        loc = escape(base_url + path)
+    for path, modified in public_urls:
+        absolute_url = base_url + path
+        if absolute_url in seen:
+            continue
+        seen.add(absolute_url)
         entries.append(
-            "<url><loc>{}</loc><lastmod>{}</lastmod></url>".format(loc, lastmod)
+            "<url><loc>{}</loc><lastmod>{}</lastmod></url>".format(
+                escape(absolute_url), escape(modified or lastmod)
+            )
         )
+
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
