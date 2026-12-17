@@ -3359,6 +3359,7 @@ def sitemap_xml():
         ("/cotisation", lastmod),
         ("/representants/jean-didier-bolikango", lastmod),
         ("/representants/elysee-bokumwana-maposo", lastmod),
+        ("/activites/archives", lastmod),
     ]
 
     # Ajouter automatiquement les fiches publiques des représentants actifs.
