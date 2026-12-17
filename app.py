@@ -2471,7 +2471,7 @@ def member_portal():
     account.last_seen_at = datetime.now(timezone.utc)
     db.session.commit()
     photo_available = bool(member.photo_data and member.photo_mimetype in {"image/jpeg", "image/png", "image/webp"})
-    contributions = ContributionRequest.query.filter_by(member_reference=member.reference).order_by(ContributionRequest.created_at.desc()).all() if permissions and permissions.can_view_contributions else []
+    contributions = ContributionRequest.query.filter_by(member_reference=member.reference).filter(~ContributionRequest.status.like("test_%")).order_by(ContributionRequest.created_at.desc()).all() if permissions and permissions.can_view_contributions else []
     publications = MemberPublication.query.filter_by(is_published=True).order_by(MemberPublication.published_at.desc()).all() if permissions and permissions.can_view_publications else []
     notifications = MemberNotification.query.filter_by(account_id=account.id).order_by(MemberNotification.created_at.desc()).limit(50).all()
     unread_notifications = MemberNotification.query.filter_by(account_id=account.id, read_at=None).count()
@@ -2629,7 +2629,7 @@ def manage_contributions():
             flash("Demande de cotisation rejetée. Aucune recette n’a été comptabilisée.", "success")
         return redirect(url_for("manage_contributions"))
     contribution_status=request.args.get("status","").strip().lower()
-    contribution_query=ContributionRequest.query
+    contribution_query=ContributionRequest.query.filter(~ContributionRequest.status.like("test_%"))
     if contribution_status in {"pending","confirmed","rejected"}:
         contribution_query=contribution_query.filter(ContributionRequest.status==contribution_status)
     contributions = contribution_query.order_by(ContributionRequest.created_at.desc()).limit(500).all()
@@ -4507,35 +4507,40 @@ def cotisation():
             or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"}
             or method not in {"mpesa","airtel_money","orange_money","bank","card"}):
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method=="card" and (currency!="USD" or amount!=amount.to_integral_value()):
             flash("Pour Visa ou Mastercard, choisissez USD et un montant entier.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method in {"mpesa","airtel_money","orange_money","card"} and amount>Decimal("1000000"):
             flash("Le montant dépasse la limite actuellement acceptée par la passerelle.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method in {"mpesa","airtel_money","orange_money"}:
             digits="".join(ch for ch in phone if ch.isdigit())
             if not phone.startswith("+243") or len(digits) not in (12,13):
                 flash("Pour Mobile Money, indiquez un numéro congolais au format +243…","error")
-                return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+                return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
         if not member:
             flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
+        sandbox = _malipo_enabled() and _malipo_is_sandbox() and method in {"mpesa","airtel_money","orange_money","card"}
+        if sandbox and not (session.get("admin_authenticated") and _module_access("finances")):
+            flash("Le paiement en ligne est en test et réservé au service financier. Aucun débit réel ne peut être effectué.","warning")
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),403
         dues_period=datetime.now(timezone.utc).strftime("%Y-%m")
         dues_key="dues_period_"+str(member.id)+"_"+dues_period
-        if ApplicationSetting.query.filter_by(key=dues_key).first():
+        if not sandbox and ApplicationSetting.query.filter_by(key=dues_key).first():
             flash("La cotisation de "+dues_period+" est déjà enregistrée ou en attente de confirmation. Contactez le service financier.","warning")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
         ref="PAY-"+secrets.token_hex(5).upper()
         db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,
-            currency=currency,method=method,payer_phone=phone))
-        db.session.add(ApplicationSetting(key=dues_key,value="pending:"+ref))
+            currency=currency,method=method,payer_phone=phone,status="test_pending" if sandbox else "pending"))
+        if not sandbox:
+            db.session.add(ApplicationSetting(key=dues_key,value="pending:"+ref))
         db.session.commit()
         return render_template("cotisation_confirmation.html",reference=ref,method=method,
-            malipo_enabled=_malipo_enabled())
-    return render_template("cotisation.html",malipo_enabled=_malipo_enabled())
+            malipo_enabled=_malipo_enabled(),sandbox=sandbox)
+    return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled())
 
 
 from threading import Lock
@@ -4905,7 +4910,8 @@ def _audit(action,entity,entity_id=None,detail=""):
 
 
 def _malipo_enabled():
-    return bool(os.environ.get("MALIPO_API_KEY","").strip() and os.environ.get("MALIPO_WEBHOOK_SECRET","").strip())
+    key=os.environ.get("MALIPO_API_KEY","").strip()
+    return bool(key.startswith(("sk_test_","sk_live_")) and os.environ.get("MALIPO_WEBHOOK_SECRET","").strip())
 
 
 def _malipo_is_sandbox():
@@ -4938,9 +4944,7 @@ def _malipo_api_request(method,path,payload=None,idempotency_key=None):
             if not isinstance(result,dict): raise RuntimeError("Réponse du prestataire invalide.")
             return result
     except HTTPError as exc:
-        try: detail=exc.read(2048).decode("utf-8","replace")
-        except Exception: detail=""
-        app.logger.warning("Malipo HTTP %s: %s",exc.code,detail[:300])
+        app.logger.warning("Malipo HTTP %s",exc.code)
         raise RuntimeError("Le prestataire a refusé la demande (HTTP %s)."%exc.code)
     except (URLError,TimeoutError,ValueError) as exc:
         app.logger.warning("Malipo indisponible: %s",type(exc).__name__)
@@ -4962,10 +4966,14 @@ def _malipo_webhook_valid(raw_body,timestamp,signature):
 
 
 def _malipo_apply_charge(gateway,charge,event_id=None):
+    mode = "malipo_sandbox" if _malipo_is_sandbox() else "malipo_live"
+    if gateway.provider != mode:
+        raise ValueError("Mode de paiement différent ou historique non classifié : contrôle financier requis.")
     if not isinstance(charge,dict) or str(charge.get("id") or "")!=str(gateway.provider_charge_id or ""):
         raise ValueError("Identifiant de transaction Malipo incohérent.")
-    try: received_amount=int(charge.get("amount"))
-    except (TypeError,ValueError): raise ValueError("Montant confirmé par Malipo invalide.")
+    received_amount=charge.get("amount")
+    if type(received_amount) is not int:
+        raise ValueError("Montant confirmé par Malipo invalide.")
     if received_amount!=gateway.amount_minor: raise ValueError("Le montant confirmé ne correspond pas à la demande.")
     if str(charge.get("currency") or "").upper()!=gateway.currency:
         raise ValueError("La devise confirmée ne correspond pas à la demande.")
@@ -4974,6 +4982,21 @@ def _malipo_apply_charge(gateway,charge,event_id=None):
     failed=provider_status in {"failed","declined","expired","cancelled","canceled"}
     contribution=ContributionRequest.query.filter_by(id=gateway.contribution_id).with_for_update().first()
     if not contribution: raise ValueError("Demande de cotisation introuvable.")
+    if mode == "malipo_sandbox":
+        if contribution.status not in {"test_pending","test_succeeded","test_failed"}:
+            raise ValueError("Demande de test non isolée : contrôle financier requis.")
+        if contribution.status == "test_succeeded":
+            return "test_succeeded"
+        gateway.status=provider_status
+        gateway.webhook_event_id=event_id or gateway.webhook_event_id
+        gateway.updated_at=datetime.now(timezone.utc)
+        contribution.status="test_succeeded" if succeeded else ("test_failed" if failed else "test_pending")
+        db.session.commit()
+        return contribution.status
+    if contribution.status == "confirmed":
+        return "confirmed"
+    if contribution.status != "pending":
+        raise ValueError("Demande non éligible à une confirmation automatique.")
     gateway.status=provider_status
     gateway.webhook_event_id=event_id or gateway.webhook_event_id
     gateway.last_error=("Statut prestataire : "+provider_status) if failed else None
@@ -4987,6 +5010,12 @@ def _malipo_apply_charge(gateway,charge,event_id=None):
             db.session.add(FinanceEntry(entry_type="income",category="Cotisation membre",
                 description="Cotisation confirmée automatiquement par Malipo",
                 amount=contribution.amount,currency=contribution.currency,reference=finance_ref))
+        member_for_dues=MembershipApplication.query.filter_by(reference=contribution.member_reference,status="approved").first()
+        if member_for_dues:
+            period=contribution.created_at.strftime("%Y-%m")
+            setting=ApplicationSetting.query.filter_by(key="dues_period_"+str(member_for_dues.id)+"_"+period).first()
+            if setting and setting.value=="pending:"+contribution.reference:
+                setting.value="paid:"+contribution.reference
         _audit("confirmation automatique Malipo","cotisation",contribution.id,
                f"{contribution.reference} · transaction {gateway.provider_charge_id}")
         _notify_member(contribution.member_reference,"Cotisation confirmée",
@@ -5005,8 +5034,10 @@ def malipo_start(reference):
     if not _malipo_enabled():
         flash("Le paiement en ligne n’est pas encore activé. Contactez le service financier pour les modalités officielles.","warning")
         return redirect(url_for("cotisation"))
-    contribution=ContributionRequest.query.filter_by(reference=reference).first_or_404()
-    if contribution.status!="pending": abort(409)
+    contribution=ContributionRequest.query.filter_by(reference=reference).with_for_update().first_or_404()
+    sandbox=_malipo_is_sandbox()
+    if sandbox and not (session.get("admin_authenticated") and _module_access("finances")): abort(403)
+    if contribution.status!=("test_pending" if sandbox else "pending"): abort(409)
     member=MembershipApplication.query.filter_by(reference=contribution.member_reference,status="approved").first()
     if not member: abort(403)
     networks={"mpesa":"VODACOM_MPESA","airtel_money":"AIRTEL_MONEY","orange_money":"ORANGE_MONEY"}
@@ -5031,16 +5062,24 @@ def malipo_start(reference):
             return redirect(url_for("cotisation"))
     import uuid
     gateway=GatewayTransaction.query.filter_by(contribution_id=contribution.id).first()
+    mode="malipo_sandbox" if sandbox else "malipo_live"
+    if gateway and gateway.provider!=mode: abort(409)
     if gateway and gateway.provider_charge_id:
         return redirect(url_for("malipo_status",token=gateway.public_token))
+    if gateway:
+        created=gateway.created_at
+        if created.tzinfo is None: created=created.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc)-created).total_seconds()>=23*3600:
+            flash("Cette tentative nécessite un rapprochement financier avant toute relance.","warning")
+            return redirect(url_for("malipo_status",token=gateway.public_token))
     amount_minor=_malipo_amount_minor(contribution.amount,contribution.currency)
     if gateway is None:
-        gateway=GatewayTransaction(contribution_id=contribution.id,public_token=secrets.token_urlsafe(32),
+        gateway=GatewayTransaction(contribution_id=contribution.id,provider=mode,public_token=secrets.token_urlsafe(32),
             idempotency_key=str(uuid.uuid4()),network="CARD" if contribution.method=="card" else networks[contribution.method],
             amount_minor=amount_minor,currency=contribution.currency,status="initializing")
         db.session.add(gateway)
     else:
-        gateway.idempotency_key=str(uuid.uuid4())
+        # Reuse the original key for the same charge, including after a lost response.
         gateway.status="initializing"; gateway.last_error=None
     db.session.commit()
     try:
@@ -5048,8 +5087,7 @@ def malipo_start(reference):
         payload={"amount":gateway.amount_minor,"currency":gateway.currency,
             "description":"PUNA - Cotisation - "+contribution.reference,
             "metadata":{"puna_contribution_reference":contribution.reference,
-                        "puna_member_reference":member.reference,
-                        **({"card_brand":brand} if contribution.method=="card" else {})},
+                        "puna_member_reference":member.reference},
             "callback_url":callback}
         if contribution.method=="card": payload["payment_method"]="card"
         else: payload.update({"phone":contribution.payer_phone,"network":gateway.network})
@@ -5076,9 +5114,14 @@ def malipo_start(reference):
         return redirect(url_for("malipo_status",token=gateway.public_token))
     except Exception as exc:
         app.logger.warning("Initialisation Malipo refusée : %s",type(exc).__name__)
-        gateway.last_error=str(exc)[:500]; gateway.status="failed"; gateway.updated_at=datetime.now(timezone.utc)
-        db.session.commit()
-        flash(str(exc),"error")
+        db.session.rollback()
+        gateway=GatewayTransaction.query.filter_by(contribution_id=contribution.id).first_or_404()
+        if not gateway.provider_charge_id:
+            gateway.last_error="Réponse prestataire non confirmée : vérifier avant toute nouvelle opération."
+            gateway.status="initializing"
+            gateway.updated_at=datetime.now(timezone.utc)
+            db.session.commit()
+        flash("La réponse du prestataire n’a pas pu être confirmée. Ne répétez pas le paiement sans vérifier son statut.","warning")
         return redirect(url_for("malipo_status",token=gateway.public_token))
 
 
@@ -5086,7 +5129,7 @@ def malipo_start(reference):
 def malipo_status(token):
     gateway=GatewayTransaction.query.filter_by(public_token=token).first_or_404()
     contribution=db.session.get(ContributionRequest,gateway.contribution_id)
-    if request.args.get("refresh")=="1" and _malipo_enabled() and gateway.provider_charge_id:
+    if request.args.get("refresh")=="1" and _malipo_enabled() and gateway.provider_charge_id and gateway.provider==("malipo_sandbox" if _malipo_is_sandbox() else "malipo_live"):
         try:
             api_path="/transactions/" if gateway.network=="CARD" else "/charges/"
             charge=_malipo_api_request("GET",api_path+gateway.provider_charge_id)
@@ -5096,7 +5139,7 @@ def malipo_status(token):
             app.logger.exception("Actualisation du statut Malipo impossible")
     db.session.refresh(gateway); db.session.refresh(contribution)
     return render_template("puna_payment_status.html",gateway=gateway,contribution=contribution,
-        refresh_url=url_for("malipo_status",token=token,refresh=1))
+        refresh_url=url_for("malipo_status",token=token,refresh=1),sandbox=gateway.provider=="malipo_sandbox")
 
 
 @app.route("/webhooks/malipo",methods=["POST"])
@@ -5112,7 +5155,7 @@ def malipo_webhook():
         return {"ok":False,"error":"invalid_event"},400
     event_id=event.get("id")
     event_type=event.get("type")
-    if not isinstance(event_id,str) or not event_id or not isinstance(event_type,str) or not event_type:
+    if not isinstance(event_id,str) or not event_id or len(event_id)>160 or not isinstance(event_type,str) or not event_type:
         return {"ok":False,"error":"invalid_event"},400
     if event_type not in {"charge.succeeded","charge.failed","charge.declined","charge.expired"}:
         return {"ok":True,"ignored":True},200
@@ -5128,7 +5171,7 @@ def malipo_webhook():
         charge_id=data.get("id")
     else:
         return {"ok":False,"error":"invalid_event"},400
-    if not isinstance(charge_id,str) or not charge_id or len(charge_id)>160:
+    if not isinstance(charge_id,str) or not charge_id or len(charge_id)>120:
         return {"ok":False,"error":"invalid_event"},400
     if GatewayTransaction.query.filter_by(webhook_event_id=event_id).first():
         return {"ok":True,"duplicate":True},200
@@ -5846,7 +5889,7 @@ def finances_module():
         income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar()
         expense=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar()
         totals[currency]={"income":income,"expense":expense,"balance":income-expense}
-    contributions=ContributionRequest.query.order_by(ContributionRequest.created_at.desc()).limit(100).all()
+    contributions=ContributionRequest.query.filter(~ContributionRequest.status.like("test_%")).order_by(ContributionRequest.created_at.desc()).limit(100).all()
     approved_members=MembershipApplication.query.filter_by(status="approved").order_by(
         MembershipApplication.last_name.asc(),MembershipApplication.first_name.asc()).all()
     return render_template("module.html",module="finances",title="Finances & trésorerie",

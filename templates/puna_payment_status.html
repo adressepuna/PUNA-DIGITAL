@@ -5,7 +5,10 @@
   <div class="section-kicker">SUIVI SÉCURISÉ · MALIPO</div>
   <h1>Statut de votre paiement</h1>
   <p class="form-intro">Référence PUNA : <strong>{{ contribution.reference }}</strong>. La confirmation est contrôlée auprès du prestataire, jamais sur la seule base d’une redirection.</p>
-  {% if contribution.status == 'confirmed' %}
+  {% if sandbox %}<div class="form-alert" role="status"><strong>MODE TEST — SANDBOX</strong><p>Cette transaction ne constitue pas une recette réelle.</p></div>{% endif %}
+  {% if contribution.status == 'test_succeeded' %}
+    <div class="reference-box payment-state-success"><strong>SIMULATION RÉUSSIE</strong><p>Aucune recette réelle ni reçu officiel n’a été créé.</p></div>
+  {% elif contribution.status == 'confirmed' %}
     <div class="reference-box payment-state-success"><strong>PAIEMENT CONFIRMÉ</strong><p>Votre cotisation a été confirmée et transmise au registre financier du PUNA.</p><small>Référence Malipo : {{ gateway.provider_charge_id }}</small></div>
   {% elif gateway.status in ['failed','declined','expired','cancelled','canceled'] %}
     <div class="form-alert error"><strong>Transaction non aboutie.</strong><p>{{ gateway.last_error or 'Le prestataire a indiqué que la transaction n’a pas abouti.' }} Votre demande reste visible au service financier.</p></div>
@@ -17,7 +20,7 @@
     <p><strong>Canal :</strong> {{ {'VODACOM_MPESA':'M-Pesa / Vodacom','AIRTEL_MONEY':'Airtel Money','ORANGE_MONEY':'Orange Money','CARD':'Carte bancaire'}.get(gateway.network,gateway.network) }}</p>
     {% if gateway.provider_charge_id %}<p><strong>Référence prestataire :</strong> {{ gateway.provider_charge_id }}</p>{% endif %}
   </div>
-  {% if contribution.status != 'confirmed' %}<a class="btn-gold" href="{{ refresh_url }}">Vérifier à nouveau le paiement</a>{% endif %}
+  {% if contribution.status not in ['confirmed','test_succeeded'] %}<a class="btn-gold" href="{{ refresh_url }}">Vérifier à nouveau le paiement</a>{% endif %}
   <p class="form-intro payment-security-note">Ne partagez jamais votre code PIN Mobile Money, votre CVV ou le mot de passe de votre banque avec un agent par téléphone ou messagerie.</p>
   <a class="btn-quiet" href="/">Retour à l’accueil</a>
 </section>
