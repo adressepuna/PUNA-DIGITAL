@@ -4277,11 +4277,11 @@ def intelligent_assistant_api():
         answer="Je n’ai pas trouvé de réponse vérifiable dans les informations publiques actuellement disponibles. Essayez avec un mot-clé plus précis ou consultez les rubriques Adhésion (/adhesion), Cotisation (/cotisation), Actualités (/actualites). Pour une décision ou une information officielle non publiée, contactez le Secrétariat général."
 
     if sources:
-        answer += "\\n\\nSources disponibles :"
+        answer += "\n\nSources disponibles :"
         for item in sources[:6]:
-            answer += "\\n• "+item["type"]+" : "+item["title"]+" — "+item["url"]
+            answer += "\n• "+item["type"]+" : "+item["title"]+" — "+item["url"]
             if item.get("excerpt"):
-                answer += "\\n  "+item["excerpt"].replace("\\n"," ")[:220]
+                answer += "\n  "+item["excerpt"].replace("\n"," ")[:220]
     return jsonify({"answer":answer,"sources":sources,"mode":"local_free","provider":"local_database"})
     
 @app.route("/api/gestion/recherche", methods=["POST"])
