@@ -1276,3 +1276,36 @@ def test_member_password_recovery_uses_individual_email_link_and_invalidates_tok
     stale = client.get(reset_path)
     assert stale.status_code == 302
     assert "/espace-membre/mot-de-passe-oublie" in stale.headers["Location"]
+
+
+
+def test_member_login_is_throttled_after_five_failed_attempts():
+    import re, secrets, hashlib
+    from app import db, AuditLog
+
+    email = "throttle-" + secrets.token_hex(5) + "@example.org"
+    with app.test_request_context("/espace-membre/connexion", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        throttle_key = hashlib.sha256((email + "|127.0.0.1").encode("utf-8")).hexdigest()
+
+    client = app.test_client()
+    page = client.get("/espace-membre/connexion")
+    token_match = re.search(rb'name="csrf_token" value="([^"]+)"', page.data)
+    assert token_match
+    csrf_token = token_match.group(1).decode()
+
+    for _ in range(5):
+        response = client.post("/espace-membre/connexion", data={
+            "email": email, "password": "mot-de-passe-incorrect", "csrf_token": csrf_token
+        })
+        assert response.status_code == 200
+
+    blocked = client.post("/espace-membre/connexion", data={
+        "email": email, "password": "mot-de-passe-incorrect", "csrf_token": csrf_token
+    })
+    assert blocked.status_code == 429
+    assert b"15 minutes" in blocked.data
+
+    with app.app_context():
+        AuditLog.query.filter_by(actor=throttle_key, action="échec connexion membre",
+                                 entity="auth_membre").delete(synchronize_session=False)
+        db.session.commit()
