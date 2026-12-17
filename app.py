@@ -2370,16 +2370,12 @@ def brand_logo(key):
 @app.route("/favicon.ico")
 @app.route("/favicon.png")
 def public_favicon():
-    """Icône du site basée sur le logo principal configuré par le PUNA."""
-    asset = BrandAsset.query.filter_by(key="primary").first()
-    if asset:
-        response = send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=3600)
-    else:
-        response = send_file(
-            os.path.join(app.root_path, "static", "puna-logo.jpg"),
-            mimetype="image/jpeg",
-            max_age=3600,
-        )
+    """Sert l'emblème officiel PUNA fourni pour l'icône du site."""
+    response = send_file(
+        os.path.join(app.root_path, "static", "puna-official-favicon.jpg"),
+        mimetype="image/jpeg",
+        max_age=3600,
+    )
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
