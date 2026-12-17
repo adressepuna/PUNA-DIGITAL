@@ -270,8 +270,9 @@
   messages.scrollTop=messages.scrollHeight;
  };
  const show=()=>{panel.classList.add('open');launch.setAttribute('aria-expanded','true');setTimeout(()=>input.focus(),80)};
- const hide=()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false')};
- const startNew=()=>{if(busy){alert('Veuillez attendre la fin de la réponse avant de commencer une nouvelle conversation.');return}if(!history.length){return}if(!confirm('Effacer cette conversation sur cet appareil et commencer une nouvelle discussion ?'))return;history=[];try{localStorage.removeItem(STORAGE_KEY)}catch(e){}messages.replaceChildren();add(WELCOME);};
+ const hide=()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false');resetConversation()};
+ const resetConversation=()=>{if(busy)return;history=[];try{localStorage.removeItem(STORAGE_KEY)}catch(e){}messages.replaceChildren();add(WELCOME);};
+ const startNew=()=>{if(busy){alert('Veuillez attendre la fin de la réponse avant de commencer une nouvelle conversation.');return}if(!history.length)return;if(!confirm('Effacer cette conversation et commencer une nouvelle discussion ?'))return;resetConversation();};
  restore();
  launch.addEventListener('click',()=>panel.classList.contains('open')?hide():show());close.addEventListener('click',hide);if(newBtn)newBtn.addEventListener('click',startNew);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
