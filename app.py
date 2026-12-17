@@ -4235,10 +4235,13 @@ def intelligent_assistant_api():
         api_error = error_data.get("error") or {}
         error_code = str(api_error.get("code") or api_error.get("type") or "").lower()
         app.logger.error("OpenAI API HTTP %s code=%s", exc.code, error_code or "unspecified")
-        if exc.code == 429 and ("insufficient_quota" in error_code or "billing" in error_code):
-            message = "Le quota ou les crédits du compte OpenAI sont épuisés. Vérifiez la facturation et les limites de votre compte API."
+        billing_codes = {"insufficient_quota","credit_balance_exhausted","organization_usage_limit_exceeded",
+            "organization_spend_limit_exceeded","project_spend_limit_exceeded","api_key_spend_limit_exceeded"}
+        if exc.code == 429 and (error_code in billing_codes or "billing" in error_code):
+            message = "Le compte API OpenAI a atteint une limite de crédits, de dépenses ou de quota (%s). Consultez Billing et Limits sur la plateforme API OpenAI." % (error_code or "quota")
         elif exc.code == 429:
-            message = "OpenAI limite temporairement les requêtes. Patientez quelques instants puis réessayez."
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            message = "OpenAI limite temporairement le nombre de requêtes (%s). Réessayez après %s." % (error_code or "429", (retry_after + " seconde(s)") if retry_after else "quelques instants")
         elif exc.code in (401, 403):
             message = "OpenAI refuse l'accès à l'API. Vérifiez la validité et les permissions de la clé dans Railway."
         elif exc.code == 404:
