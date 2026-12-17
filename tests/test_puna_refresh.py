@@ -21,6 +21,7 @@ def client(monkeypatch):
 def login(client):
     with client.session_transaction() as session:
         session.update(admin_authenticated=True, admin_role="super_admin", admin_username="test")
+        session["auth_started_at"] = session["auth_last_activity_at"] = int(__import__("time").time())
 
 
 def test_card_dates():

@@ -1,0 +1,31 @@
+{% extends "base_public.html" %}
+{% block title %}Galerie photos et vidéos | PUNA{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='puna-home.css') }}">
+<section class="edition">
+<a class="archive-link" href="{{ url_for('public_home') }}#medias">← Retour à l’accueil</a>
+<h1>Galerie photos et vidéos</h1>
+<form method="get">
+<label for="type">Média</label>
+<select id="type" name="type"><option value="">Tous</option><option value="image" {% if kind=='image' %}selected{% endif %}>Photos</option><option value="video" {% if kind=='video' %}selected{% endif %}>Vidéos</option></select>
+<label for="album">Album</label>
+<select id="album" name="album"><option value="">Tous les albums</option>{% for name in albums %}<option value="{{ name }}" {% if album==name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<button type="submit">Filtrer</button>
+</form>
+<p>{{ items.total }} média(s)</p>
+<div class="stories">
+{% for m in items.items %}
+<article class="story">
+{% if m.media_type=='video' %}<video controls playsinline preload="none" {% if m.thumbnail_data %}poster="{{ url_for('public_media_thumbnail',media_id=m.id) }}"{% endif %} src="{{ url_for('public_media_file',media_id=m.id) }}"></video>
+{% else %}<a href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ url_for('public_media_thumbnail' if m.thumbnail_data else 'public_media_file',media_id=m.id) }}" alt="{{ m.title }}"></a>{% endif %}
+<div><small>{{ m.album }}</small><h3>{{ m.title }}</h3>{% if m.description %}<p>{{ m.description }}</p>{% endif %}</div>
+</article>
+{% else %}<p>Aucun média publié pour cette sélection.</p>{% endfor %}
+</div>
+<nav aria-label="Pagination">
+{% if items.has_prev %}<a class="archive-link" href="{{ url_for('public_gallery',page=items.prev_num,type=kind,album=album) }}">← Précédent</a>{% endif %}
+<span>Page {{ items.page }} / {{ items.pages or 1 }}</span>
+{% if items.has_next %}<a class="archive-link" href="{{ url_for('public_gallery',page=items.next_num,type=kind,album=album) }}">Suivant →</a>{% endif %}
+</nav>
+</section>
+{% endblock %}

@@ -184,6 +184,7 @@ def test_member_can_update_safe_profile_and_photo_and_presence():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["member_account_id"] = account_id
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
     page = client.get("/espace-membre")
     assert page.status_code == 200
     token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
@@ -244,6 +245,7 @@ def test_management_modules_are_operational_and_role_limited():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-admin"
         sess["admin_role"] = "super_admin"
     page = client.get("/structures")
@@ -303,6 +305,7 @@ def test_private_document_download_requires_document_module_permission():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-finances"
         sess["admin_role"] = "finances"
     assert client.get(f"/documents/{document_id}/telecharger").status_code == 403
@@ -350,6 +353,7 @@ def test_finance_role_can_confirm_contribution_once_with_transaction_reference()
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-finances"
         sess["admin_role"] = "finances"
     page = client.get("/finances/cotisations")
@@ -401,6 +405,7 @@ def test_confirmed_contribution_receipts_render_in_both_formats():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-finances-receipts"
         sess["admin_role"] = "finances"
 
@@ -441,6 +446,7 @@ def test_approved_member_card_and_qr_are_available_to_secretariat():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-secretariat-card"
         sess["admin_role"] = "secretariat"
     card = client.get(f"/membres/{reference}/carte")
@@ -455,6 +461,7 @@ def test_non_finance_admin_cannot_confirm_contributions():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-secretariat"
         sess["admin_role"] = "secretariat"
     assert client.get("/finances/cotisations").status_code == 403
@@ -464,6 +471,7 @@ def test_read_only_and_finance_roles_cannot_access_other_admin_actions():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-lecture"
         sess["admin_role"] = "lecture"
 
@@ -487,6 +495,7 @@ def test_state_changing_admin_forms_require_csrf_token():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-admin"
         sess["admin_role"] = "super_admin"
     response = client.post("/structures", data={
@@ -512,6 +521,7 @@ def test_admin_role_is_refreshed_from_database_on_each_request():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_user_id"] = user_id
         sess["admin_username"] = username
         sess["admin_role"] = "super_admin"
@@ -544,6 +554,7 @@ def test_read_only_and_finance_roles_cannot_edit_or_archive_records():
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"] = True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"] = "test-lecture"
         sess["admin_role"] = "lecture"
 
@@ -689,6 +700,7 @@ def test_local_membership_uses_full_electronic_form_and_persists_photo_signature
     client=app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"]="test-secretariat"
         sess["admin_role"]="secretariat"
     page=client.get("/membres/adhesion-locale")
@@ -743,6 +755,7 @@ def test_local_cash_register_accepts_nonmembers_member_dues_and_expenses():
         member_ref=member.reference
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"]="test-finances"
         sess["admin_role"]="finances"
     page=client.get("/finances/cotisations")
@@ -1053,6 +1066,7 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
     client=app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_user_id"]=user_id
         sess["admin_username"]="rbac-test"
     page=client.get("/finances")
@@ -1069,6 +1083,7 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
     assert client.get("/finances").status_code==403
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_user_id"]=intendant_user_id
         sess["admin_username"]="intendant-test"
     assert client.get("/finances").status_code==403
@@ -1081,6 +1096,7 @@ def test_media_gallery_upload_publish_and_public_access():
     client=app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"]="media-test"
         sess["admin_role"]="communication"
     page=client.get("/gestion/medias")
@@ -1139,6 +1155,7 @@ def test_intendance_can_manage_inventory_but_not_finances():
     client=app.test_client()
     with client.session_transaction() as sess:
         sess["admin_authenticated"]=True
+        sess["auth_started_at"] = sess["auth_last_activity_at"] = int(__import__("time").time())
         sess["admin_username"]="intendance-test"
         sess["admin_role"]="intendance"
     page=client.get("/gestion/inventaire")
@@ -1189,6 +1206,7 @@ def test_admin_territorial_scopes_limit_member_records_and_unit_descendants():
             from flask import session
             session["admin_user_id"] = account.id
             session["admin_authenticated"] = True
+            session["auth_started_at"] = session["auth_last_activity_at"] = int(__import__("time").time())
             assert _admin_scope_allows_unit(child.id)
             assert _admin_scope_allows_member(allowed)
             assert not _admin_scope_allows_member(denied)

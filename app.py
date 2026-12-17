@@ -29,6 +29,39 @@ app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=55*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+# Limit authenticated sessions independently of the rolling Flask cookie.
+app.config.update(SESSION_IDLE_SECONDS=30 * 60, SESSION_ABSOLUTE_SECONDS=8 * 60 * 60)
+
+def _start_authenticated_session():
+    now = int(datetime.now(timezone.utc).timestamp())
+    session["auth_started_at"] = now
+    session["auth_last_activity_at"] = now
+    session.permanent = True
+
+@app.before_request
+def enforce_authenticated_session_expiry():
+    if not (session.get("admin_authenticated") or session.get("member_account_id")):
+        return
+    now = int(datetime.now(timezone.utc).timestamp())
+    started = session.get("auth_started_at")
+    last = session.get("auth_last_activity_at")
+    if (not isinstance(started, int) or not isinstance(last, int)
+            or not started <= last <= now
+            or now - started >= app.config["SESSION_ABSOLUTE_SECONDS"]
+            or now - last >= app.config["SESSION_IDLE_SECONDS"]):
+        is_admin = bool(session.get("admin_authenticated"))
+        selected_language = session.get("language", "fr")
+        session.clear()
+        session["language"] = selected_language
+        if request.endpoint == "static" or request.path == "/health":
+            return
+        flash("Votre session a expiré. Veuillez vous reconnecter.", "error")
+        if request.path.startswith("/api/") or request.is_json:
+            return jsonify(error="session_expired"), 401
+        return redirect(url_for("admin_login" if is_admin else "member_login"), code=303)
+    if request.endpoint != "static" and request.path != "/health" and not request.path.startswith("/api/"):
+        session["auth_last_activity_at"] = now
+
 csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -275,6 +308,8 @@ def _send_member_welcome_email(member, account, temporary_password=None):
     ])
     login_url = url_for("member_login", _external=True)
     reset_url = url_for("member_reset_password", token=_member_password_reset_token(account), _external=True)
+    full_name = " ".join(part for part in (member.last_name, member.post_nom, member.first_name) if part)
+    languages = [lang for lang in (member.notification_languages or "fr").split(",") if lang in SUPPORTED_LANGUAGES][:2] or ["fr"]
     access = (
         f"Votre adresse e-mail de connexion : {member.email}\n"
         "Pour activer votre accès ou choisir un nouveau mot de passe, ouvrez ce lien sécurisé :\n"
@@ -282,7 +317,7 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Ce lien est personnel, valable 30 minutes et utilisable une seule fois."
     )
     message = (
-        f"Bonjour {member.first_name},\n\n"
+        f"Bonjour {full_name},\n\n"
         "Félicitations ! Votre demande d’adhésion au Parti de l’Unité Nationale (PUNA) a été approuvée. "
         "Bienvenue au sein du parti.\n\n"
         f"Votre numéro officiel de membre est : {member.member_number}.\n"
@@ -292,7 +327,26 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\n\n"
         "Le Secrétariat national\nPARTI DE L’UNITÉ NATIONALE"
     )
-    subject = "PUNA DIGITAL - Bienvenue, votre adhésion est validée"
+    messages = {
+        "fr": message,
+        "en": (
+            f"Hello {full_name},\n\nYour membership application has been approved.\n"
+            f"Member number: {member.member_number}.\nLogin email: {member.email}\n"
+            f"Set your password using this personal, single-use link (valid for 30 minutes):\n{reset_url}\n"
+            f"Member portal: {login_url}\n\nYour approval document is attached. Never share your password.\n"
+            "National Secretariat — PUNA DIGITAL"
+        ),
+        "ln": (
+            f"Mbote {full_name},\n\nBosengi na yo ya kozala membre endimami.\n"
+            f"Nimero ya membre: {member.member_number}.\nEmail ya kokota: {member.email}\n"
+            f"Tia mot de passe na yo na nzela oyo ya sekele (miniti 30, mbala moko):\n{reset_url}\n"
+            f"Esika ya membre: {login_url}\n\nMokanda ya kondimama ezali na email oyo. Kopesa moto mosusu mot de passe na yo te.\n"
+            "Secrétariat national — PUNA DIGITAL"
+        ),
+    }
+    subjects = {"fr": "Adhésion validée", "en": "Membership approved", "ln": "Bosengi ya kozala membre endimami"}
+    message = "\n\n--------------------\n\n".join(messages[lang] for lang in languages)
+    subject = "PUNA DIGITAL - " + " / ".join(subjects[lang] for lang in languages)
     # Le lien de création du mot de passe est transmis uniquement par e-mail.
     email_result = _send_member_multichannel(
         member, subject, message, channels=("email",),
@@ -304,6 +358,8 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         f"Votre numéro de membre est {member.member_number}. Consultez votre adresse e-mail "
         "pour activer votre espace membre. PUNA DIGITAL."
     )
+    notices = {"fr": generic_notice, "en": "Your PUNA membership application was approved. Check your email to activate your account.", "ln": "Bosengi na yo ya kozala membre ya PUNA endimami. Tala email na yo mpo na kofungola compte."}
+    generic_notice = "\n".join(notices[lang] for lang in languages)
     other_results = _send_member_multichannel(
         member, subject, generic_notice, channels=("sms", "whatsapp"),
     )
@@ -867,7 +923,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/api/assistant", "/api/gestion/", "/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
+    if session.get("admin_authenticated") or session.get("member_account_id") or request.path.startswith(("/api/assistant", "/api/gestion/", "/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
@@ -888,6 +944,7 @@ class MembershipApplication(db.Model):
     consent=db.Column(db.Boolean, nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+    notification_languages=db.Column(db.String(8), default="fr")
     post_nom=db.Column(db.String(120))
     birth_place=db.Column(db.String(160))
     birth_date=db.Column(db.String(20))
@@ -1590,7 +1647,7 @@ Dans ses fonctions de Secrétaire Général Adjoint chargé d’Administration, 
       "current_commune":"VARCHAR(120)", "current_locality":"VARCHAR(160)",
       "origin_province":"VARCHAR(100)", "origin_district":"VARCHAR(120)",
       "origin_territory":"VARCHAR(120)", "origin_commune":"VARCHAR(120)",
-      "origin_locality":"VARCHAR(160)"
+      "origin_locality":"VARCHAR(160)", "notification_languages":"VARCHAR(8) DEFAULT 'fr'"
     }
     with db.engine.begin() as conn:
         for name, kind in additions.items():
@@ -1932,7 +1989,7 @@ def admin_login():
         role_names={"super_admin":"Administrateur général","secretariat":"Secrétariat","organisation":"Responsable de l’organisation","communication":"Responsable de la communication","finances":"Responsable financier","lecture":"Consultation"}
         session["welcome_voice"]={"name":(getattr(db_user,"display_name",None) or username).split()[0],"function":role_names.get(db_user.role,"Membre de l’administration"),"token":secrets.token_urlsafe(10)}
         db_user.last_seen_at = datetime.now(timezone.utc)
-        session.permanent = True
+        _start_authenticated_session()
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
         db.session.commit()
         target = request.form.get("next", "")
@@ -2289,7 +2346,7 @@ def member_login():
             session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti","token":secrets.token_urlsafe(10)}
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
-            session.permanent = True
+            _start_authenticated_session()
             if account.must_change_password:
                 return redirect(url_for("member_change_password"))
             return redirect(url_for("member_portal"))
@@ -3691,6 +3748,34 @@ def public_home():
     return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items,public_gallery_officials=public_gallery_officials,press_items=PUNA_PRESS_ITEMS)
 
 
+@app.route("/representants")
+def public_officials_directory():
+    page = max(1, request.args.get("page", 1, type=int))
+    officials = PartyOfficial.query.filter_by(active=True).order_by(
+        PartyOfficial.full_name.asc(), PartyOfficial.id.asc()
+    ).paginate(page=page, per_page=24, error_out=False)
+    return render_template("public_directory.html", officials=officials)
+
+
+@app.route("/galerie")
+def public_gallery():
+    page = max(1, request.args.get("page", 1, type=int))
+    kind = request.args.get("type", "")
+    album = request.args.get("album", "").strip()[:120]
+    query = _public_media_query()
+    if kind in {"image", "video"}:
+        query = query.filter_by(media_type=kind)
+    else:
+        kind = ""
+    if album:
+        query = query.filter_by(album=album)
+    albums = [row[0] for row in db.session.query(PartyMedia.album).filter_by(
+        is_public=True, is_archived=False
+    ).distinct().order_by(PartyMedia.album).all() if row[0]]
+    items = query.paginate(page=page, per_page=24, error_out=False)
+    return render_template("public_gallery.html", items=items, kind=kind, album=album, albums=albums)
+
+
 @app.route("/representants/fiche/<int:official_id>")
 def public_official_detail(official_id):
     official=db.session.get(PartyOfficial,official_id) or abort(404)
@@ -3844,10 +3929,14 @@ def _membership_submission(local_mode=False):
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","residence_country","residence_region","residence_city","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
+        selected_languages = list(dict.fromkeys(request.form.getlist("notification_languages")))
+        data["notification_languages"] = [lang for lang in selected_languages if lang in SUPPORTED_LANGUAGES][:2] or ["fr"]
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
+        if len(selected_languages) > 2 or any(lang not in SUPPORTED_LANGUAGES for lang in selected_languages):
+            errors.append("Sélectionnez une ou deux langues de notification valides.")
         if request.form.get("website_url","").strip():
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot Google sera ajouté après l’acquisition du nom de domaine.
@@ -3980,6 +4069,7 @@ def _membership_submission(local_mode=False):
         application=MembershipApplication(
             reference=ref,first_name=data["first_name"],last_name=data["last_name"],
             email=data["email"] or "",phone=data["phone"],
+            notification_languages=",".join(data["notification_languages"]),
             province=data["province"] if is_drc else "Diaspora",
             city=(data["commune"] or data["territory"] or data["capital"]) if is_drc else data["residence_city"],
             residence_country=data["residence_country"],

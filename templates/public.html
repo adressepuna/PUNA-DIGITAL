@@ -22,7 +22,7 @@
    <div class="home-showcase-shade"><div class="home-showcase-copy"><h1>{{ tr('Ensemble, au service de la Nation.') }}</h1><p>{{ tr('Parti de l’Unité Nationale · RDC. Une vision commune pour l’unité, la paix et le développement.') }}</p><a class="home-showcase-button" href="#parti">{{ tr('Découvrir le PUNA') }} <span aria-hidden="true">→</span></a></div></div>
   </article>
   {% set default_index = namespace(value=1) %}
-  {% for p in public_representatives %}
+  {% for p in public_representatives[:2] %}
    {% if p.portrait_data or p.portrait_url %}
    <article class="home-showcase-slide" data-home-slide="{{ default_index.value }}">
     {% if p.portrait_data %}<img class="home-showcase-image" src="{{ url_for('official_portrait', official_id=p.id) }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% else %}<img class="home-showcase-image" src="{{ p.portrait_url }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% endif %}
@@ -45,11 +45,11 @@
 </section>
 <section class="edition" id="representants"><small>{{ tr('RESPONSABILITÉS & REPRÉSENTATION') }}</small><h2>{{ tr('Les représentants du PUNA') }}</h2>
 <div class="portraits">
-{% for p in public_representatives if p.portrait_data or p.portrait_url %}
+{% for p in public_representatives[:2] if p.portrait_data or p.portrait_url %}
 <a class="portrait" href="{{ url_for('public_official_detail', official_id=p.id) }}">
 <div class="portrait-frame"><img loading="lazy" src="{{ url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url }}" alt="Portrait de {{ p.full_name }}"></div>
 <div class="portrait-caption"><strong>{{ p.full_name }}</strong><span>{{ p.title }}</span><b>Lire la biographie ↗</b></div></a>
-{% endfor %}</div></section>
+{% endfor %}</div><a class="archive-link" href="{{ url_for('public_officials_directory') }}">Voir tous les représentants →</a></section>
 <section class="edition" id="actualites">
 <small>{{ tr('VIE DU PARTI') }}</small><h2>{{ tr('Actualités') }}</h2>
 {% if published_news %}<div class="stories">
@@ -63,17 +63,15 @@
 <a class="story" href="{{ item.url }}" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="{{ item.image }}" alt="{{ item.title }}">
 <div><small>{{ item.source }} · {{ item.date }}</small><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><b>Lire sur {{ item.source }} ↗</b></div></a>
 {% endfor %}</div></section>
-{% if public_media_items %}
 <section class="edition" id="medias"><small>{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</small><h2>{{ tr('Le PUNA en images') }}</h2>
 <div class="stories">
-{% for m in public_media_items %}
+{% for m in public_media_items[:6] %}
 <article class="story">
 {% if m.media_type=='video' %}
 <video controls muted playsinline preload="none" {% if m.thumbnail_data %}poster="{{ url_for('public_media_thumbnail',media_id=m.id) }}"{% endif %} src="{{ url_for('public_media_file',media_id=m.id) }}"></video>
 {% else %}<a href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ url_for('public_media_thumbnail' if m.thumbnail_data else 'public_media_file',media_id=m.id) }}" alt="{{ m.title }}"></a>{% endif %}
 <div><small>{{ m.album }}</small><h3>{{ m.title }}</h3>{% if m.description %}<p>{{ m.description }}</p>{% endif %}</div>
-</article>{% endfor %}</div></section>
-{% endif %}
+</article>{% else %}<p>Aucun média publié pour le moment.</p>{% endfor %}</div><a class="archive-link" href="{{ url_for('public_gallery') }}">Voir toute la galerie →</a></section>
 {% if public_documents %}<section class="public-section" id="documents"><div class="section-kicker">{{ tr('RESSOURCES INSTITUTIONNELLES') }}</div><div class="section-title-row"><h2>{{ tr('Comprendre le PUNA') }}</h2></div><div class="public-doc-grid">{% for d in public_documents %}<article class="public-doc-card"><span class="public-meta">{{ d.category }}</span><h3>{{ d.title }}</h3><p>{{ d.description or 'Document institutionnel du PUNA.' }}</p><a href="{{ url_for('download_public_document',document_id=d.id) }}">Consulter le document ↗</a></article>{% endfor %}</div></section>{% endif %}
 <section class="edition" id="agenda"><small>{{ tr('AGENDA INSTITUTIONNEL') }}</small>
 {% for e in upcoming_events %}<p><a href="{{ url_for('public_event_detail',event_id=e.id) }}">{{ e.starts_at.strftime('%d/%m/%Y · %H:%M') }} · {{ e.title }}</a></p>{% endfor %}
