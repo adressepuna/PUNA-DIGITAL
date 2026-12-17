@@ -4277,7 +4277,7 @@ def manage_media():
                     raise ValueError("Une vidéo ne peut pas dépasser 50 Mo.")
                 if mimetype=="video/mp4" and b"ftyp" not in file_data[:32]:
                     raise ValueError("Le fichier ne semble pas être une vidéo MP4 valide.")
-                if mimetype=="video/webm" and not file_data.startswith(b"\\x1aE\\xdf\\xa3"):
+                if mimetype=="video/webm" and not file_data.startswith(b"\x1aE\xdf\xa3"):
                     raise ValueError("Le fichier ne semble pas être une vidéo WEBM valide.")
                 thumbnail=_media_thumbnail_bytes(request.files.get("thumbnail"))
                 media_type="video"
