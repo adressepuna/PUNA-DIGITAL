@@ -61,6 +61,9 @@
   document.addEventListener("submit", event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.target === "_blank") return;
+    // Les formulaires envoyés en AJAX (notamment l'assistant) ne changent pas de page.
+    // Ne jamais afficher le préchargeur global pour eux : leur réponse est rendue dans le panneau.
+    if (form.id === "punaAssistForm" || form.dataset.noLoader === "true" || form.hasAttribute("data-ajax")) return;
     show("Traitement de votre demande…");
   }, true);
 
