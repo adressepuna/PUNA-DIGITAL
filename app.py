@@ -1273,8 +1273,62 @@ ADMIN_ROLES={
  "lecture":"Consultation seule"
 }
 
+ADMIN_PERMISSION_MODULES={
+ "structures":"Structures", "members":"Membres et adhésions", "officials":"Responsables",
+ "activities":"Activités", "news":"Actualités", "documents":"Documents",
+ "finances":"Finances", "communications":"Communication et diffusion",
+ "publications":"Publications membres", "settings":"Paramètres", "administration":"Administration"
+}
+ADMIN_PERMISSION_ACTIONS={
+ "read":"Consulter", "create":"Créer", "update":"Modifier", "validate":"Valider",
+ "publish":"Publier", "archive":"Archiver", "delete":"Supprimer", "manage":"Gérer"
+}
+LEGACY_ROLE_MODULES={
+ "secretariat":{"structures","members","officials","activities","news","documents","publications","communications"},
+ "organisation":{"structures","members","officials","activities"},
+ "communication":{"news","documents","activities","communications","publications"},
+ "finances":{"finances"},
+ "lecture":{"structures","members","officials","activities","news","documents","finances","communications","publications"}
+}
+ROLE_SEED={
+ "super_admin":("Administrateur général","Accès intégral au système.",set()),
+ "secretariat":("Secrétariat général","Gestion administrative et suivi des adhésions.",LEGACY_ROLE_MODULES["secretariat"]),
+ "organisation":("Organisation & structures","Gestion des structures et responsables.",LEGACY_ROLE_MODULES["organisation"]),
+ "communication":("Communication","Gestion des publications, actualités et diffusions.",LEGACY_ROLE_MODULES["communication"]),
+ "finances":("Finances","Gestion des cotisations et opérations financières.",LEGACY_ROLE_MODULES["finances"]),
+ "lecture":("Consultation seule","Accès en lecture seule aux modules autorisés.",LEGACY_ROLE_MODULES["lecture"]),
+ "presidence_nationale":("Présidence nationale","Supervision institutionnelle et consultation des rapports.",{"structures","members","officials","activities","news","documents","finances","communications","publications"}),
+ "secretaire_permanent":("Secrétaire permanent","Gestion des fiches, adhésions et suivi administratif.",{"members","officials","structures","activities","documents"}),
+ "intendance":("Intendance","Gestion du patrimoine, du mobilier et des équipements, sans accès financier.",set()),
+ "informaticien":("Informaticien","Assistance technique et administration des accès autorisés.",{"administration","settings"})
+}
 with app.app_context():
     db.create_all()
+    # Initialisation additive des permissions : aucun compte ou rôle historique n'est supprimé.
+    for module_code,module_label in ADMIN_PERMISSION_MODULES.items():
+        for action_code,action_label in ADMIN_PERMISSION_ACTIONS.items():
+            permission_code=f"{module_code}.{action_code}"
+            if not AdminPermission.query.filter_by(code=permission_code).first():
+                db.session.add(AdminPermission(code=permission_code,module=module_code,action=action_code,label=f"{action_label} — {module_label}"))
+    db.session.flush()
+    for role_slug,(role_name,role_description,role_modules) in ROLE_SEED.items():
+        role_record=AdminRole.query.filter_by(slug=role_slug).first()
+        if role_record is None:
+            role_record=AdminRole(slug=role_slug,name=role_name,description=role_description,is_system=(role_slug in ADMIN_ROLES))
+            db.session.add(role_record); db.session.flush()
+        if role_slug!="super_admin":
+            for permission in AdminPermission.query.filter(AdminPermission.module.in_(role_modules)).all():
+                if role_slug=="lecture" and permission.action!="read":
+                    continue
+                exists=AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first()
+                if not exists:
+                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+    db.session.flush()
+    for existing_user in AdminUser.query.all():
+        legacy_role=AdminRole.query.filter_by(slug=existing_user.role).first()
+        if legacy_role and not AdminUserRole.query.filter_by(user_id=existing_user.id,role_id=legacy_role.id).first():
+            db.session.add(AdminUserRole(user_id=existing_user.id,role_id=legacy_role.id,assigned_by="migration"))
+    db.session.commit()
     # Migration unique : réinitialiser une seule fois les mots de passe des membres déjà validés.
     with db.engine.begin() as conn:
         conn.execute(text("CREATE TABLE IF NOT EXISTS app_migration (key VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
