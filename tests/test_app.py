@@ -802,7 +802,7 @@ def test_language_switch_persists_and_translates_public_navigation():
     page = client.get("/")
     assert page.status_code == 200
     assert b'<html lang="en">' in page.data
-    assert b">The party</a>" in page.data
+    assert b">The party</summary>" in page.data
     assert b">Membership</a>" in page.data
 
 
