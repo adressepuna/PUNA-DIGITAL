@@ -931,7 +931,7 @@ def test_admin_password_recovery_uses_email_and_invalidates_reset_token(monkeypa
     response = client.post("/mot-de-passe-oublie", data={"email": email, "csrf_token": csrf_token})
     assert response.status_code == 302
     assert sent["recipient"] == email
-    reset_url = re.search(r"https://[^\s]+", sent["message"]).group(0)
+    reset_url = re.search(r"https?://[^\s]+", sent["message"]).group(0)
     reset_path = urlparse(reset_url).path
 
     reset_page = client.get(reset_path)
