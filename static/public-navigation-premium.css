@@ -63,3 +63,14 @@
 @media(max-width:1000px){
  .public-nav .public-mobile-login{display:flex!important;align-items:center!important;min-height:52px!important;margin:12px 0 4px!important;padding:14px 13px!important;border:1px solid rgba(255,225,112,.55)!important;border-radius:10px!important;background:rgba(255,222,91,.12)!important;color:#ffe45b!important;font-weight:800!important}
 }
+
+/* Hotfix mobile: masquer uniquement le bouton Connexion hors du hamburger */
+@media screen and (max-width:1000px){
+ html body.public-body .public-header > a.header-admin-login{
+  display:none!important;visibility:hidden!important;opacity:0!important;
+  position:absolute!important;left:-10000px!important;top:auto!important;
+  width:1px!important;height:1px!important;min-height:0!important;
+  margin:0!important;padding:0!important;border:0!important;
+  overflow:hidden!important;pointer-events:none!important;
+ }
+}
