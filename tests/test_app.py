@@ -705,7 +705,7 @@ def test_local_membership_uses_full_electronic_form_and_persists_photo_signature
     response=client.post("/membres/adhesion-locale",data={
         "csrf_token":token,"last_name":"TestLocal","post_nom":"PUNA",
         "first_name":"Adhesion","birth_place":"Kinshasa","birth_date":"1998-04-12",
-        "nationality":"Congolaise","civil_status":"Célibataire","province":"Kinshasa",
+        "nationality":"Congolaise","civil_status":"Célibataire","residence_country":"République démocratique du Congo","province":"Kinshasa",
         "capital":"Kinshasa","district":"Mont-Amba","commune":"Limete",
         "physical_address":"7ème rue","phone":phone,"email":"",
         "federation":"Fédération Kinshasa","origin_province":"Kinshasa","origin_district":"Mont-Amba","origin_commune":"Limete","category":"effectif",
