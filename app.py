@@ -701,7 +701,13 @@ UI_TRANSLATIONS["ln"].update({
 
 def translate_ui(message):
     language = session.get("language", "fr")
-    return UI_TRANSLATIONS.get(language, {}).get((message or "").strip(), (message or "").strip())
+    source = (message or "").strip()
+    translations = UI_TRANSLATIONS.get(language, {})
+    translated = translations.get(source)
+    if translated is None:
+        normalized = source.casefold()
+        translated = next((value for key, value in translations.items() if key.casefold() == normalized), source)
+    return translated
 
 @app.route("/lang/<language>")
 def set_language(language):
