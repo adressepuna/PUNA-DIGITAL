@@ -1381,6 +1381,32 @@ ROLE_SEED={
 }
 with app.app_context():
     db.create_all()
+    # Fiche institutionnelle initiale de Beni Kisita Bernard.
+    # Mise à jour idempotente : conserve un portrait déjà téléversé et évite les doublons.
+    beni_name="Beni Kisita Bernard"
+    beni=PartyOfficial.query.filter(
+        db.func.lower(db.func.trim(PartyOfficial.full_name))==beni_name.lower()
+    ).order_by(PartyOfficial.id.asc()).first()
+    beni_bio="""Beni Kisita Bernard est un cadre du Parti de l’Unité Nationale (PUNA), engagé dans la vie politique congolaise depuis 2011. Selon son curriculum vitae, il a exercé les fonctions de Secrétaire National Adjoint chargé des questions économiques du PUNA de 2018 à 2021, puis celles de Secrétaire Général Adjoint et de membre du Bureau politique des Forces politiques alliées à l’UDPS/Tshisekedi à partir de 2021. Il exerce actuellement, selon les informations communiquées par le parti, les fonctions de Secrétaire Général Adjoint chargé d’Administration.
+
+Titulaire d’une licence en Économie publique de l’Université pédagogique nationale (UPN), obtenue en 2017, il dispose également de formations spécialisées en import-export, en contrôle des marchés publics et en partenariat public-privé.
+
+Son parcours professionnel mentionne une expérience au Ministère du Budget/DGCMP comme expert en contrôle des marchés publics depuis 2022, une fonction de chargé d’études au Cabinet du Ministère du Budget de 2021 à 2026, ainsi qu’une expérience d’administrateur Import/Export chez Orange RDC et Huawei RDC de 2017 à 2021. Il a auparavant exercé comme secrétaire administratif au Cabinet du premier AGR. Katuala Kabakashala de 2014 à 2016.
+
+Son CV mentionne également sa candidature aux élections provinciales de 2023 dans la circonscription de Ngaliema, avec 2 612 voix déclarées.
+
+Ses domaines de formation et de connaissance comprennent la bureautique, le système comptable AGILITY et le logiciel de gestion des stocks MYPIOS. Il parle français et lingala, avec des connaissances partielles en anglais et en kikongo.
+
+Dans ses fonctions de Secrétaire Général Adjoint chargé d’Administration, il participe à la coordination administrative, au suivi du fonctionnement des structures et à l’organisation interne du Parti de l’Unité Nationale."""
+    if beni is None:
+        beni=PartyOfficial(full_name=beni_name,title="Secrétaire Général Adjoint chargé d’Administration",biography=beni_bio,active=True)
+        db.session.add(beni)
+    else:
+        beni.title="Secrétaire Général Adjoint chargé d’Administration"
+        if not beni.biography or len(beni.biography)<300:
+            beni.biography=beni_bio
+        beni.active=True
+    db.session.commit()
     # Migration additive des champs de résidence internationale (aucune donnée historique supprimée).
     membership_columns={column["name"] for column in inspect(db.engine).get_columns("membership_application")}
     for column_name,column_type in (("residence_country","VARCHAR(100) DEFAULT 'République démocratique du Congo'"),("residence_region","VARCHAR(120)"),("residence_city","VARCHAR(120)")):
