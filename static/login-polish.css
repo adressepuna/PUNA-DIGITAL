@@ -1,0 +1,29 @@
+@media screen and (max-width:1000px){
+ html body.public-body header.public-header>a.header-admin-login,
+ html body.public-body .public-header .header-admin-login{
+  display:none!important;visibility:hidden!important;opacity:0!important;
+  width:0!important;min-width:0!important;max-width:0!important;
+  height:0!important;min-height:0!important;padding:0!important;margin:0!important;
+  flex:0 0 0!important;overflow:hidden!important;pointer-events:none!important;
+ }
+}
+html body.login-page .login-form .login-input-wrap{
+ box-sizing:border-box!important;border:1px solid #dce3ee!important;
+ border-radius:12px!important;background:#fbfcfe!important;box-shadow:none!important;outline:0!important;
+}
+html body.login-page .login-form .login-input-wrap:focus-within{
+ border-color:#3157a8!important;background:#fff!important;
+ box-shadow:0 0 0 3px rgba(49,87,168,.09)!important;outline:0!important;
+}
+html body.login-page .login-form .login-input-wrap input,
+html body.login-page .login-form .login-input-wrap input:focus,
+html body.login-page .login-form .login-input-wrap input:focus-visible{
+ display:block!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;
+ min-height:0!important;height:auto!important;flex:1 1 auto!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:0!important;outline:0!important;outline-offset:0!important;
+ box-shadow:none!important;background:transparent!important;-webkit-appearance:none!important;appearance:none!important;
+}
+html body.login-page .login-form .login-input-wrap:focus-within input{border:0!important;outline:0!important;box-shadow:none!important}
+html body.login-page .login-form .login-input-wrap .password-toggle{
+ flex:0 0 auto!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;
+}
