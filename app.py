@@ -490,6 +490,8 @@ UI_TRANSLATIONS["ln"].update({
 
 
 UI_TRANSLATIONS["en"].update({
+"Le Parti":"The party",
+"ESPACE VIDÉO OFFICIEL":"OFFICIAL VIDEO AREA",
 "Ce compte administrateur est désactivé. Contactez le responsable technique.":"This administrator account is disabled. Contact technical support.",
 "Aucun compte administrateur n’est configuré. Contactez le responsable technique.":"No administrator account is configured. Contact technical support.",
 "Identifiants incorrects. Veuillez réessayer.":"Incorrect credentials. Please try again.",
