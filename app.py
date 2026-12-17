@@ -28,7 +28,7 @@ if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("
 app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=12*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=55*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -1091,6 +1091,70 @@ class AdminUser(db.Model):
     phone=db.Column(db.String(40))
     last_seen_at=db.Column(db.DateTime(timezone=True),nullable=True)
 
+class AdminRole(db.Model):
+    __tablename__="admin_role"
+    id=db.Column(db.Integer,primary_key=True)
+    slug=db.Column(db.String(60),unique=True,nullable=False,index=True)
+    name=db.Column(db.String(120),nullable=False)
+    description=db.Column(db.String(500),nullable=False,default="")
+    is_system=db.Column(db.Boolean,nullable=False,default=False)
+    active=db.Column(db.Boolean,nullable=False,default=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
+class AdminPermission(db.Model):
+    __tablename__="admin_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    code=db.Column(db.String(100),unique=True,nullable=False,index=True)
+    module=db.Column(db.String(60),nullable=False,index=True)
+    action=db.Column(db.String(30),nullable=False)
+    label=db.Column(db.String(140),nullable=False)
+
+
+class AdminRolePermission(db.Model):
+    __tablename__="admin_role_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    role_id=db.Column(db.Integer,db.ForeignKey("admin_role.id",ondelete="CASCADE"),nullable=False,index=True)
+    permission_id=db.Column(db.Integer,db.ForeignKey("admin_permission.id",ondelete="CASCADE"),nullable=False,index=True)
+    __table_args__=(UniqueConstraint("role_id","permission_id",name="uq_admin_role_permission"),)
+
+
+class AdminUserRole(db.Model):
+    __tablename__="admin_user_role"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,index=True)
+    role_id=db.Column(db.Integer,db.ForeignKey("admin_role.id",ondelete="CASCADE"),nullable=False,index=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    __table_args__=(UniqueConstraint("user_id","role_id",name="uq_admin_user_role"),)
+
+
+class AdminUserPermission(db.Model):
+    __tablename__="admin_user_permission"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,index=True)
+    permission_id=db.Column(db.Integer,db.ForeignKey("admin_permission.id",ondelete="CASCADE"),nullable=False,index=True)
+    allowed=db.Column(db.Boolean,nullable=False,default=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    __table_args__=(UniqueConstraint("user_id","permission_id",name="uq_admin_user_permission"),)
+
+
+
+
+class AdminUserScope(db.Model):
+    """Périmètre territorial unique attribué à un compte d'administration."""
+    __tablename__="admin_user_scope"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,unique=True,index=True)
+    scope_type=db.Column(db.String(20),nullable=False,default="national")
+    province=db.Column(db.String(100),nullable=True,index=True)
+    unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id",ondelete="SET NULL"),nullable=True,index=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    unit=db.relationship("OrganizationalUnit")
+
+
 class OrganizationalUnit(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     name=db.Column(db.String(160),nullable=False)
@@ -1152,6 +1216,59 @@ class PartyDocument(db.Model):
     file_data=db.Column(db.LargeBinary,nullable=False)
     is_public=db.Column(db.Boolean,nullable=False,default=False)
     uploaded_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+class PartyMedia(db.Model):
+    __tablename__="party_media"
+    id=db.Column(db.Integer,primary_key=True)
+    title=db.Column(db.String(180),nullable=False)
+    description=db.Column(db.String(800),nullable=False,default="")
+    album=db.Column(db.String(120),nullable=False,default="Galerie officielle",index=True)
+    media_type=db.Column(db.String(12),nullable=False,index=True)
+    filename=db.Column(db.String(255),nullable=False)
+    mimetype=db.Column(db.String(100),nullable=False)
+    file_data=db.Column(db.LargeBinary,nullable=False)
+    thumbnail_data=db.Column(db.LargeBinary)
+    thumbnail_mimetype=db.Column(db.String(80))
+    is_public=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    is_archived=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    uploaded_by=db.Column(db.String(80),nullable=False,default="administrateur")
+    uploaded_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    published_at=db.Column(db.DateTime(timezone=True))
+
+
+class InventoryItem(db.Model):
+    __tablename__="inventory_item"
+    id=db.Column(db.Integer,primary_key=True)
+    asset_code=db.Column(db.String(40),unique=True,nullable=False,index=True)
+    name=db.Column(db.String(180),nullable=False)
+    category=db.Column(db.String(80),nullable=False)
+    quantity=db.Column(db.Integer,nullable=False,default=1)
+    condition=db.Column(db.String(30),nullable=False,default="bon")
+    location=db.Column(db.String(180),nullable=False)
+    province=db.Column(db.String(100),nullable=False,default="")
+    unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id"),nullable=True,index=True)
+    custodian=db.Column(db.String(140),nullable=False,default="")
+    acquired_on=db.Column(db.String(20))
+    notes=db.Column(db.String(800),nullable=False,default="")
+    is_archived=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    created_by=db.Column(db.String(80),nullable=False,default="administrateur")
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    updated_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
+
+class InventoryMovement(db.Model):
+    __tablename__="inventory_movement"
+    id=db.Column(db.Integer,primary_key=True)
+    item_id=db.Column(db.Integer,db.ForeignKey("inventory_item.id",ondelete="CASCADE"),nullable=False,index=True)
+    movement_type=db.Column(db.String(30),nullable=False)
+    quantity=db.Column(db.Integer,nullable=False,default=1)
+    from_location=db.Column(db.String(180),nullable=False,default="")
+    to_location=db.Column(db.String(180),nullable=False,default="")
+    responsible=db.Column(db.String(140),nullable=False,default="")
+    note=db.Column(db.String(500),nullable=False,default="")
+    created_by=db.Column(db.String(80),nullable=False)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+
 
 class FinanceEntry(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -1224,8 +1341,86 @@ ADMIN_ROLES={
  "lecture":"Consultation seule"
 }
 
+ADMIN_PERMISSION_MODULES={
+ "structures":"Structures", "members":"Membres et adhésions", "officials":"Responsables",
+ "activities":"Activités", "news":"Actualités", "documents":"Documents",
+ "finances":"Finances", "communications":"Communication et diffusion",
+ "publications":"Publications membres", "media":"Galerie photos et vidéos", "inventory":"Patrimoine et inventaire", "settings":"Paramètres", "administration":"Administration"
+}
+ADMIN_PERMISSION_ACTIONS={
+ "read":"Consulter", "create":"Créer", "update":"Modifier", "validate":"Valider",
+ "publish":"Publier", "archive":"Archiver", "delete":"Supprimer", "manage":"Gérer"
+}
+LEGACY_ROLE_MODULES={
+ "secretariat":{"structures","members","officials","activities","news","documents","publications","communications"},
+ "organisation":{"structures","members","officials","activities"},
+ "communication":{"news","documents","activities","communications","publications"},
+ "finances":{"finances"},
+ "lecture":{"structures","members","officials","activities","news","documents","finances","communications","publications"}
+}
+ROLE_SEED={
+ "super_admin":("Administrateur général","Accès intégral au système.",set()),
+ "secretariat":("Secrétariat général","Gestion administrative et suivi des adhésions.",LEGACY_ROLE_MODULES["secretariat"]),
+ "organisation":("Organisation & structures","Gestion des structures et responsables.",LEGACY_ROLE_MODULES["organisation"]),
+ "communication":("Communication","Gestion des publications, actualités et diffusions.",LEGACY_ROLE_MODULES["communication"]),
+ "finances":("Finances","Gestion des cotisations et opérations financières.",LEGACY_ROLE_MODULES["finances"]),
+ "lecture":("Consultation seule","Accès en lecture seule aux modules autorisés.",LEGACY_ROLE_MODULES["lecture"]),
+ "presidence_nationale":("Présidence nationale","Supervision institutionnelle et consultation des rapports.",{"structures","members","officials","activities","news","documents","finances","communications","publications"}),
+ "secretaire_permanent":("Secrétaire permanent","Gestion des fiches, adhésions et suivi administratif.",{"members","officials","structures","activities","documents"}),
+ "intendance":("Intendance","Gestion du patrimoine, du mobilier et des équipements, sans accès financier.",set()),
+ "informaticien":("Informaticien","Assistance technique et administration des accès autorisés.",{"administration","settings"})
+}
 with app.app_context():
     db.create_all()
+    # Initialisation additive des permissions : aucun compte ou rôle historique n'est supprimé.
+    for module_code,module_label in ADMIN_PERMISSION_MODULES.items():
+        for action_code,action_label in ADMIN_PERMISSION_ACTIONS.items():
+            permission_code=f"{module_code}.{action_code}"
+            if not AdminPermission.query.filter_by(code=permission_code).first():
+                db.session.add(AdminPermission(code=permission_code,module=module_code,action=action_code,label=f"{action_label} — {module_label}"))
+    db.session.flush()
+    for role_slug,(role_name,role_description,role_modules) in ROLE_SEED.items():
+        role_record=AdminRole.query.filter_by(slug=role_slug).first()
+        is_new_role=role_record is None
+        if is_new_role:
+            role_record=AdminRole(slug=role_slug,name=role_name,description=role_description,is_system=(role_slug in ADMIN_ROLES))
+            db.session.add(role_record); db.session.flush()
+        # Les permissions initiales ne sont créées qu'une seule fois : les choix de l'administrateur ne sont jamais réécrasés au redémarrage.
+        if is_new_role and role_slug!="super_admin":
+            for permission in AdminPermission.query.filter(AdminPermission.module.in_(role_modules)).all():
+                if role_slug=="lecture" and permission.action!="read":
+                    continue
+                if role_slug=="presidence_nationale" and permission.action!="read":
+                    continue
+                if role_slug=="informaticien" and permission.action not in {"read","update"}:
+                    continue
+                db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+    db.session.flush()
+    media_seed=ApplicationSetting.query.filter_by(key="rbac_media_permissions_seed_20261217").first()
+    if not media_seed:
+        for role_slug,actions in {"communication":set(ADMIN_PERMISSION_ACTIONS),"secretariat":{"read"},"lecture":{"read"}}.items():
+            role_record=AdminRole.query.filter_by(slug=role_slug).first()
+            if not role_record: continue
+            for action in actions:
+                permission=AdminPermission.query.filter_by(code=f"media.{action}").first()
+                if permission and not AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first():
+                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+        db.session.add(ApplicationSetting(key="rbac_media_permissions_seed_20261217",value="done"))
+    inventory_seed=ApplicationSetting.query.filter_by(key="rbac_inventory_permissions_seed_20261217").first()
+    if not inventory_seed:
+        for role_slug,actions in {"intendance":set(ADMIN_PERMISSION_ACTIONS),"presidence_nationale":{"read"},"secretariat":{"read"}}.items():
+            role_record=AdminRole.query.filter_by(slug=role_slug).first()
+            if not role_record: continue
+            for action in actions:
+                permission=AdminPermission.query.filter_by(code=f"inventory.{action}").first()
+                if permission and not AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first():
+                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+        db.session.add(ApplicationSetting(key="rbac_inventory_permissions_seed_20261217",value="done"))
+    for existing_user in AdminUser.query.all():
+        legacy_role=AdminRole.query.filter_by(slug=existing_user.role).first()
+        if legacy_role and not AdminUserRole.query.filter_by(user_id=existing_user.id,role_id=legacy_role.id).first():
+            db.session.add(AdminUserRole(user_id=existing_user.id,role_id=legacy_role.id,assigned_by="migration"))
+    db.session.commit()
     # Migration unique : réinitialiser une seule fois les mots de passe des membres déjà validés.
     with db.engine.begin() as conn:
         conn.execute(text("CREATE TABLE IF NOT EXISTS app_migration (key VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
@@ -1322,13 +1517,215 @@ def admin_required(view):
         return view(*args, **kwargs)
     return wrapped
 
+def _admin_is_superuser():
+    if session.get("admin_role")=="super_admin":
+        return True
+    user_id=session.get("admin_user_id")
+    if not user_id:
+        return False
+    return (db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+        .filter(AdminUserRole.user_id==user_id,AdminRole.slug=="super_admin",AdminRole.active.is_(True)).first() is not None)
+
+
+
+
+def _admin_scope_record(user_id=None):
+    if user_id is None:
+        user_id=session.get("admin_user_id")
+    return AdminUserScope.query.filter_by(user_id=user_id).first() if user_id else None
+
+
+def _admin_scope_unit_ids(scope):
+    """Retourne l'unité affectée et tous ses descendants, sans dépendre d'un CTE propre au SGBD."""
+    if not scope or scope.scope_type!="unit" or not scope.unit_id:
+        return set()
+    rows=OrganizationalUnit.query.with_entities(OrganizationalUnit.id,OrganizationalUnit.parent_id).all()
+    children={}
+    for unit_id,parent_id in rows:
+        children.setdefault(parent_id,set()).add(unit_id)
+    result={scope.unit_id}
+    pending=[scope.unit_id]
+    while pending:
+        current=pending.pop()
+        for child_id in children.get(current,set()):
+            if child_id not in result:
+                result.add(child_id); pending.append(child_id)
+    return result
+
+
+def _admin_scope_allows_province(province, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        return bool(province and (province or "").strip().casefold()==(scope.province or "").strip().casefold())
+    if scope.scope_type=="unit":
+        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+        return bool(unit and province and (province or "").strip().casefold()==(unit.province or "").strip().casefold())
+    return False
+
+
+def _admin_scope_allows_unit(unit_id, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        return bool(unit and (unit.province or "").strip().casefold()==(scope.province or "").strip().casefold())
+    return bool(unit_id and unit_id in _admin_scope_unit_ids(scope)) if scope.scope_type=="unit" else False
+
+
+def _admin_scope_allows_member(member, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        return _admin_scope_allows_province(member.province,user_id)
+    if scope.scope_type=="unit":
+        unit_ids=_admin_scope_unit_ids(scope)
+        if not unit_ids: return False
+        allowed_units=OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(unit_ids)).all()
+        province_names={(u.province or "").strip().casefold() for u in allowed_units}
+        unit_names={(u.name or "").strip().casefold() for u in allowed_units}
+        # Le membre doit être explicitement rattaché à l'unité affectée ou à l'un de ses descendants.
+        return bool((member.province or "").strip().casefold() in province_names
+            and (member.federation or "").strip().casefold() in unit_names)
+    return False
+
+
+def _admin_scope_member_query(query=None):
+    scope=_admin_scope_record()
+    if query is None: query=MembershipApplication.query
+    if _admin_is_superuser() or not scope or scope.scope_type=="national": return query
+    if scope.scope_type=="province":
+        return query.filter(db.func.lower(MembershipApplication.province)==(scope.province or "").strip().lower())
+    if scope.scope_type=="unit":
+        allowed_units=OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(_admin_scope_unit_ids(scope))).all()
+        if not allowed_units: return query.filter(db.false())
+        provinces={ (u.province or "").strip().lower() for u in allowed_units }
+        names={ (u.name or "").strip().lower() for u in allowed_units }
+        return query.filter(db.func.lower(MembershipApplication.province).in_(provinces),
+            db.func.lower(MembershipApplication.federation).in_(names))
+    return query.filter(db.false())
+
+
+def _admin_permission_codes(user_id):
+    if not user_id:
+        legacy=session.get("admin_role","")
+        if legacy=="super_admin":
+            return {"*"}
+        role=AdminRole.query.filter_by(slug=legacy,active=True).first()
+        if not role:
+            return set()
+        return {row.code for row in db.session.query(AdminPermission.code)
+            .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+            .filter(AdminRolePermission.role_id==role.id).all()}
+    assigned=(db.session.query(AdminPermission.code)
+        .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+        .join(AdminUserRole,AdminUserRole.role_id==AdminRolePermission.role_id)
+        .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+        .filter(AdminUserRole.user_id==user_id,AdminRole.active.is_(True)).all())
+    codes={row[0] for row in assigned}
+    # Compatibilité des comptes créés par d'anciens flux ou scripts : le rôle principal reste une source d'accès tant qu'aucun rôle multiple n'a été attribué.
+    if not AdminUserRole.query.filter_by(user_id=user_id).first():
+        account=db.session.get(AdminUser,user_id)
+        primary_role=AdminRole.query.filter_by(slug=account.role,active=True).first() if account else None
+        if primary_role:
+            codes.update(row[0] for row in db.session.query(AdminPermission.code)
+                .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+                .filter(AdminRolePermission.role_id==primary_role.id).all())
+    overrides=(db.session.query(AdminPermission.code,AdminUserPermission.allowed)
+        .join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id)
+        .filter(AdminUserPermission.user_id==user_id).all())
+    for code,allowed in overrides:
+        if allowed:
+            codes.add(code)
+        else:
+            codes.discard(code)
+    # Verrou absolu : aucune permission financière ne s'applique à un compte qui porte la fonction Intendance.
+    is_intendant=db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id).filter(
+        AdminUserRole.user_id==user_id,AdminRole.slug=="intendance",AdminRole.active.is_(True)).first()
+    if is_intendant:
+        codes={code for code in codes if not code.startswith("finances.")}
+    return codes
+
+
+def _admin_has_permission(code):
+    if _admin_is_superuser():
+        return True
+    return code in _admin_permission_codes(session.get("admin_user_id"))
+
+
+@app.context_processor
+def inject_admin_permission_helper():
+    return {"admin_can":_admin_has_permission}
+
+
+def _permission_module_for_endpoint(endpoint):
+    mapping={
+      "member_permissions_admin":"members","manage_member_publications":"publications",
+      "manage_contributions":"finances","record_local_contribution":"finances",
+      "contribution_receipt":"finances","finance_entry_receipt":"finances",
+      "manage_home_carousel":"settings","manage_notification_settings":"settings",
+      "manage_brand_identity":"settings","manage_tariffs":"finances",
+      "manage_media":"media","update_media":"media","toggle_media_publication":"media","archive_media":"media",
+      "manage_inventory":"inventory","update_inventory_item":"inventory","inventory_movement":"inventory","archive_inventory_item":"inventory",
+      "manage_broadcasts":"communications","broadcast_detail":"communications",
+      "broadcast_send":"communications","manage_email_campaigns":"communications",
+      "email_campaign_detail":"communications","email_campaign_test":"communications",
+      "email_campaign_send":"communications","manage_member_cards":"members",
+      "issue_member_card":"members","carte_membre":"members","carte_membre_qr":"members",
+      "local_membership":"members","bulk_membership_actions":"members",
+      "gestion_membres":"members","edit_finance_entry":"finances",
+      "void_finance_entry":"finances","edit_membership_application":"members",
+      "admin_trash":"administration","admin_trash_restore":"administration",
+      "admin_trash_delete":"administration","admin_trash_empty":"administration",
+      "audit_center":"administration"
+    }
+    return mapping.get(endpoint)
+
+
+def _permission_action_for_request(endpoint):
+    if request.method=="GET":
+        return "read"
+    if endpoint in {"manage_contributions","bulk_membership_actions","gestion_membres","issue_member_card"}:
+        return "validate"
+    if endpoint in {"broadcast_send","email_campaign_send","manage_member_publications"}:
+        return "publish"
+    if endpoint in {"edit_finance_entry","edit_membership_application","manage_tariffs","manage_brand_identity","manage_notification_settings","manage_home_carousel"}:
+        return "update"
+    if endpoint in {"toggle_media_publication"}:
+        return "publish"
+    if endpoint=="archive_media" or endpoint=="archive_inventory_item":
+        return "archive"
+    if endpoint in {"update_media","update_inventory_item","inventory_movement"}:
+        return "update"
+    if endpoint=="update_media":
+        return "update"
+    if endpoint in {"void_finance_entry","admin_trash_delete","admin_trash_empty"}:
+        return "delete"
+    if endpoint.startswith("edit_"):
+        return "update"
+    return "create"
+
+
 def role_required(*roles):
     def decorator(view):
         @wraps(view)
         @admin_required
         def wrapped(*args, **kwargs):
-            if session.get("admin_role","super_admin") not in roles:
-                abort(403)
+            if "super_admin" in roles and len(roles)==1:
+                if not _admin_is_superuser():
+                    abort(403)
+                return view(*args, **kwargs)
+            module=_permission_module_for_endpoint(request.endpoint)
+            if not module:
+                if not any(session.get("admin_role")==role for role in roles):
+                    abort(403)
+            else:
+                action=_permission_action_for_request(request.endpoint)
+                if not _admin_has_permission(f"{module}.{action}") and not _admin_has_permission(f"{module}.manage"):
+                    abort(403)
             return view(*args, **kwargs)
         return wrapped
     return decorator
@@ -1833,6 +2230,7 @@ def member_portal():
 @role_required("super_admin","secretariat")
 def member_permissions_admin(reference):
     member = MembershipApplication.query.filter_by(reference=reference, status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     account = _member_account_for(member, create=True)
     permissions = MemberPermission.query.filter_by(account_id=account.id).first()
     if request.method == "POST":
@@ -1848,6 +2246,9 @@ def member_permissions_admin(reference):
 @app.route("/publications-membres", methods=["GET", "POST"])
 @role_required("super_admin","communication","secretariat")
 def manage_member_publications():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        abort(403)  # Publications transversales non encore rattachées à un territoire.
     if request.method == "POST":
         action = request.form.get("action", "create")
         if action in {"toggle", "edit"}:
@@ -1913,6 +2314,7 @@ def mark_member_notification_read(notification_id):
 @app.route("/finances/cotisations", methods=["GET", "POST"])
 @role_required("super_admin","finances")
 def manage_contributions():
+    if not _module_access("finances"): abort(403)
     if request.method == "POST":
         contribution = ContributionRequest.query.filter_by(
             id=request.form.get("contribution_id", type=int)
@@ -1992,6 +2394,7 @@ def manage_contributions():
 @app.route("/finances/cotisations/locale", methods=["POST"])
 @role_required("super_admin","finances")
 def record_local_contribution():
+    if not _module_access("finances"): abort(403)
     kind=request.form.get("entry_type","income").strip().lower()
     member_ref=request.form.get("member_reference","").strip().upper()
     counterparty=request.form.get("counterparty_name","").strip()[:180]
@@ -2076,6 +2479,7 @@ def record_local_contribution():
 @app.route("/finances/cotisations/<int:contribution_id>/recu")
 @role_required("super_admin","finances")
 def contribution_receipt(contribution_id):
+    if not _module_access("finances"): abort(403)
     contribution=db.session.get(ContributionRequest,contribution_id) or abort(404)
     if contribution.status!="confirmed":
         abort(404)
@@ -2093,6 +2497,7 @@ def contribution_receipt(contribution_id):
 @app.route("/finances/operation/<int:entry_id>/recu")
 @role_required("super_admin","finances")
 def finance_entry_receipt(entry_id):
+    if not _module_access("finances"): abort(403)
     entry=db.session.get(FinanceEntry,entry_id) or abort(404)
     if entry.entry_type!="income" or entry.voided_at:
         abort(404)
@@ -2109,7 +2514,7 @@ def finance_entry_receipt(entry_id):
 
 
 @app.route("/parametres/carrousel", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_home_carousel():
     if request.method == "POST":
         action=request.form.get("action","save")
@@ -2187,7 +2592,7 @@ def home_carousel_image(slide_id):
 
 
 @app.route("/parametres/notifications", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_notification_settings():
     setting_key = "notification_test_phone"
     setting = ApplicationSetting.query.filter_by(key=setting_key).first()
@@ -2281,7 +2686,7 @@ def manage_notification_settings():
 
 
 @app.route("/parametres/identite", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_brand_identity():
     keys = ("primary", "admin", "login")
     if request.method == "POST":
@@ -2383,6 +2788,7 @@ def public_favicon():
 @app.route("/parametres/tarifs", methods=["GET", "POST"])
 @role_required("super_admin","finances")
 def manage_tariffs():
+    if not _module_access("finances"): abort(403)
     if request.method == "POST":
         updates = {}
         for key in TARIFF_DEFAULTS:
@@ -2621,6 +3027,8 @@ def _broadcast_send_batch(campaign, batch_size=10):
 @app.route("/diffusion", methods=["GET", "POST"])
 @role_required("super_admin", "communication", "secretariat")
 def manage_broadcasts():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     if request.method == "POST":
         title = request.form.get("title", "").strip()[:160]
         subject = request.form.get("subject", "").strip()[:200]
@@ -2660,6 +3068,8 @@ def manage_broadcasts():
 @app.route("/diffusion/<int:campaign_id>")
 @role_required("super_admin", "communication", "secretariat")
 def broadcast_detail(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(BroadcastCampaign, campaign_id)
     total, channel_counts = _broadcast_preview(campaign) if campaign.status == "draft" else (0, {})
     recipients = BroadcastRecipient.query.filter_by(campaign_id=campaign.id).order_by(
@@ -2672,6 +3082,8 @@ def broadcast_detail(campaign_id):
 @app.route("/diffusion/<int:campaign_id>/envoyer", methods=["POST"])
 @role_required("super_admin", "communication", "secretariat")
 def broadcast_send(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(BroadcastCampaign, campaign_id)
     if campaign.status == "draft":
         if request.form.get("confirm_send") != "yes":
@@ -2690,6 +3102,8 @@ def broadcast_send(campaign_id):
 @app.route("/campagnes-mail", methods=["GET", "POST"])
 @role_required("super_admin","communication","secretariat")
 def manage_email_campaigns():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     if request.method == "POST":
         title = request.form.get("title", "").strip()[:160]
         subject = request.form.get("subject", "").strip()[:200]
@@ -2716,6 +3130,8 @@ def manage_email_campaigns():
 @app.route("/campagnes-mail/<int:campaign_id>")
 @role_required("super_admin","communication","secretariat")
 def email_campaign_detail(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     recipients = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id).order_by(
         EmailCampaignRecipient.id.desc()).limit(100).all()
@@ -2727,6 +3143,8 @@ def email_campaign_detail(campaign_id):
 @app.route("/campagnes-mail/<int:campaign_id>/test", methods=["POST"])
 @role_required("super_admin","communication","secretariat")
 def email_campaign_test(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     address = request.form.get("test_email", "").strip().lower()
     if not _campaign_email_valid(address):
@@ -2748,6 +3166,8 @@ def email_campaign_test(campaign_id):
 @app.route("/campagnes-mail/<int:campaign_id>/envoyer", methods=["POST"])
 @role_required("super_admin","communication","secretariat")
 def email_campaign_send(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     if not _email_api_is_configured():
         flash("L’API Brevo n’est pas configurée. Ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL dans les variables Railway avant l’envoi.", "error")
@@ -2988,7 +3408,8 @@ def public_home():
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides)
+    public_media_items=_public_media_query().limit(18).all()
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items)
 
 
 @app.route("/representants/fiche/<int:official_id>")
@@ -3262,6 +3683,7 @@ def manage_member_cards():
 @role_required("super_admin","secretariat","organisation")
 def issue_member_card(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     key="card_issued_"+str(member.id)
     setting=ApplicationSetting.query.filter_by(key=key).first()
     issued=datetime.now(timezone.utc).isoformat()
@@ -3277,6 +3699,7 @@ def issue_member_card(reference):
 @role_required("super_admin","secretariat","organisation")
 def carte_membre(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     _audit("consultation carte","adhésion",member.id,member.member_number or member.reference)
     db.session.commit()
     photo_uri=None
@@ -3305,6 +3728,7 @@ def _member_qr_serializer():
 @role_required("super_admin","secretariat","organisation")
 def carte_membre_qr(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     token=_member_qr_serializer().dumps({"reference":member.reference,"number":member.member_number})
     verification_url=url_for("verifier_carte_membre",token=token,_external=True)
     qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=3)
@@ -3343,6 +3767,9 @@ def suivi_demande():
 @app.route("/membres/adhesion-locale", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def local_membership():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        abort(403)  # Le formulaire local ne garantit pas encore un rattachement territorial fiable.
     return _membership_submission(local_mode=True)
 
 
@@ -3380,7 +3807,9 @@ def bulk_membership_actions():
     if not ids:
         flash("Sélectionnez au moins un dossier avant de continuer.","error")
         return redirect(url_for("gestion_membres"))
-    members=MembershipApplication.query.filter(MembershipApplication.id.in_(ids)).order_by(MembershipApplication.id.asc()).all()
+    members=_admin_scope_member_query(MembershipApplication.query.filter(MembershipApplication.id.in_(ids))).order_by(MembershipApplication.id.asc()).all()
+    if len(members)!=len(ids):
+        abort(404)
     now=datetime.now(timezone.utc)
     if action=="approve_pending":
         pending=[m for m in members if m.status=="pending"]
@@ -3446,6 +3875,7 @@ def gestion_membres():
         ref=request.form.get("reference","").strip().upper()
         action=request.form.get("action","")
         member=MembershipApplication.query.filter_by(reference=ref).first_or_404()
+        if not _admin_scope_allows_member(member): abort(404)
         if action=="approve":
             member.status="approved"
             if not member.member_number:
@@ -3496,7 +3926,7 @@ def gestion_membres():
     territory_filter=request.args.get("residence_territory","").strip()
     commune_filter=request.args.get("residence_commune","").strip()
     status_filter=request.args.get("status","").strip().lower()
-    query=MembershipApplication.query
+    query=_admin_scope_member_query()
     if status_filter in {"pending","approved","rejected"}:
         query=query.filter(MembershipApplication.status==status_filter)
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
@@ -3507,8 +3937,10 @@ def gestion_membres():
     if commune_filter: query=query.filter(MembershipApplication.current_commune==commune_filter)
     applications=query.order_by(MembershipApplication.created_at.desc()).limit(500).all()
     geo_data=json.load(open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8"))
-    origin_pockets=db.session.query(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
-    residence_pockets=db.session.query(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
+    origin_query=_admin_scope_member_query(MembershipApplication.query)
+    residence_query=_admin_scope_member_query(MembershipApplication.query)
+    origin_pockets=origin_query.with_entities(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
+    residence_pockets=residence_query.with_entities(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
     origin_counts={name:count for name,count in origin_pockets}
     residence_counts={name:count for name,count in residence_pockets}
     references=[item.reference for item in applications]
@@ -3952,18 +4384,376 @@ def malipo_webhook():
 
 
 def _module_access(section):
-    role=session.get("admin_role","super_admin")
-    if role=="lecture" and request.method=="POST":
+    if _admin_is_superuser():
+        return True
+    modules={"structures":"structures","membres":"members","responsables":"officials",
+        "activites":"activities","actualites":"news","documents":"documents","medias":"media","inventaire":"inventory",
+        "finances":"finances","administration":"administration"}
+    module=modules.get(section)
+    if not module:
         return False
-    allowed={
-      "super_admin":{"*"},
-      "secretariat":{"structures","membres","responsables","activites","actualites","documents"},
-      "organisation":{"structures","responsables","activites","membres"},
-      "communication":{"actualites","documents","activites"},
-      "finances":{"finances"},
-      "lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}
-    }
-    return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national" and module in {"activities","news","documents","media","finances","administration"}:
+        # Ces registres ne portent pas encore de rattachement territorial fiable : refus plutôt que fuite interprovinciale.
+        return False
+    action="read" if request.method=="GET" else _permission_action_for_request(request.endpoint or "")
+    return _admin_has_permission(f"{module}.{action}") or _admin_has_permission(f"{module}.manage")
+
+def _media_thumbnail_bytes(upload):
+    if not upload or not upload.filename:
+        return None
+    raw=upload.read(8*1024*1024+1)
+    if not raw or len(raw)>8*1024*1024 or upload.mimetype not in {"image/jpeg","image/png","image/webp"}:
+        raise ValueError("La miniature doit être une image JPG, PNG ou WEBP de 8 Mo maximum.")
+    image=Image.open(BytesIO(raw))
+    if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>24_000_000:
+        raise ValueError("La miniature est invalide ou trop grande.")
+    image=ImageOps.exif_transpose(image).convert("RGB")
+    image.thumbnail((960,640),Image.Resampling.LANCZOS)
+    output=BytesIO()
+    image.save(output,format="JPEG",quality=84,optimize=True)
+    return output.getvalue()
+
+
+def _public_media_query():
+    return PartyMedia.query.filter_by(is_public=True,is_archived=False).order_by(PartyMedia.uploaded_at.desc())
+
+
+@app.route("/gestion/medias",methods=["GET","POST"])
+@admin_required
+def manage_media():
+    if not _module_access("medias"):
+        abort(403)
+    if request.method=="POST":
+        title=request.form.get("title","").strip()[:180]
+        description=request.form.get("description","").strip()[:800]
+        album=request.form.get("album","").strip()[:120] or "Galerie officielle"
+        upload=request.files.get("file")
+        if not title or not upload or not upload.filename:
+            flash("Donnez un titre et sélectionnez une photo ou une vidéo.","error")
+            return redirect(url_for("manage_media"))
+        mimetype=(upload.mimetype or "").lower()
+        filename=os.path.basename(upload.filename.replace("\\","/"))[:255]
+        extension=os.path.splitext(filename)[1].lower()
+        if mimetype not in {"image/jpeg","image/png","image/webp","video/mp4","video/webm"}:
+            mimetype={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".mp4":"video/mp4",".webm":"video/webm"}.get(extension,mimetype)
+        try:
+            if mimetype in {"image/jpeg","image/png","image/webp"}:
+                raw=upload.read(10*1024*1024+1)
+                if not raw or len(raw)>10*1024*1024:
+                    raise ValueError("Une photo ne peut pas dépasser 10 Mo.")
+                image=Image.open(BytesIO(raw))
+                if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>30_000_000:
+                    raise ValueError("La photo est invalide ou ses dimensions sont trop importantes.")
+                image=ImageOps.exif_transpose(image).convert("RGB")
+                image.thumbnail((2400,2400),Image.Resampling.LANCZOS)
+                optimized=BytesIO()
+                image.save(optimized,format="JPEG",quality=88,optimize=True)
+                file_data=optimized.getvalue()
+                thumbnail=_media_thumbnail_bytes_from_image(image)
+                mimetype="image/jpeg"
+                media_type="image"
+            elif mimetype in {"video/mp4","video/webm"}:
+                file_data=upload.read(50*1024*1024+1)
+                if not file_data or len(file_data)>50*1024*1024:
+                    raise ValueError("Une vidéo ne peut pas dépasser 50 Mo.")
+                if mimetype=="video/mp4" and b"ftyp" not in file_data[:32]:
+                    raise ValueError("Le fichier ne semble pas être une vidéo MP4 valide.")
+                if mimetype=="video/webm" and not file_data.startswith(b"\x1aE\xdf\xa3"):
+                    raise ValueError("Le fichier ne semble pas être une vidéo WEBM valide.")
+                thumbnail=_media_thumbnail_bytes(request.files.get("thumbnail"))
+                media_type="video"
+            else:
+                raise ValueError("Formats acceptés : JPG, PNG, WEBP, MP4 et WEBM.")
+        except (ValueError,OSError) as exc:
+            flash(str(exc) or "Le fichier média est invalide.","error")
+            return redirect(url_for("manage_media"))
+        item=PartyMedia(title=title,description=description,album=album,media_type=media_type,
+            filename=filename,mimetype=mimetype,file_data=file_data,thumbnail_data=thumbnail,
+            thumbnail_mimetype="image/jpeg" if thumbnail else None,is_public=False,is_archived=False,
+            uploaded_by=session.get("admin_username","administrateur"))
+        db.session.add(item); db.session.flush()
+        _audit("ajout média","galerie",item.id,f"{media_type} · {title}")
+        db.session.commit()
+        flash("Média ajouté à la galerie en mode brouillon. Publiez-le après vérification.","success")
+        return redirect(url_for("manage_media"))
+    items=PartyMedia.query.filter_by(is_archived=False).order_by(PartyMedia.uploaded_at.desc()).all()
+    return render_template("module.html",module="media",title="Galerie photos & vidéos",
+        description="Ajoutez des photos et vidéos, organisez-les par album et publiez uniquement les médias vérifiés.",
+        media_items=items)
+
+
+@app.route("/gestion/medias/<int:media_id>/modifier",methods=["POST"])
+@admin_required
+def update_media(media_id):
+    if not _admin_has_permission("media.update"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    title=request.form.get("title","").strip()[:180]
+    if not title:
+        flash("Le titre du média est obligatoire.","error")
+        return redirect(url_for("manage_media"))
+    item.title=title
+    item.description=request.form.get("description","").strip()[:800]
+    item.album=request.form.get("album","").strip()[:120] or "Galerie officielle"
+    _audit("modification média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Informations du média mises à jour.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/gestion/medias/<int:media_id>/publication",methods=["POST"])
+@admin_required
+def toggle_media_publication(media_id):
+    if not _admin_has_permission("media.publish"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived:
+        abort(400)
+    item.is_public=not item.is_public
+    item.published_at=datetime.now(timezone.utc) if item.is_public else None
+    _audit("publication média" if item.is_public else "dépublication média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Média publié sur le site public." if item.is_public else "Média retiré de la galerie publique.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/gestion/medias/<int:media_id>/archiver",methods=["POST"])
+@admin_required
+def archive_media(media_id):
+    if not _admin_has_permission("media.archive"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    item.is_archived=True
+    item.is_public=False
+    _audit("archivage média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Média archivé. Le fichier est conservé dans la base et n’est plus public.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/medias/<int:media_id>/fichier")
+def public_media_file(media_id):
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if not item.is_public or item.is_archived:
+        abort(404)
+    return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
+        as_attachment=False,conditional=True,max_age=3600)
+
+
+@app.route("/medias/<int:media_id>/miniature")
+def public_media_thumbnail(media_id):
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if not item.is_public or item.is_archived or not item.thumbnail_data:
+        abort(404)
+    return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
+        as_attachment=False,max_age=3600)
+
+
+@app.route("/gestion/medias/<int:media_id>/fichier")
+@admin_required
+def admin_media_file(media_id):
+    if not _module_access("medias"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived:
+        abort(404)
+    return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
+        as_attachment=False,conditional=True,max_age=0)
+
+
+@app.route("/gestion/medias/<int:media_id>/miniature")
+@admin_required
+def admin_media_thumbnail(media_id):
+    if not _module_access("medias"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived or not item.thumbnail_data:
+        abort(404)
+    return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
+        as_attachment=False,max_age=0)
+
+
+def _media_thumbnail_bytes_from_image(image):
+    thumbnail=image.copy()
+    thumbnail.thumbnail((960,640),Image.Resampling.LANCZOS)
+    output=BytesIO()
+    thumbnail.save(output,format="JPEG",quality=84,optimize=True)
+    return output.getvalue()
+
+
+INVENTORY_CATEGORIES=["Mobilier","Matériel informatique","Matériel de bureau","Équipement audiovisuel","Équipement électrique","Véhicule","Autre"]
+INVENTORY_CONDITIONS={"neuf":"Neuf","bon":"Bon état","a_reparer":"À réparer","hors_service":"Hors service"}
+INVENTORY_MOVEMENT_TYPES={"affectation":"Affectation","transfert":"Transfert","reparation":"Réparation","retour":"Retour","inventaire":"Contrôle d’inventaire","sortie":"Sortie du service"}
+
+
+@app.route("/gestion/inventaire",methods=["GET","POST"])
+@admin_required
+def manage_inventory():
+    if not _module_access("inventaire"):
+        abort(403)
+    if request.method=="POST":
+        name=request.form.get("name","").strip()[:180]
+        category=request.form.get("category","").strip()
+        quantity=request.form.get("quantity",1,type=int)
+        location=request.form.get("location","").strip()[:180]
+        province=request.form.get("province","").strip()[:100]
+        condition=request.form.get("condition","bon").strip()
+        unit_id=request.form.get("unit_id",type=int) or None
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        scope=_admin_scope_record()
+        if scope and scope.scope_type=="province" and (province or "").strip().casefold()!=(scope.province or "").strip().casefold():
+            abort(404)
+        if scope and scope.scope_type=="unit":
+            root=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+            if not unit or not _admin_scope_allows_unit(unit.id) or not root or (province or "").strip().casefold()!=(root.province or "").strip().casefold():
+                abort(404)
+        if unit and (unit.province or "").strip().casefold()!=(province or "").strip().casefold():
+            abort(400)
+        if not name or category not in INVENTORY_CATEGORIES or quantity<1 or not location or condition not in INVENTORY_CONDITIONS or (unit_id and not unit):
+            flash("Vérifiez le nom, la catégorie, la quantité, l’état et la localisation du bien.","error")
+            return redirect(url_for("manage_inventory"))
+        code=request.form.get("asset_code","").strip().upper()[:40]
+        if not code:
+            code="PUNA-INV-"+secrets.token_hex(4).upper()
+        if InventoryItem.query.filter_by(asset_code=code).first():
+            flash("Ce numéro d’inventaire existe déjà.","error")
+            return redirect(url_for("manage_inventory"))
+        item=InventoryItem(asset_code=code,name=name,category=category,quantity=quantity,condition=condition,
+            location=location,province=province,unit_id=unit.id if unit else None,
+            custodian=request.form.get("custodian","").strip()[:140],
+            acquired_on=request.form.get("acquired_on","").strip()[:20],
+            notes=request.form.get("notes","").strip()[:800],
+            created_by=session.get("admin_username","administrateur"))
+        db.session.add(item); db.session.flush()
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="inventaire",quantity=quantity,
+            to_location=location,responsible=item.custodian,note="Enregistrement initial du bien.",
+            created_by=session.get("admin_username","administrateur")))
+        _audit("création bien inventorié","inventaire",item.id,f"{code} · {name}")
+        db.session.commit()
+        flash("Bien enregistré dans l’inventaire. Aucune écriture financière n’a été créée.","success")
+        return redirect(url_for("manage_inventory"))
+    items=InventoryItem.query.filter_by(is_archived=False).order_by(InventoryItem.category,InventoryItem.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": items=[x for x in items if (x.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); items=[x for x in items if x.unit_id in allowed_ids]
+    movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(500).all()
+    visible_item_ids={x.id for x in items}
+    movements=[m for m in movements if m.item_id in visible_item_ids][:100]
+    inventory_item_labels={row.id:f"{row.asset_code} · {row.name}" for row in InventoryItem.query.all()}
+    units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
+    return render_template("module.html",module="inventory",title="Intendance & inventaire",
+        description="Suivi du mobilier, des équipements, des affectations et des mouvements de patrimoine. Ce module ne gère pas l’argent.",
+        inventory_items=items,inventory_movements=movements,inventory_units=units,inventory_item_labels=inventory_item_labels,
+        inventory_categories=INVENTORY_CATEGORIES,inventory_conditions=INVENTORY_CONDITIONS,
+        inventory_movement_types=INVENTORY_MOVEMENT_TYPES)
+
+
+@app.route("/gestion/inventaire/<int:item_id>/modifier",methods=["POST"])
+@admin_required
+def update_inventory_item(item_id):
+    if not _admin_has_permission("inventory.update"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    if item.is_archived or not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
+    name=request.form.get("name","").strip()[:180]
+    category=request.form.get("category","").strip()
+    quantity=request.form.get("quantity",1,type=int)
+    condition=request.form.get("condition","bon").strip()
+    location=request.form.get("location","").strip()[:180]
+    if not name or category not in INVENTORY_CATEGORIES or quantity<1 or condition not in INVENTORY_CONDITIONS or not location:
+        flash("Vérifiez les informations du bien.","error")
+        return redirect(url_for("manage_inventory"))
+    old_location=item.location
+    old_quantity=item.quantity
+    item.name=name; item.category=category; item.quantity=quantity; item.condition=condition
+    new_province=request.form.get("province","").strip()[:100]
+    if not _admin_scope_allows_province(new_province): abort(404)
+    if item.unit_id:
+        linked_unit=db.session.get(OrganizationalUnit,item.unit_id)
+        if not linked_unit or (linked_unit.province or "").strip().casefold()!=(new_province or "").strip().casefold(): abort(400)
+    item.location=location; item.province=new_province
+    item.custodian=request.form.get("custodian","").strip()[:140]
+    item.notes=request.form.get("notes","").strip()[:800]
+    item.updated_at=datetime.now(timezone.utc)
+    if old_location!=location:
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="transfert",quantity=quantity,
+            from_location=old_location,to_location=location,responsible=item.custodian,
+            note="Changement de localisation depuis la fiche du bien.",
+            created_by=session.get("admin_username","administrateur")))
+    if old_quantity!=quantity:
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="inventaire",quantity=quantity,
+            from_location=old_location,to_location=location,responsible=item.custodian,
+            note=f"Ajustement de quantité : {old_quantity} → {quantity}.",
+            created_by=session.get("admin_username","administrateur")))
+    _audit("modification bien inventorié","inventaire",item.id,item.asset_code)
+    db.session.commit()
+    flash("Fiche du bien mise à jour et mouvement consigné si la localisation a changé.","success")
+    return redirect(url_for("manage_inventory"))
+
+
+@app.route("/gestion/inventaire/<int:item_id>/mouvement",methods=["POST"])
+@admin_required
+def inventory_movement(item_id):
+    if not _admin_has_permission("inventory.update"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    if item.is_archived or not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
+    movement_type=request.form.get("movement_type","").strip()
+    to_location=request.form.get("to_location","").strip()[:180]
+    responsible=request.form.get("responsible","").strip()[:140]
+    quantity=request.form.get("quantity",item.quantity,type=int)
+    note=request.form.get("note","").strip()[:500]
+    if movement_type not in INVENTORY_MOVEMENT_TYPES or quantity<1 or not to_location:
+        flash("Précisez le type de mouvement, la quantité et la destination.","error")
+        return redirect(url_for("manage_inventory"))
+    if movement_type=="sortie":
+        if quantity>item.quantity:
+            flash("La quantité sortie ne peut pas dépasser le stock inventorié.","error")
+            return redirect(url_for("manage_inventory"))
+    elif quantity!=item.quantity:
+        flash("Pour ce mouvement, indiquez la quantité totale enregistrée pour ce bien.","error")
+        return redirect(url_for("manage_inventory"))
+    previous_location=item.location
+    movement=InventoryMovement(item_id=item.id,movement_type=movement_type,quantity=quantity,
+        from_location=previous_location,to_location=to_location,responsible=responsible or item.custodian,
+        note=note,created_by=session.get("admin_username","administrateur"))
+    item.location=to_location
+    if responsible: item.custodian=responsible
+    if movement_type=="sortie":
+        item.quantity-=quantity
+        if item.quantity==0: item.is_archived=True
+    item.updated_at=datetime.now(timezone.utc)
+    if movement_type=="reparation": item.condition="a_reparer"
+    elif movement_type=="retour" and item.condition=="a_reparer": item.condition="bon"
+    db.session.add(movement)
+    _audit("mouvement inventaire","inventaire",item.id,f"{movement_type} · {previous_location} → {to_location}")
+    db.session.commit()
+    flash("Mouvement enregistré dans l’historique du patrimoine.","success")
+    return redirect(url_for("manage_inventory"))
+
+
+@app.route("/gestion/inventaire/<int:item_id>/archiver",methods=["POST"])
+@admin_required
+def archive_inventory_item(item_id):
+    if not _admin_has_permission("inventory.archive"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    if not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
+    item.is_archived=True
+    item.updated_at=datetime.now(timezone.utc)
+    _audit("archivage bien inventorié","inventaire",item.id,item.asset_code)
+    db.session.commit()
+    flash("Bien archivé. Son historique est conservé.","success")
+    return redirect(url_for("manage_inventory"))
+
 
 @app.route("/structures",methods=["GET","POST"])
 @admin_required
@@ -3973,6 +4763,9 @@ def structures_module():
     allowed_levels=statutory_levels|{"province","federation","section"}
     if request.method=="POST":
         if request.form.get("action")=="seed_provinces":
+            scope=_admin_scope_record()
+            if scope and scope.scope_type!="national":
+                abort(403)
             try:
                 with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: province_names=[p["name"] for p in json.load(geo_file)["provinces"]]
                 created=0
@@ -3997,6 +4790,17 @@ def structures_module():
         if level=="comite_urbain": valid_parent=bool(parent and parent.level=="comite_executif_provincial" and parent.province==province)
         elif level=="comite_communal_territorial": valid_parent=bool(parent and parent.level in {"comite_urbain","comite_executif_provincial"} and parent.province==province)
         elif level in {"comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}: valid_parent=bool(parent and parent.province==province)
+        scope=_admin_scope_record()
+        if parent_id and (not parent or not _admin_scope_allows_unit(parent_id) or (parent.province or "").strip().casefold()!=(province or "").strip().casefold()):
+            valid_parent=False
+        if scope and scope.scope_type=="province" and (province or "").strip().casefold()!=(scope.province or "").strip().casefold():
+            valid_parent=False
+        if scope and scope.scope_type=="unit":
+            if not parent_id or not _admin_scope_allows_unit(parent_id):
+                valid_parent=False
+            root=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+            if not root or (province or "").strip().casefold()!=(root.province or "").strip().casefold():
+                valid_parent=False
         if not name or level not in allowed_levels or not valid_parent:
             flash("Vérifiez le nom, le niveau et le rattachement hiérarchique de la structure.","error")
         else:
@@ -4010,6 +4814,11 @@ def structures_module():
                 flash("Structure enregistrée.","success")
         return redirect(url_for("structures_module"))
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.level,OrganizationalUnit.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
     try:
         with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: provinces=[p["name"] for p in json.load(geo_file)["provinces"]]
     except Exception: provinces=[]
@@ -4018,7 +4827,7 @@ def structures_module():
 @app.route("/responsables/<int:official_id>/portrait")
 def official_portrait(official_id):
     official=db.session.get(PartyOfficial,official_id) or abort(404)
-    if not official.portrait_data:
+    if not official.active or not official.portrait_data:
         abort(404)
     return send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=3600)
 
@@ -4026,12 +4835,19 @@ def official_portrait(official_id):
 @admin_required
 def responsables_module():
     if not _module_access("responsables"): abort(403)
+    scope=_admin_scope_record()
     if request.method=="POST":
         name=request.form.get("full_name","").strip(); title=request.form.get("title","").strip()
         member_id=request.form.get("member_id",type=int)
         member=db.session.get(MembershipApplication,member_id) if member_id else None
         unit_id=request.form.get("unit_id",type=int) or None
         unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        if scope and scope.scope_type!="national" and (
+            (unit_id and (not unit or not _admin_scope_allows_unit(unit_id))) or
+            (member_id and (not member or not _admin_scope_allows_member(member))) or
+            (not unit_id and not member_id)
+        ):
+            abort(404)
         if member_id and (not member or member.status!="approved"):
             flash("Sélectionnez un membre dont l’adhésion est validée.","error")
         elif member and unit and unit.province and member.province!=unit.province:
@@ -4073,8 +4889,13 @@ def responsables_module():
             flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
+    officials=[p for p in officials if (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
-    members=MembershipApplication.query.filter_by(status="approved").order_by(MembershipApplication.province,MembershipApplication.last_name).all()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
+    members=_admin_scope_member_query(MembershipApplication.query.filter_by(status="approved")).order_by(MembershipApplication.province,MembershipApplication.last_name).all()
     return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
 
 @app.route("/parametres/representants")
@@ -4224,6 +5045,7 @@ def finances_module():
 @app.route("/finances/operation/<int:entry_id>/modifier",methods=["POST"])
 @role_required("super_admin","finances")
 def edit_finance_entry(entry_id):
+    if not _module_access("finances"): abort(403)
     item=db.session.get(FinanceEntry,entry_id) or abort(404)
     if item.voided_at:
         flash("Une opération annulée ne peut plus être modifiée.","error")
@@ -4260,6 +5082,7 @@ def edit_finance_entry(entry_id):
 @app.route("/finances/operation/<int:entry_id>/annuler",methods=["POST"])
 @role_required("super_admin","finances")
 def void_finance_entry(entry_id):
+    if not _module_access("finances"): abort(403)
     item=db.session.get(FinanceEntry,entry_id) or abort(404)
     if item.voided_at:
         flash("Cette opération est déjà annulée.","error")
@@ -4285,18 +5108,215 @@ def administration_module():
         username=request.form.get("username","").strip()
         password=request.form.get("password","")
         role=request.form.get("role","")
-        if len(username)<4 or len(password)<14 or role not in ADMIN_ROLES or role=="super_admin":
+        role_record=AdminRole.query.filter_by(slug=role,active=True).first()
+        if len(username)<4 or len(password)<14 or not role_record or role=="super_admin":
             flash("Identifiant de 4 caractères minimum, mot de passe de 14 caractères minimum et rôle valide requis.","error")
         elif AdminUser.query.filter_by(username=username).first():
             flash("Cet identifiant existe déjà.","error")
         else:
-            user=AdminUser(username=username,password_hash=generate_password_hash(password),role=role,active=True)
-            db.session.add(user); db.session.flush(); _audit("création compte","administrateur",user.id,role); db.session.commit()
+            user=AdminUser(username=username,password_hash=generate_password_hash(password),role=role[:32],active=True)
+            db.session.add(user); db.session.flush()
+            db.session.add(AdminUserRole(user_id=user.id,role_id=role_record.id,assigned_by=session.get("admin_username","administrateur")))
+            _audit("création compte","administrateur",user.id,role); db.session.commit()
             flash("Compte créé. Communiquez ses identifiants par un canal privé.","success")
         return redirect(url_for("administration_module"))
     users=AdminUser.query.order_by(AdminUser.created_at.desc()).all()
     logs=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(100).all()
-    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes habilités et journal des opérations.",users=users,logs=logs,roles=ADMIN_ROLES)
+    roles={r.slug:r.name for r in AdminRole.query.filter_by(active=True).order_by(AdminRole.name).all() if r.slug!="super_admin"}
+    role_records=AdminRole.query.filter_by(active=True).order_by(AdminRole.name).all()
+    permission_catalog=AdminPermission.query.filter(AdminPermission.module!="administration").order_by(AdminPermission.module,AdminPermission.action).all()
+    assigned_roles={u.id:[row[0] for row in db.session.query(AdminRole.slug).join(AdminUserRole,AdminUserRole.role_id==AdminRole.id).filter(AdminUserRole.user_id==u.id,AdminRole.active.is_(True)).all()] for u in users}
+    role_permission_ids={r.id:{row[0] for row in db.session.query(AdminRolePermission.permission_id).filter_by(role_id=r.id).all()} for r in role_records}
+    user_permission_overrides={u.id:{row[0]:row[1] for row in db.session.query(AdminPermission.code,AdminUserPermission.allowed).join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id).filter(AdminUserPermission.user_id==u.id).all()} for u in users}
+    scope_records={u.id:AdminUserScope.query.filter_by(user_id=u.id).first() for u in users}
+    scope_units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
+    scope_provinces=sorted({u.province for u in scope_units if u.province})
+    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles,role_permission_ids=role_permission_ids,user_permission_overrides=user_permission_overrides,scope_records=scope_records,scope_units=scope_units,scope_provinces=scope_provinces)
+
+@app.route("/administration/roles/creer",methods=["POST"])
+@admin_required
+def create_admin_role():
+    if not _admin_is_superuser(): abort(403)
+    name=request.form.get("name","").strip()[:120]
+    description=request.form.get("description","").strip()[:500]
+    import unicodedata
+    normalized=unicodedata.normalize("NFKD",name.lower()).encode("ascii","ignore").decode("ascii")
+    slug=re.sub(r"[^a-z0-9]+","_",normalized).strip("_")[:32]
+    if not name or len(slug)<3 or AdminRole.query.filter_by(slug=slug).first():
+        flash("Nom de rôle invalide ou déjà utilisé. Choisissez un autre nom.","error")
+        return redirect(url_for("administration_module"))
+    role=AdminRole(slug=slug,name=name,description=description,is_system=False,active=True)
+    db.session.add(role); db.session.flush()
+    _audit("création rôle","habilitation",role.id,f"{name} ({slug})")
+    db.session.commit()
+    flash("Rôle créé. Attribuez-lui maintenant ses permissions.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/roles/<int:role_id>/modifier",methods=["POST"])
+@admin_required
+def edit_admin_role(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    name=request.form.get("name","").strip()[:120]
+    description=request.form.get("description","").strip()[:500]
+    if not name:
+        flash("Le nom du rôle est obligatoire.","error")
+        return redirect(url_for("administration_module"))
+    role.name=name
+    role.description=description
+    _audit("modification rôle","habilitation",role.id,name)
+    db.session.commit()
+    flash("Informations du rôle mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/roles/<int:role_id>/statut",methods=["POST"])
+@admin_required
+def toggle_admin_role(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    if role.is_system or role.slug=="super_admin":
+        flash("Les rôles système ne peuvent pas être désactivés.","error")
+        return redirect(url_for("administration_module"))
+    if role.active:
+        assigned_count=AdminUserRole.query.filter_by(role_id=role.id).count()
+        if assigned_count:
+            flash("Réaffectez d’abord les comptes utilisant ce rôle avant de le désactiver.","error")
+            return redirect(url_for("administration_module"))
+    role.active=not role.active
+    _audit("activation rôle" if role.active else "désactivation rôle","habilitation",role.id,role.name)
+    db.session.commit()
+    flash("Statut du rôle mis à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/roles/<int:role_id>/permissions",methods=["POST"])
+@admin_required
+def update_admin_role_permissions(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    selected=set(request.form.getlist("permissions"))
+    allowed={p.code:p for p in AdminPermission.query.filter(AdminPermission.module!="administration").all()}
+    if not selected.issubset(allowed):
+        abort(400)
+    if role.slug=="intendance" and any(code.startswith("finances.") for code in selected):
+        flash("L’Intendance ne peut recevoir aucune permission financière.","error")
+        return redirect(url_for("administration_module"))
+    if any(code.startswith("finances.") for code in selected):
+        intendant_users={row[0] for row in db.session.query(AdminUserRole.user_id)
+            .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+            .filter(AdminRole.slug=="intendance").all()}
+        assigned_users={row[0] for row in db.session.query(AdminUserRole.user_id).filter_by(role_id=role.id).all()}
+        if intendant_users & assigned_users:
+            flash("Ce rôle est attribué à un compte Intendance. Retirez d’abord cette fonction avant d’accorder des droits financiers.","error")
+            return redirect(url_for("administration_module"))
+    AdminRolePermission.query.filter_by(role_id=role.id).delete(synchronize_session=False)
+    for code in selected:
+        permission=allowed[code]
+        db.session.add(AdminRolePermission(role_id=role.id,permission_id=permission.id))
+    _audit("modification permissions rôle","habilitation",role.id,f"{role.name} · {len(selected)} permission(s)")
+    db.session.commit()
+    flash("Permissions du rôle mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/comptes/<int:user_id>/roles",methods=["POST"])
+@admin_required
+def assign_admin_user_roles(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"):
+        flash("Pour votre propre compte, utilisez une procédure de délégation distincte.","error")
+        return redirect(url_for("administration_module"))
+    role_ids=set(request.form.getlist("role_ids"))
+    selected=[]
+    for raw_id in role_ids:
+        if not raw_id.isdigit(): abort(400)
+        role=db.session.get(AdminRole,int(raw_id))
+        if not role or not role.active or role.slug=="super_admin": abort(400)
+        selected.append(role)
+    if not selected:
+        flash("Un compte doit conserver au moins un rôle actif.","error")
+        return redirect(url_for("administration_module"))
+    AdminUserRole.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    selected_slugs={role.slug for role in selected}
+    if "intendance" in selected_slugs:
+        selected_ids=[role.id for role in selected]
+        finance_role_permission=(db.session.query(AdminRolePermission.id)
+            .join(AdminPermission,AdminPermission.id==AdminRolePermission.permission_id)
+            .filter(AdminRolePermission.role_id.in_(selected_ids),AdminPermission.module=="finances").first())
+        direct_finance_allow=(db.session.query(AdminUserPermission.id)
+            .join(AdminPermission,AdminPermission.id==AdminUserPermission.permission_id)
+            .filter(AdminUserPermission.user_id==user.id,AdminUserPermission.allowed.is_(True),AdminPermission.module=="finances").first())
+        if finance_role_permission or direct_finance_allow:
+            flash("Un compte Intendance ne peut recevoir aucun droit financier, même via un autre rôle ou une exception individuelle.","error")
+            return redirect(url_for("administration_module"))
+    for role in selected:
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by=session.get("admin_username","administrateur")))
+    user.role=selected[0].slug[:32]
+    _audit("affectation rôles multiples","administrateur",user.id,f"{user.username} · {', '.join(r.slug for r in selected)}")
+    db.session.commit()
+    flash("Fonctions du compte mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+
+
+@app.route("/administration/comptes/<int:user_id>/perimetre",methods=["POST"])
+@admin_required
+def set_admin_user_scope(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"): abort(403)
+    scope_type=request.form.get("scope_type","national").strip().lower()
+    province=request.form.get("province","").strip()[:100]
+    unit_id=request.form.get("unit_id",type=int)
+    if scope_type not in {"national","province","unit"}: abort(400)
+    unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+    if scope_type=="province" and not province: abort(400)
+    if scope_type=="unit" and not unit: abort(400)
+    if scope_type!="province": province=""
+    if scope_type!="unit": unit_id=None
+    scope=AdminUserScope.query.filter_by(user_id=user.id).first()
+    if scope is None:
+        scope=AdminUserScope(user_id=user.id); db.session.add(scope)
+    scope.scope_type=scope_type; scope.province=province or None; scope.unit_id=unit_id
+    scope.assigned_by=session.get("admin_username","administrateur")
+    _audit("modification périmètre territorial","administrateur",user.id,
+        f"{user.username} · {scope_type} · {province or (unit.name if unit else 'National')}")
+    db.session.commit()
+    flash("Périmètre territorial enregistré. Les accès hors périmètre sont refusés côté serveur.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/comptes/<int:user_id>/permission",methods=["POST"])
+@admin_required
+def set_admin_user_permission(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"): abort(403)
+    code=request.form.get("permission","")
+    effect=request.form.get("effect","")
+    permission=AdminPermission.query.filter_by(code=code).first()
+    if not permission or permission.module=="administration" or effect not in {"allow","deny","inherit"}:
+        abort(400)
+    if permission.module=="finances" and effect=="allow" and db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id).filter(AdminUserRole.user_id==user.id,AdminRole.slug=="intendance").first():
+        flash("L’Intendance ne peut pas recevoir d’autorisation financière individuelle.","error")
+        return redirect(url_for("administration_module"))
+    existing=AdminUserPermission.query.filter_by(user_id=user.id,permission_id=permission.id).first()
+    if effect=="inherit":
+        if existing: db.session.delete(existing)
+    elif existing:
+        existing.allowed=(effect=="allow")
+        existing.assigned_by=session.get("admin_username","administrateur")
+    else:
+        db.session.add(AdminUserPermission(user_id=user.id,permission_id=permission.id,allowed=(effect=="allow"),assigned_by=session.get("admin_username","administrateur")))
+    _audit("permission individuelle","administrateur",user.id,f"{user.username} · {code} · {effect}")
+    db.session.commit()
+    flash("Permission individuelle enregistrée.","success")
+    return redirect(url_for("administration_module"))
+
 
 @app.route("/administration/comptes/<int:user_id>/statut",methods=["POST"])
 @admin_required
@@ -4322,19 +5342,23 @@ def edit_admin_user(user_id):
         flash("Utilisez Mon profil pour modifier votre propre compte.","error")
         return redirect(url_for("administration_module"))
     role=request.form.get("role","").strip()
-    if role not in ADMIN_ROLES or role=="super_admin":
+    role_record=AdminRole.query.filter_by(slug=role,active=True).first()
+    if not role_record or role=="super_admin":
         flash("Rôle non autorisé.","error")
         return redirect(url_for("administration_module"))
-    user.role=role
+    user.role=role[:32]
+    if not AdminUserRole.query.filter_by(user_id=user.id,role_id=role_record.id).first():
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role_record.id,assigned_by=session.get("admin_username","administrateur")))
     _audit("modification habilitation","administrateur",user.id,f"{user.username} · {role}")
     db.session.commit()
-    flash("Habilitation du compte mise à jour.","success")
+    flash("Rôle principal mis à jour. Les autres fonctions déjà attribuées sont conservées.","success")
     return redirect(url_for("administration_module"))
 
 @app.route("/membres/<reference>/modifier",methods=["POST"])
 @role_required("super_admin","secretariat","organisation")
 def edit_membership_application(reference):
     member=MembershipApplication.query.filter_by(reference=reference).first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     fields={
       "first_name":(100,True),"last_name":(120,True),"post_nom":(120,False),
       "phone":(40,True),"email":(180,False),"province":(100,True),
@@ -4361,6 +5385,8 @@ def edit_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     if entity not in models or not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     form=request.form
     if entity=="structures":
         name=form.get("name","").strip(); level=form.get("level","").strip()
@@ -4368,7 +5394,11 @@ def edit_module_record(entity,item_id):
         if not name or level not in {"national","province","federation","section","cellule","comite_executif_provincial","comite_urbain","comite_communal_territorial","comite_secteurs_cites","comite_groupements_quartiers_localites"} or parent_id==item.id:
             flash("Vérifiez le nom, le niveau et le rattachement de la structure.","error")
             return redirect(url_for("structures_module"))
-        item.name=name; item.level=level; item.province=form.get("province","").strip()[:100]
+        new_province=form.get("province","").strip()[:100]
+        if not _admin_scope_allows_province(new_province) or (parent_id and not _admin_scope_allows_unit(parent_id)): abort(403)
+        scope=_admin_scope_record()
+        if scope and scope.scope_type=="unit" and not parent_id: abort(403)
+        item.name=name; item.level=level; item.province=new_province
         item.location=form.get("location","").strip()[:180]; item.description=form.get("description","").strip()[:2000]; item.parent_id=parent_id
     elif entity=="responsables":
         name=form.get("full_name","").strip(); title=form.get("title","").strip()
@@ -4376,6 +5406,13 @@ def edit_module_record(entity,item_id):
         member=db.session.get(MembershipApplication,member_id) if member_id else None
         unit_id=form.get("unit_id",type=int) or None
         unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        scope=_admin_scope_record()
+        if scope and scope.scope_type!="national" and (
+            (unit_id and (not unit or not _admin_scope_allows_unit(unit_id))) or
+            (member_id and (not member or not _admin_scope_allows_member(member))) or
+            (not unit_id and not member_id)
+        ):
+            abort(404)
         if not title or (member_id and (not member or member.status!="approved")) or (not name and not member):
             flash("Sélectionnez un membre validé ou conservez un nom historique, et indiquez la fonction.","error"); return redirect(url_for("responsables_module"))
         if member and unit and unit.province and member.province!=unit.province:
@@ -4434,7 +5471,10 @@ def archive_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     label=(getattr(item,"name",None) or getattr(item,"title",None) or getattr(item,"full_name",None) or str(item_id))[:240]
     if not AdminTrashEntry.query.filter_by(entity=entity,item_id=item_id).first():
         db.session.add(AdminTrashEntry(entity=entity,item_id=item_id,label=label,deleted_by=session.get("admin_username","administrateur")))
@@ -4455,7 +5495,10 @@ def restore_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     if entity in {"structures","responsables"}: item.active=True
     elif entity=="activites":
         if item.status=="cancelled": item.status="planned"

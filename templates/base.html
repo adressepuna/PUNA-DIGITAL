@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-responsive-global.css') }}?v=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-horizontal-navigation.css') }}?v=4">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261216-1">
   <script defer src="{{ url_for('static', filename='admin-data-tools.js') }}?v=1"></script>
 <style>
@@ -46,15 +47,16 @@
     {% set role = session.get('admin_role','super_admin') %}
     <nav id="admin-navigation" aria-label="Navigation principale">
       <a class="{{ 'active' if request.path in ['/','/gestion'] else '' }}" href="/gestion"><span>▦</span> {{ tr('Tableau de bord') }}</a>
-      {% if role in ['super_admin','secretariat','organisation','lecture'] %}<div class="side-caption nav-caption">{{ tr('ORGANISATION') }}</div>
-      <a href="/structures"><span>⌘</span> {{ tr('Structures') }}</a>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation'] %}<a href="/membres"><span>♙</span> {{ tr('Membres') }}</a><a href="/responsables"><span>♧</span> {{ tr('Responsables') }}</a><a href="/parametres/representants"><span>⚙</span> {{ tr('Paramètres des représentants') }}</a>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<div class="side-caption nav-caption">{{ tr('ACTIVITÉS & RESSOURCES') }}</div>{% endif %}
-      {% if role in ['super_admin','secretariat','organisation','communication','lecture'] %}<a href="/activites"><span>◷</span> {{ tr('Activités') }}</a>{% endif %}
-      {% if role in ['super_admin','secretariat','communication','lecture'] %}<a href="/actualites"><span>▤</span> {{ tr('Actualités') }}</a><a href="/documents"><span>▱</span> {{ tr('Documents') }}</a>{% endif %}
-      {% if role in ['super_admin','finances'] %}<div class="side-caption nav-caption">{{ tr('FINANCES') }}</div><a href="/finances"><span>◈</span> {{ tr('Finances') }}</a><a href="/finances/cotisations"><span>¤</span> {{ tr('Cotisations') }}</a><a href="/parametres/tarifs"><span>¤</span> {{ tr('Tarification') }}</a>{% endif %}
-      {% if role == 'super_admin' %}<div class="side-caption nav-caption">{{ tr('SYSTÈME') }}</div><a href="/administration"><span>⚙</span> {{ tr('Administration') }}</a><a href="/parametres/identite"><span>✦</span> {{ tr('Identité visuelle') }}</a><a href="/parametres/notifications"><span>◉</span> Tests des notifications</a><a href="/parametres/cartes"><span>▣</span> Cartes de membre</a><a href="/parametres/carrousel"><span>▧</span> {{ tr('Carrousel d’accueil') }}</a><a href="/audit"><span>▤</span> {{ tr('Journal d’audit') }}</a><a href="/corbeille"><span>♲</span> Corbeille</a>{% endif %}
-      {% if role in ['super_admin','communication','secretariat'] %}<a href="/campagnes-mail"><span>✉</span> {{ tr('Campagnes e-mail') }}</a><a href="/diffusion"><span>◉</span> Diffusion multicanale</a>{% endif %}
+      {% if admin_can('structures.read') %}<div class="side-caption nav-caption">{{ tr('ORGANISATION') }}</div><a href="/structures"><span>⌘</span> {{ tr('Structures') }}</a>{% endif %}
+      {% if admin_can('members.read') %}<a href="/membres"><span>♙</span> {{ tr('Membres') }}</a>{% endif %}{% if admin_can('officials.read') %}<a href="/responsables"><span>♧</span> {{ tr('Responsables') }}</a>{% endif %}{% if admin_can('administration.manage') %}<a href="/parametres/representants"><span>⚙</span> {{ tr('Paramètres des représentants') }}</a>{% endif %}
+      {% if admin_can('activities.read') or admin_can('news.read') or admin_can('documents.read') %}<div class="side-caption nav-caption">{{ tr('ACTIVITÉS & RESSOURCES') }}</div>{% endif %}
+      {% if admin_can('activities.read') %}<a href="/activites"><span>◷</span> {{ tr('Activités') }}</a>{% endif %}
+      {% if admin_can('news.read') %}<a href="/actualites"><span>▤</span> {{ tr('Actualités') }}</a>{% endif %}{% if admin_can('documents.read') %}<a href="/documents"><span>▱</span> {{ tr('Documents') }}</a>{% endif %}{% if admin_can('media.read') %}<a href="/gestion/medias"><span>▧</span> Galerie photos & vidéos</a>{% endif %}
+      {% if admin_can('inventory.read') %}<div class="side-caption nav-caption">PATRIMOINE</div><a href="/gestion/inventaire"><span>▣</span> Intendance & inventaire</a>{% endif %}
+      {% if admin_can('finances.read') %}<div class="side-caption nav-caption">{{ tr('FINANCES') }}</div><a href="/finances"><span>◈</span> {{ tr('Finances') }}</a><a href="/finances/cotisations"><span>¤</span> {{ tr('Cotisations') }}</a>{% if admin_can('finances.update') %}<a href="/parametres/tarifs"><span>¤</span> {{ tr('Tarification') }}</a>{% endif %}{% endif %}
+      {% if admin_can('settings.update') %}<div class="side-caption nav-caption">OUTILS TECHNIQUES</div><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/parametres/notifications"><span>◉</span> Notifications</a><a href="/parametres/carrousel"><span>▧</span> Carrousel d’accueil</a>{% endif %}
+      {% if admin_can('administration.manage') %}<div class="side-caption nav-caption">{{ tr('SYSTÈME') }}</div><a href="/administration"><span>⚙</span> {{ tr('Administration') }}</a><a href="/parametres/identite"><span>✦</span> {{ tr('Identité visuelle') }}</a><a href="/parametres/notifications"><span>◉</span> Tests des notifications</a><a href="/parametres/cartes"><span>▣</span> Cartes de membre</a><a href="/parametres/carrousel"><span>▧</span> {{ tr('Carrousel d’accueil') }}</a><a href="/audit"><span>▤</span> {{ tr('Journal d’audit') }}</a><a href="/corbeille"><span>♲</span> Corbeille</a>{% endif %}
+      {% if admin_can('communications.read') %}<a href="/campagnes-mail"><span>✉</span> {{ tr('Campagnes e-mail') }}</a><a href="/diffusion"><span>◉</span> Diffusion multicanale</a>{% endif %}
       <div class="nav-account-actions"><a href="{{ url_for('admin_profile') }}"><span>◉</span> {{ tr('Mon profil') }}</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="logout-button" aria-label="Déconnexion" title="Déconnexion"><svg class="logout-power-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.75v8.5M6.2 5.9a8.25 8.25 0 1 0 11.6 0"/></svg></button></form></div>
     </nav>
     <div class="sidebar-bottom">
@@ -77,6 +79,33 @@
         </a>
       </div>
     </header>
+    <nav class="admin-top-navigation" aria-label="Navigation principale">
+      <a class="admin-top-home" href="/gestion">⌂ <span>Tableau de bord</span></a>
+      <details class="admin-top-menu"><summary>Organisation <span>⌄</span></summary><div class="admin-top-dropdown">
+        {% if admin_can('structures.read') %}<a href="/structures">Structures</a>{% endif %}
+        {% if admin_can('members.read') %}<a href="/membres">Membres et adhésions</a>{% endif %}
+        {% if admin_can('officials.read') %}<a href="/responsables">Responsables</a>{% endif %}
+      </div></details>
+      <details class="admin-top-menu"><summary>Activités & contenus <span>⌄</span></summary><div class="admin-top-dropdown">
+        {% if admin_can('activities.read') %}<a href="/activites">Activités</a>{% endif %}
+        {% if admin_can('news.read') %}<a href="/actualites">Actualités</a>{% endif %}
+        {% if admin_can('documents.read') %}<a href="/documents">Documents</a>{% endif %}
+        {% if admin_can('media.read') %}<a href="/gestion/medias">Galerie photos & vidéos</a>{% endif %}
+        {% if admin_can('communications.read') %}<a href="/diffusion">Diffusion multicanale</a><a href="/campagnes-mail">Campagnes e-mail</a>{% endif %}
+      </div></details>
+      {% if admin_can('inventory.read') %}<a class="admin-top-home" href="/gestion/inventaire">Patrimoine & inventaire</a>{% endif %}
+      {% if admin_can('finances.read') %}<details class="admin-top-menu"><summary>Finances <span>⌄</span></summary><div class="admin-top-dropdown">
+        <a href="/finances">Trésorerie</a><a href="/finances/cotisations">Cotisations</a>{% if admin_can('finances.update') %}<a href="/parametres/tarifs">Tarification</a>{% endif %}
+      </div></details>{% endif %}
+      {% if admin_can('settings.update') %}<details class="admin-top-menu"><summary>Outils techniques <span>⌄</span></summary><div class="admin-top-dropdown"><a href="/parametres/identite">Identité visuelle</a><a href="/parametres/notifications">Notifications</a><a href="/parametres/carrousel">Carrousel d’accueil</a></div></details>{% endif %}
+      {% if admin_can('administration.manage') %}<details class="admin-top-menu"><summary>Système <span>⌄</span></summary><div class="admin-top-dropdown">
+        <a href="/administration">Comptes, rôles et permissions</a><a href="/audit">Journal d’audit</a><a href="/corbeille">Corbeille</a>
+        <a href="/parametres/identite">Identité visuelle</a><a href="/parametres/notifications">Notifications</a><a href="/parametres/cartes">Cartes de membre</a><a href="/parametres/carrousel">Carrousel d’accueil</a>
+      </div></details>{% endif %}
+      <div class="admin-top-spacer"></div>
+      <a class="admin-top-account" href="{{ url_for('admin_profile') }}">Mon profil</a>
+      <a class="admin-top-password" href="{{ url_for('admin_change_password') }}">Mot de passe</a>
+    </nav>
     {% block content %}{% endblock %}
 
   </main>

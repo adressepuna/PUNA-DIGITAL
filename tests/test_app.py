@@ -35,6 +35,7 @@ def test_membership_form_embeds_complete_geography_without_network_fetch():
     client = app.test_client()
     response = client.get("/adhesion")
     assert response.status_code == 200
+    assert b'id="remove-photo"' in response.data
     assert b'id="rdc-geo-data"' in response.data
     assert b"Kinshasa" in response.data
     assert b"Mongala" in response.data
@@ -106,7 +107,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     with app.app_context():
         member = MembershipApplication(
             reference=reference, first_name="Test", last_name="Membre",
-            email="", phone="+243000000000", province="Kinshasa",
+            email="member-login-test@example.org", phone="+243000000000", province="Kinshasa",
             city="Kinshasa", category="effectif", consent=True,
             status="approved", member_number=member_number
         )
@@ -127,7 +128,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     page = client.get("/espace-membre/connexion")
     token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
     response = client.post("/espace-membre/connexion", data={
-        "username": member_number, "password": "PUNA", "csrf_token": token
+        "email": "member-login-test@example.org", "password": "PUNA", "csrf_token": token
     })
     assert response.status_code == 302
     assert "/espace-membre/mot-de-passe" in response.headers["Location"]
@@ -233,6 +234,8 @@ def test_dashboard_has_live_kpis_and_chart(monkeypatch):
     assert response.status_code == 200
     assert b"punaMembershipBars" in response.data
     assert b"Centre de pilotage" in response.data
+    assert b"admin-top-navigation" in response.data
+    assert b"Organisation" in response.data
 
 
 def test_management_modules_are_operational_and_role_limited():
@@ -443,7 +446,7 @@ def test_approved_member_card_and_qr_are_available_to_secretariat():
     card = client.get(f"/membres/{reference}/carte")
     qr = client.get(f"/membres/{reference}/qr.png")
     assert card.status_code == 200
-    assert b"Carte de membre PUNA" in card.data
+    assert b"Carte officielle de membre" in card.data
     assert qr.status_code == 200
     assert qr.mimetype == "image/png"
 
@@ -1007,3 +1010,203 @@ def test_member_card_template_contains_duplex_and_issue_controls():
     assert "Imprimer recto-verso" in template
     assert "Confirmer la délivrance de la carte" in template
     assert "member-card-qr" in template
+
+
+def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_access():
+    import secrets
+    from app import (db, AdminUser, AdminRole, AdminPermission,
+                     AdminRolePermission, AdminUserRole, AdminUserPermission)
+    from werkzeug.security import generate_password_hash
+    suffix=secrets.token_hex(5)
+    role=AdminRole(slug="test_finance_read_"+suffix,name="Test finance read",description="Test")
+    user=AdminUser(username="rbac_"+suffix,password_hash=generate_password_hash("Test-Password-123!"),
+                   role=role.slug,active=True)
+    with app.app_context():
+        db.session.add(role)
+        db.session.flush()
+        permission=AdminPermission.query.filter_by(code="finances.read").first()
+        assert permission is not None
+        db.session.add(AdminRolePermission(role_id=role.id,permission_id=permission.id))
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by="test"))
+        db.session.commit()
+        user_id=user.id
+        intendance=AdminRole.query.filter_by(slug="intendance").first()
+        finance_codes={row[0] for row in db.session.query(AdminPermission.code)
+            .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+            .filter(AdminRolePermission.role_id==intendance.id,AdminPermission.module=="finances").all()}
+        assert not finance_codes
+        intendant_user=AdminUser(username="intendant_"+suffix,password_hash=generate_password_hash("Test-Password-123!"),
+            role="intendance",active=True)
+        db.session.add(intendant_user); db.session.flush()
+        db.session.add(AdminUserRole(user_id=intendant_user.id,role_id=intendance.id,assigned_by="test"))
+        finance_read=AdminPermission.query.filter_by(code="finances.read").first()
+        db.session.add(AdminUserPermission(user_id=intendant_user.id,permission_id=finance_read.id,
+            allowed=True,assigned_by="test"))
+        db.session.commit()
+        intendant_user_id=intendant_user.id
+
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_user_id"]=user_id
+        sess["admin_username"]="rbac-test"
+    page=client.get("/finances")
+    assert page.status_code==200
+    import re
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    assert client.post("/finances",data={"csrf_token":token}).status_code==403
+
+    with app.app_context():
+        permission=AdminPermission.query.filter_by(code="finances.read").first()
+        db.session.add(AdminUserPermission(user_id=user_id,permission_id=permission.id,
+            allowed=False,assigned_by="test"))
+        db.session.commit()
+    assert client.get("/finances").status_code==403
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_user_id"]=intendant_user_id
+        sess["admin_username"]="intendant-test"
+    assert client.get("/finances").status_code==403
+
+
+def test_media_gallery_upload_publish_and_public_access():
+    import io, re, secrets
+    from PIL import Image
+    from app import db, PartyMedia
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="media-test"
+        sess["admin_role"]="communication"
+    page=client.get("/gestion/medias")
+    assert page.status_code==200
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    image_buffer=io.BytesIO()
+    Image.new("RGB",(180,120)).save(image_buffer,format="PNG")
+    image_buffer.seek(0)
+    title="Photo galerie "+secrets.token_hex(4)
+    response=client.post("/gestion/medias",data={
+        "csrf_token":token,"title":title,"album":"Activités nationales",
+        "description":"Photo de test",
+        "file":(image_buffer,"photo-test.png","image/png")
+    },content_type="multipart/form-data")
+    assert response.status_code==302
+    with app.app_context():
+        item=PartyMedia.query.filter_by(title=title).first()
+        assert item is not None and item.media_type=="image"
+        assert item.is_public is False and item.thumbnail_data
+        media_id=item.id
+    assert client.get(f"/medias/{media_id}/fichier").status_code==404
+    response=client.post(f"/gestion/medias/{media_id}/publication",data={"csrf_token":token})
+    assert response.status_code==302
+    assert client.get(f"/medias/{media_id}/fichier").status_code==200
+    assert client.get(f"/medias/{media_id}/miniature").status_code==200
+    homepage=client.get("/")
+    assert homepage.status_code==200
+    assert title.encode() in homepage.data
+
+    video_title="Vidéo galerie "+secrets.token_hex(4)
+    cover_buffer=io.BytesIO()
+    Image.new("RGB",(160,90)).save(cover_buffer,format="PNG")
+    cover_buffer.seek(0)
+    video_bytes=b"\x00\x00\x00\x18ftypisom"+b"sample-video-content"
+    response=client.post("/gestion/medias",data={
+        "csrf_token":token,"title":video_title,"album":"Reportages",
+        "file":(io.BytesIO(video_bytes),"reportage.mp4","video/mp4"),
+        "thumbnail":(cover_buffer,"cover.png","image/png")
+    },content_type="multipart/form-data")
+    assert response.status_code==302
+    with app.app_context():
+        video=PartyMedia.query.filter_by(title=video_title).first()
+        assert video is not None and video.media_type=="video"
+        assert video.thumbnail_data
+        video_id=video.id
+    response=client.post(f"/gestion/medias/{video_id}/publication",data={"csrf_token":token})
+    assert response.status_code==302
+    video_response=client.get(f"/medias/{video_id}/fichier")
+    assert video_response.status_code==200 and video_response.mimetype=="video/mp4"
+    assert client.get(f"/medias/{video_id}/miniature").status_code==200
+
+
+def test_intendance_can_manage_inventory_but_not_finances():
+    import re, secrets
+    from app import db, InventoryItem, InventoryMovement
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="intendance-test"
+        sess["admin_role"]="intendance"
+    page=client.get("/gestion/inventaire")
+    assert page.status_code==200
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    asset_code="PUNA-INV-TEST-"+secrets.token_hex(4).upper()
+    response=client.post("/gestion/inventaire",data={
+        "csrf_token":token,"asset_code":asset_code,"name":"Ordinateur de test",
+        "category":"Matériel informatique","quantity":"2","condition":"bon",
+        "province":"Kinshasa","location":"Siège national","custodian":"Service Intendance"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        item=InventoryItem.query.filter_by(asset_code=asset_code).first()
+        assert item is not None and item.quantity==2
+        item_id=item.id
+    response=client.post(f"/gestion/inventaire/{item_id}/mouvement",data={
+        "csrf_token":token,"movement_type":"affectation","quantity":"2",
+        "to_location":"Bureau administratif","responsible":"Agent de garde","note":"Affectation initiale"
+    })
+    assert response.status_code==302
+    with app.app_context():
+        item=db.session.get(InventoryItem,item_id)
+        movement=InventoryMovement.query.filter_by(item_id=item_id,movement_type="affectation").first()
+        assert item.location=="Bureau administratif"
+        assert movement is not None
+    assert client.get("/finances").status_code==403
+
+
+def test_admin_territorial_scopes_limit_member_records_and_unit_descendants():
+    import secrets
+    from app import (db, AdminUser, AdminUserScope, OrganizationalUnit,
+                     MembershipApplication, _admin_scope_allows_member,
+                     _admin_scope_allows_unit, _admin_scope_member_query)
+    suffix = secrets.token_hex(4)
+    with app.app_context():
+        account = AdminUser(username="scope-"+suffix, password_hash="unused", role="secretariat", active=True)
+        province_unit = OrganizationalUnit(name="Fédération test "+suffix, level="federation", province="Kinshasa", active=True)
+        db.session.add_all([account, province_unit]); db.session.flush()
+        child = OrganizationalUnit(name="Section test "+suffix, level="section", province="Kinshasa", parent_id=province_unit.id, active=True)
+        db.session.add(child); db.session.flush()
+        allowed = MembershipApplication(reference="PUNA-SCOPE-A-"+suffix, first_name="A", last_name="Autorisé", email="a"+suffix+"@example.org", phone="+243000000001", province="Kinshasa", city="Kinshasa", federation=province_unit.name, category="effectif", consent=True, status="approved")
+        denied = MembershipApplication(reference="PUNA-SCOPE-B-"+suffix, first_name="B", last_name="Refusé", email="b"+suffix+"@example.org", phone="+243000000002", province="Kinshasa", city="Kinshasa", federation="Autre fédération", category="effectif", consent=True, status="approved")
+        db.session.add_all([allowed, denied])
+        db.session.add(AdminUserScope(user_id=account.id, scope_type="unit", unit_id=province_unit.id, assigned_by="test"))
+        db.session.commit()
+        with app.test_request_context("/"):
+            from flask import session
+            session["admin_user_id"] = account.id
+            session["admin_authenticated"] = True
+            assert _admin_scope_allows_unit(child.id)
+            assert _admin_scope_allows_member(allowed)
+            assert not _admin_scope_allows_member(denied)
+            visible = _admin_scope_member_query(MembershipApplication.query.filter(MembershipApplication.reference.in_([allowed.reference, denied.reference]))).all()
+            assert [m.reference for m in visible] == [allowed.reference]
+        AdminUserScope.query.filter_by(user_id=account.id).delete(synchronize_session=False)
+        db.session.delete(allowed); db.session.delete(denied); db.session.delete(child)
+        db.session.delete(province_unit); db.session.delete(account); db.session.commit()
+
+
+def test_inactive_official_portrait_is_not_public():
+    import secrets
+    from app import db, PartyOfficial
+    suffix=secrets.token_hex(4)
+    with app.app_context():
+        official=PartyOfficial(full_name="Responsable test "+suffix,title="Test",
+            active=False,portrait_data=b"\xff\xd8\xfftest",portrait_mimetype="image/jpeg")
+        db.session.add(official); db.session.commit()
+        official_id=official.id
+    response=app.test_client().get(f"/responsables/{official_id}/portrait")
+    assert response.status_code==404
+    with app.app_context():
+        official=db.session.get(PartyOfficial,official_id)
+        db.session.delete(official); db.session.commit()

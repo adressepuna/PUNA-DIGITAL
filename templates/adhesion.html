@@ -25,7 +25,7 @@
         <label>{{ tr('État civil') }} <em>*</em><select name="civil_status" required><option value="">{{ tr('Sélectionner') }}</option>{% for x in ['Célibataire','Marié(e)','Divorcé(e)','Veuf / Veuve'] %}<option value="{{ x }}" {% if data.get('civil_status')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
       </div>
       <aside class="puna-photo-card"><div class="puna-photo-preview" id="photo-preview"><span>PHOTO<br>D’IDENTITÉ</span></div>
-        <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">{{ tr('Importer depuis la galerie') }}</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">{{ tr('Prendre une photo') }}</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" data-camera-capture="user" required hidden></div>
+        <div class="puna-photo-actions"><button type="button" class="puna-photo-action" id="choose-photo">{{ tr('Importer depuis la galerie') }}</button><button type="button" class="puna-photo-action puna-camera-action" id="take-photo">{{ tr('Prendre une photo') }}</button><button type="button" class="puna-photo-action" id="remove-photo" hidden>{{ tr('Supprimer la photo') }}</button><input type="file" name="photo" id="member-photo" accept="image/jpeg,image/png,image/webp" data-camera-capture="user" required hidden></div>
         <label class="puna-photo-zoom">{{ tr('Recadrer / zoomer') }}<input type="range" id="photo-zoom" min="1" max="3" step=".05" value="1" disabled></label>
         <small class="puna-photo-pan-hint">{{ tr('Faites glisser la photo pour ajuster le cadrage.') }}</small>
         <small>Importation ou capture directe · JPG, PNG, WEBP · jusqu’à 10 Mo avant optimisation automatique.</small>
@@ -92,7 +92,7 @@
 .puna-photo-preview img{width:100%;height:100%;object-fit:cover}
 @media(max-width:680px){.puna-form-brand img{width:94px;height:94px}.puna-photo-actions{grid-template-columns:1fr}}
 </style>
-<script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261216-3" defer></script>
+<script src="{{ url_for('static', filename='membership-premium.js') }}?v=20261217-1" defer></script>
 <script src="{{ url_for('static', filename='offline-membership.js') }}?v=20261216-2" defer></script>
 <script src="{{ url_for('static', filename='membership-geography.js') }}?v=20261216-1" defer></script>
 {% endblock %}
