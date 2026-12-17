@@ -1,0 +1,24 @@
+.official-marks{display:flex;justify-content:center;gap:3mm;align-items:center;break-inside:avoid;font:10px/1.2 Arial,sans-serif;text-align:left;margin:2mm auto;overflow-wrap:anywhere}
+.official-marks>img,.official-marks>span{width:17mm;height:17mm;object-fit:contain}
+.official-marks div img,.official-marks div span{display:block;width:36mm;height:11mm;object-fit:contain;object-position:left}
+.official-marks span{font-size:9px;color:#555}
+body .sign{margin-top:4mm}
+body:not(.thermal) .receipt{height:auto;min-height:130mm;padding:6mm 8mm;overflow:visible;break-inside:avoid}
+body:not(.thermal) .grid{margin:2mm 0;gap:1mm 4mm}
+body:not(.thermal) .field{padding:1mm 0;overflow-wrap:anywhere}
+body:not(.thermal) .foot{margin-top:2mm}
+body:not(.thermal) .title{margin:2mm 0 1mm}
+body:not(.thermal) .amount{padding:2mm}
+body.thermal .official-marks{filter:grayscale(1) contrast(1.6)}
+@media screen and (max-width:760px){
+ body.a4 .sheet{width:100%;padding:8px}
+ body:not(.thermal) .receipt{padding:18px 12px}
+ body:not(.thermal) .head{flex-wrap:wrap}
+ body:not(.thermal) .grid{grid-template-columns:minmax(0,1fr)}
+ body:not(.thermal) .amount{flex-wrap:wrap}
+ body:not(.thermal) .toolbar{flex-wrap:wrap}
+}
+@media print{
+ @page ticket{size:80mm 210mm;margin:3mm}
+ html:has(body.thermal),body.thermal{page:ticket}
+}

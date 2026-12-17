@@ -47,6 +47,17 @@ def _pdf_document(title, rows):
         ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#cbd5e1")),("VALIGN",(0,0),(-1,-1),"TOP"),
         ("PADDING",(0,0),(-1,-1),8)]))
     story.extend([table, Spacer(1, 18), Paragraph("Document généré automatiquement par PUNA DIGITAL.", styles["Italic"])])
+    if title.startswith("REÇU "):
+        from reportlab.platypus import Image as PdfImage
+        doc = _document_settings()
+        def mark(key, width):
+            if not doc.get(key):
+                return Spacer(width, 54)
+            return PdfImage(BytesIO(base64.b64decode(doc[key].split(",")[1])), width, 54, kind="proportional")
+        story.extend([Spacer(1,14), Table([[mark("stamp",60),
+            [Paragraph(pdf_text(doc["sg_name"]), styles["Heading4"]),
+             Paragraph(pdf_text(doc["sg_title"]), styles["Italic"]), mark("signature",150)]]],
+            colWidths=[80,325])])
     SimpleDocTemplate(buffer, pagesize=A4).build(story)
     return buffer.getvalue()
 
@@ -848,7 +859,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
+    if request.path.startswith(("/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
@@ -924,6 +935,11 @@ class GatewayTransaction(db.Model):
     last_error = db.Column(db.String(500))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class DocumentMark(db.Model):
+    kind = db.Column(db.String(20), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
 
 
 class ApplicationSetting(db.Model):
@@ -2662,7 +2678,7 @@ def contribution_receipt(contribution_id):
         f"{contribution.reference} · format {receipt_format}")
     db.session.commit()
     return render_template("receipt_thermal.html" if receipt_format=="thermal" else "receipt_a4.html",
-        contribution=contribution,member=member,printed_at=datetime.now(timezone.utc))
+        contribution=contribution,member=member,doc=_document_settings(),printed_at=datetime.now(timezone.utc))
 
 
 @app.route("/finances/operation/<int:entry_id>/recu")
@@ -2681,7 +2697,7 @@ def finance_entry_receipt(entry_id):
         f"{entry.reference or 'FIN-'+str(entry.id)} · format {receipt_format}")
     db.session.commit()
     return render_template("finance_entry_receipt.html",entry=entry,member=member,
-        receipt_format=receipt_format,printed_at=datetime.now(timezone.utc))
+        receipt_format=receipt_format,doc=_document_settings(),printed_at=datetime.now(timezone.utc))
 
 
 @app.route("/accueil/carrousel", methods=["GET", "POST"])
@@ -3961,34 +3977,96 @@ def adhesion():
     return _membership_submission(local_mode=False)
 
 
-def _member_card_settings():
-    defaults={"party_name":"PARTI DE L’UNITÉ NATIONALE","card_motto":"PAIX · UNITÉ · TRAVAIL","card_primary_color":"#102b67","card_accent_color":"#c49a2c","card_back_text":"Le titulaire s’engage à respecter les Statuts, le Règlement intérieur et les décisions régulièrement prises par les organes compétents du PUNA.","card_validity":"Valable jusqu’à décision contraire du Secrétariat général","card_footer":"Carte personnelle · Non cessible"}
-    saved={x.key:x.value for x in ApplicationSetting.query.filter(ApplicationSetting.key.in_(list(defaults))).all()}
-    return {k:saved.get(k,v) for k,v in defaults.items()}
+DOCUMENT_DEFAULTS = {
+    "sg_name": "Joséphine Pacifique LOKUMU",
+    "sg_title": "Secrétaire Générale",
+    "sg_address": "46, Av. Sendwe, Q/Matonge, C/Kalamu",
+}
+
+
+def _document_settings():
+    values = DOCUMENT_DEFAULTS.copy()
+    for row in ApplicationSetting.query.filter(ApplicationSetting.key.in_(values.keys())):
+        values[row.key] = row.value
+    for mark in DocumentMark.query.all():
+        values[mark.kind] = "data:image/png;base64," + base64.b64encode(mark.data).decode("ascii")
+    return values
+
+
+def _read_marks():
+    from PIL import Image, ImageOps
+    import hashlib
+    images = {}
+    for key in ("recto", "signature", "stamp"):
+        upload = request.files.get(key)
+        if not upload or not upload.filename:
+            continue
+        raw = upload.read(3 * 1024 * 1024 + 1)
+        if len(raw) > 3 * 1024 * 1024:
+            raise ValueError
+        if key == "recto" and hashlib.sha256(raw).hexdigest() != "472285dd36212c2f54bebc31de1372012dc7c29037097e7593218db895f87d92":
+            raise ValueError
+        with Image.open(BytesIO(raw), formats=["PNG", "JPEG", "WEBP"]) as source:
+            if source.width * source.height > 12000000 or source.is_animated:
+                raise ValueError
+            im = ImageOps.exif_transpose(source).convert("RGBA")
+        if key == "recto":
+            # Séparer les encres bleues sans reprendre le texte ni le portrait.
+            for name, box in (("stamp",(78,1016,301,1240)), ("signature",(240,1140,660,1311))):
+                part = im.crop(box)
+                for x in range(part.width):
+                    for y in range(part.height):
+                        r,g,b,a = part.getpixel((x,y))
+                        in_seal = (x+box[0]-190)**2 + (y+box[1]-1129)**2 <= 111**2
+                        if (name == "stamp") != in_seal or b-min(r,g)<15:
+                            part.putpixel((x,y),(0,0,0,0))
+                images[name] = part
+        else:
+            images[key] = im
+    result = {}
+    for key, im in images.items():
+        im.thumbnail((900, 600))
+        im.info.clear()
+        output = BytesIO()
+        im.save(output, "PNG")
+        result[key] = output.getvalue()
+    return result
 
 
 @app.route("/parametres/cartes",methods=["GET","POST"])
 @role_required("super_admin")
 def manage_member_cards():
-    keys=("party_name","card_motto","card_primary_color","card_accent_color","card_back_text","card_validity","card_footer")
-    if request.method=="POST":
-        values={k:request.form.get(k,"").strip()[:160] for k in keys}
-        if not values["party_name"] or not values["card_motto"] or not values["card_back_text"]:
-            flash("Le nom du parti, la devise et le texte du verso sont obligatoires.","error")
+    doc = _document_settings()
+    if request.method == "POST":
+        from PIL.Image import DecompressionBombError
+        values = {k: request.form.get(k,"").strip() for k in DOCUMENT_DEFAULTS}
+        try:
+            marks = _read_marks()
+            if any(not v or len(v)>90 for v in values.values()):
+                raise ValueError
+            if "recto" in request.files and request.files["recto"].filename and values["sg_name"] != DOCUMENT_DEFAULTS["sg_name"]:
+                raise ValueError
+        except (OSError, ValueError, SyntaxError, DecompressionBombError):
+            flash("Vérifiez les champs et les images. L’import groupé exige le recto original de Joséphine Pacifique LOKUMU.", "error")
             return redirect(url_for("manage_member_cards"))
-        for k in ("card_primary_color","card_accent_color"):
-            if not re.fullmatch(r"#[0-9a-fA-F]{6}",values[k]):
-                flash("Couleur invalide : utilisez le format #RRGGBB.","error")
-                return redirect(url_for("manage_member_cards"))
-        for k,v in values.items():
-            setting=ApplicationSetting.query.filter_by(key=k).first()
-            if setting is None: db.session.add(ApplicationSetting(key=k,value=v))
-            else: setting.value=v
-        _audit("configuration cartes membres","paramètres",None,"Modèles recto-verso mis à jour")
+        for key, value in values.items():
+            row = ApplicationSetting.query.filter_by(key=key).first()
+            if row is None:
+                db.session.add(ApplicationSetting(key=key, value=value))
+            else:
+                row.value = value
+        for key in ("signature", "stamp"):
+            if key in marks:
+                db.session.merge(DocumentMark(kind=key, data=marks[key]))
+            elif request.form.get("remove_"+key) or (key=="signature" and values["sg_name"]!=doc["sg_name"]):
+                row = db.session.get(DocumentMark, key)
+                if row:
+                    db.session.delete(row)
+        _audit("configuration cartes membres","paramètres",None,"Cartes et reçus · identité et marques officielles")
         db.session.commit()
-        flash("Les paramètres des cartes de membre ont été enregistrés.","success")
+        flash("Réglages enregistrés pour les cartes et les reçus.", "success")
         return redirect(url_for("manage_member_cards"))
-    return render_template("member_cards_admin.html",card_settings=_member_card_settings())
+    return render_template("member_cards_admin.html", doc=doc)
 
 
 @app.route("/membres/<reference>/carte/delivrer",methods=["POST"])
@@ -4027,8 +4105,11 @@ def carte_membre(reference):
             valid_until=valid_dt.strftime("%d/%m/%Y")
         except (ValueError,TypeError):
             valid_until=None
+    office = PartyOfficial.query.filter_by(member_id=member.id,active=True).order_by(PartyOfficial.id.desc()).first()
+    position = office.title if office else {"effectif":"Membre effectif", "fondateur":"Membre fondateur",
+        "honneur":"Membre d’honneur", "sympathisant":"Membre sympathisant"}.get(member.category, "Membre")
     return render_template("member_card.html",member=member,photo_uri=photo_uri,
-        card_settings=_member_card_settings(),issued_at=issued.value if issued else None,valid_until=valid_until)
+        doc=_document_settings(), position=position,issued_at=issued.value if issued else None,valid_until=valid_until)
 
 
 
@@ -4043,9 +4124,9 @@ def carte_membre_qr(reference):
     if not _admin_scope_allows_member(member): abort(404)
     token=_member_qr_serializer().dumps({"reference":member.reference,"number":member.member_number})
     verification_url=url_for("verifier_carte_membre",token=token,_external=True)
-    qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=3)
+    qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=4)
     qr.add_data(verification_url); qr.make(fit=True)
-    image=qr.make_image(fill_color="#102b67",back_color="white")
+    image=qr.make_image(fill_color="black",back_color="white")
     buffer=BytesIO(); image.save(buffer,format="PNG"); buffer.seek(0)
     return send_file(buffer,mimetype="image/png",download_name="puna-carte-verification.png")
 
@@ -4492,7 +4573,7 @@ def dashboard_search_api():
         add(rows,"Équipement / Inventaire","/inventaire",lambda x:x.name,lambda x:f"{x.asset_code} · {x.location} · Qté {x.quantity}")
     if any(k in q for k in ("carte","cartes","badge","modèle carte","modele carte")) and can_search("membres"):
         results.append({"type":"Configuration","title":"Paramètres des cartes de membre",
-            "detail":"Modèle recto-verso, couleurs et mentions de la carte","url":"/parametres/cartes"})
+            "detail":"Cartes et reçus, signature et cachet du Secrétariat général","url":"/parametres/cartes"})
     unique=[]; seen=set()
     for item in results:
         key=(item["type"],item["title"],item["url"])

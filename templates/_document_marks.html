@@ -1,0 +1,5 @@
+<div class="official-marks">
+{% if doc.stamp %}<img src="{{ doc.stamp }}" alt="Cachet officiel">{% else %}<span>Cachet</span>{% endif %}
+<div><b>{{ doc.sg_name }}</b><br>{{ doc.sg_title }}
+{% if doc.signature %}<img src="{{ doc.signature }}" alt="Signature">{% else %}<span>Signature</span>{% endif %}</div>
+</div>

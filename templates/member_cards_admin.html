@@ -1,11 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Paramètres des cartes · PUNA DIGITAL{% endblock %}
+{% block title %}Cartes et reçus · PUNA DIGITAL{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="section-kicker">IDENTITÉ DES DOCUMENTS</div><h1>Configuration des cartes de membre</h1><p>Personnalisez les éléments communs au recto et au verso. Les changements n’altèrent aucun dossier membre.</p></section>
-{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
-<form method="post" class="panel premium-form card-settings-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
- <section><h2>Identité officielle</h2><div class="form-grid"><label>Nom affiché<input name="party_name" maxlength="160" required value="{{ card_settings.party_name }}"></label><label>Devise<input name="card_motto" maxlength="160" required value="{{ card_settings.card_motto }}"></label><label>Couleur principale<input type="color" name="card_primary_color" value="{{ card_settings.card_primary_color }}"></label><label>Couleur d’accentuation<input type="color" name="card_accent_color" value="{{ card_settings.card_accent_color }}"></label></div></section>
- <section><h2>Verso et validité</h2><div class="form-grid"><label class="full-field">Texte d’engagement<textarea name="card_back_text" rows="4" maxlength="160" required>{{ card_settings.card_back_text }}</textarea></label><label>Validité<input name="card_validity" maxlength="160" value="{{ card_settings.card_validity }}"></label><label>Pied de carte<input name="card_footer" maxlength="160" value="{{ card_settings.card_footer }}"></label></div></section>
- <div class="branding-actions"><button class="btn-primary" type="submit">Enregistrer les paramètres</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">Retour aux membres</a></div>
-</form>
+<section class="doc-config">
+<div class="eyebrow">SECRÉTARIAT GÉNÉRAL</div><h1>Cartes et reçus</h1>
+<p>Ces réglages s’appliquent à toutes les catégories, y compris lors des réimpressions.</p>
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+<form method="post" enctype="multipart/form-data" class="panel premium-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for key,label in [('sg_name','Nom du signataire'),('sg_title','Fonction'),('sg_address','Adresse du siège national')] %}
+<label>{{ label }}<input name="{{ key }}" value="{{ doc[key] }}" required maxlength="90"></label>
+{% endfor %}
+<p>Changer le nom efface l’ancienne signature. Le cachet reste en place.</p>
+<details><summary>Importer les deux marques depuis le recto original</summary>
+<p>Choisissez le fichier original 615824.jpg de Joséphine Pacifique LOKUMU. Seuls le cachet et la signature seront enregistrés.</p>
+<input type="file" name="recto" aria-label="Recto original"></details>
+<p>Vous pouvez aussi remplacer chaque image séparément. PNG transparent conseillé, JPEG ou WebP, 3 Mo maximum.</p>
+<div class="doc-grid">
+{% for key,label in [('signature','Signature'),('stamp','Cachet officiel')] %}
+<fieldset><legend>{{ label }}</legend>
+{% if doc[key] %}<img src="{{ doc[key] }}" alt="{{ label }}"><label><input type="checkbox" name="remove_{{ key }}"> Retirer</label>{% else %}<p>Image non importée</p>{% endif %}
+<input type="file" name="{{ key }}" accept="image/jpeg,image/png,image/webp" aria-label="{{ label }}"></fieldset>
+{% endfor %}
+</div>
+<button type="submit" class="btn-primary">Enregistrer les paramètres</button>
+<a href="{{ url_for('gestion_membres') }}">Retour aux membres</a>
+</form></section>
 {% endblock %}

@@ -24,7 +24,7 @@ body.thermal{background:#fff;color:#111;font:12px/1.4 Arial,sans-serif}.thermal 
 .thermal .amount{display:block;background:#fff;border:0;border-top:1px dashed #222;border-bottom:1px dashed #222;border-radius:0;padding:9px 0}.thermal .amount strong{display:block;font-size:20px;margin-top:5px}
 .thermal .sign{display:block;text-align:left}.thermal .sign div{margin-top:20px}.thermal .foot{border-top:1px dashed #222}
 @page{size:A4;margin:5mm}@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;padding:0;width:auto}.receipt{break-inside:avoid;margin-bottom:4mm}.thermal .sheet{width:74mm;margin:0 auto;padding:0}}
-</style></head>
+</style><link rel="stylesheet" href="/static/receipt-print.css"></head>
 <body class="{{ 'thermal' if receipt_format=='thermal' else 'a4' }}">
 <div class="toolbar">
 <a href="{{ url_for('finance_entry_receipt',entry_id=entry.id,format='a4') }}">Format A4</a>
@@ -47,7 +47,7 @@ body.thermal{background:#fff;color:#111;font:12px/1.4 Arial,sans-serif}.thermal 
 <div class="field"><small>Référence de transaction</small><b>{{ entry.reference or '—' }}</b></div>
 </div>
 <div class="amount"><span><small>MONTANT REÇU</small><br><b class="status">PAIEMENT ENREGISTRÉ</b></span><strong>{{ entry.amount }} {{ entry.currency }}</strong></div>
-<div class="sign"><div>Signature du caissier</div><div>Signature du payeur</div></div>
+{% include "_document_marks.html" %}<div class="sign"><div>Signature du caissier</div><div>Signature du payeur</div></div>
 <div class="foot">PUNA DIGITAL · Document généré par le système. Conservez ce reçu pour vos archives.</div>
 </section>
 {% endfor %}

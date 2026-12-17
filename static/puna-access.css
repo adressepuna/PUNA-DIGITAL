@@ -1,0 +1,22 @@
+@media screen{
+ body :where(a,button,input,textarea,select,summary,[tabindex]):focus-visible{outline:3px solid #0068e8!important;outline-offset:3px;box-shadow:0 0 0 3px white!important}
+ :where(main,form) :is(input,textarea,select,[id]){scroll-margin-block:110px 32px}
+ main :is(.panel,.form-card,.stat-card,.public-card){border-radius:18px;box-shadow:0 3px 8px #102b6706,0 12px 32px #102b670a}
+ main :is(.panel,.form-card) :is(input:not([type=checkbox],[type=radio],[type=color]),select,textarea){border-color:#9cafc8;border-radius:10px;max-width:100%}
+ main :is(.btn-primary,.btn-gold,.btn-quiet){min-height:44px;line-height:1.35;white-space:normal}
+ main :is(.table-wrap,.table-responsive){overflow:auto;overscroll-behavior-inline:contain;border-radius:14px}
+ main table :is(td,th){font-variant-numeric:tabular-nums}
+ main tr:focus-within{outline:2px solid #2373cf;outline-offset:-2px}
+ main .form-alert{overflow-wrap:anywhere;line-height:1.5}
+ main .form-alert.error{color:#8d1616;background:#fff1ef;border-inline-start:4px solid #bd2720}
+ main .form-alert.success{color:#07583d;background:#e9fbf4;border-inline-start:4px solid #087c50}
+}
+@media screen and (max-width:720px){
+ main form :is(input,textarea,select){font-size:16px!important}
+ main form :is(.form-grid,fieldset,label){min-width:0}
+ main :is(.page-heading,h1,h2){overflow-wrap:anywhere}
+ main .form-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html,body *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

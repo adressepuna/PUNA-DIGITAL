@@ -1,26 +1,61 @@
 {% extends "base.html" %}
 {% block title %}Carte de membre · {{ member.member_number }}{% endblock %}
 {% block content %}
-{% set category_key = member.category or 'effectif' %}
-{% set category_label = {'fondateur':'MEMBRE FONDATEUR','honneur':'MEMBRE D’HONNEUR','effectif':'MEMBRE EFFECTIF','sympathisant':'MEMBRE SYMPATHISANT'}.get(category_key,category_key|upper) %}
-<section class="member-card-page" data-category="{{ category_key|e }}" style="--card-primary:{{ card_settings.card_primary_color }};--card-accent:{{ card_settings.card_accent_color }}">
- <div class="card-page-toolbar"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL · DOCUMENT SÉCURISÉ</div><h1>Carte officielle de membre</h1><p>Carte PVC professionnelle · 85,6 × 54 mm · Recto et verso assortis.</p></div><div class="card-toolbar-actions"><button class="btn-primary" type="button" onclick="window.print()">Imprimer recto-verso</button><a class="btn-quiet" href="{{ url_for('gestion_membres') }}">← Retour aux membres</a></div></div>
- {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
- <div class="member-card-preview">
-  <article class="puna-id-card" aria-label="Recto de la carte de membre">
-   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>{{ card_settings.party_name }}</strong><small>CARTE OFFICIELLE DE MEMBRE</small></div><span>RDC</span></header>
-   <div class="id-card-main">{% if photo_uri %}<img class="id-card-photo" src="{{ photo_uri }}" alt="Photo du membre">{% else %}<div class="id-card-photo id-photo-empty">PHOTO</div>{% endif %}
-    <div class="id-card-details"><small>NUMÉRO DE MEMBRE</small><strong class="id-card-number">{{ member.member_number }}</strong><small>IDENTITÉ</small><b>{{ member.last_name }} {{ member.post_nom or '' }} {{ member.first_name }}</b><small>CATÉGORIE</small><b class="member-category-label">{{ category_label }}</b><small>FÉDÉRATION</small><b>{{ member.federation or '—' }}</b></div>
-   </div>
-   <footer><div><small>RÉSIDENCE</small><b>{{ member.province }}{% if member.current_commune %} · {{ member.current_commune }}{% elif member.city %} · {{ member.city }}{% endif %}</b><small>ORIGINE</small><b>{{ member.origin_province or 'Non renseignée' }}{% if member.origin_territory %} · {{ member.origin_territory }}{% endif %}</b></div><img class="member-card-qr" src="{{ url_for('carte_membre_qr',reference=member.reference) }}" alt="QR code de vérification"></footer>
-  </article>
-  <article class="puna-id-card-back" aria-label="Verso de la carte de membre">
-   <header><img src="{{ url_for('static',filename='puna-logo.jpg') }}" alt="Logo PUNA"><div><strong>{{ card_settings.party_name }}</strong><small>PAIX · UNITÉ · TRAVAIL</small></div></header>
-   <div class="card-back-content"><div class="back-seal">PUNA<span>PARTI DE L’UNITÉ NATIONALE</span></div><div class="back-commitment"><b>ENGAGEMENT DU MEMBRE</b><p>{{ card_settings.card_back_text }}</p><p>Cette carte est personnelle. Elle atteste l’appartenance du titulaire au PUNA, sous réserve des dispositions statutaires et réglementaires.</p></div><div class="card-signatures"><span>Secrétariat général</span><span>Autorité habilitée</span></div></div>
-   <footer><span>{{ card_settings.card_footer }}</span><span>{{ card_settings.card_validity }}</span></footer>
-  </article>
- </div>
+<style>@page{size:54mm 85.6mm;margin:0}</style>
+<section class="pv-page">
+<div class="pv-tools"><div><div class="eyebrow">SECRÉTARIAT GÉNÉRAL</div>
+<h1>Carte officielle de membre</h1><p>PVC vertical · 54 × 85,6 mm · Échelle 100 % · Bord long</p></div>
+<a href="{{ url_for('gestion_membres') }}">Retour aux membres</a>
+<button class="btn-primary" type="button" disabled id="pv-print">Imprimer recto-verso</button></div>
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+{% if not doc.signature or not doc.stamp or not photo_uri or not issued_at %}
+<p role="status">À vérifier avant impression · {% if not photo_uri %}Photo absente. {% endif %}{% if not doc.signature %}Signature absente. {% endif %}{% if not doc.stamp %}Cachet absent. {% endif %}{% if not issued_at %}Délivrance en attente.{% endif %}</p>
+{% endif %}
+<div class="pv-pair">
+<svg class="pv-face" viewBox="0 0 955 1536" preserveAspectRatio="none" role="img" aria-label="Recto de la carte de membre">
+<rect width="955" height="1536" fill="white"/>
+<image href="/static/puna-recto.webp" width="955" height="872"/>
+<defs><clipPath id="portrait"><circle cx="465" cy="406" r="193"/></clipPath></defs>
+{% if photo_uri %}<image href="{{ photo_uri }}" x="272" y="213" width="386" height="386" preserveAspectRatio="xMidYMid slice" clip-path="url(#portrait)"/>
+{% else %}<circle cx="465" cy="406" r="193" fill="#edf3ff"/><text x="465" y="422" text-anchor="middle" font-size="46">PHOTO</text>{% endif %}
+<g text-anchor="middle" font-weight="700">
+<text x="478" y="923" font-size="60" data-max="905">{{ member.first_name }} {{ member.post_nom or '' }} {{ member.last_name }}</text>
+<text x="478" y="975" font-size="44" font-style="italic" data-max="900">{{ position }}</text></g>
+{% if doc.stamp %}<image href="{{ doc.stamp }}" x="78" y="1016" width="223" height="224"/>{% endif %}
+<text x="312" y="1100" font-size="40" font-weight="700" data-max="620">{{ doc.sg_name }}</text>
+<text x="312" y="1140" font-size="40" font-style="italic" data-max="620">{{ doc.sg_title }}</text>
+{% if doc.signature %}<image href="{{ doc.signature }}" x="240" y="1140" width="420" height="171"/>{% endif %}
+<g text-anchor="middle" font-size="40">
+<text x="562" y="1349" fill="#d62a0b" data-max="745">N° Carte: {{ member.member_number or member.reference }}</text>
+<rect x="227" y="1378" width="529" height="49" fill="#00bd20"/>
+<text x="492" y="1416" fill="white" font-style="italic">{% if issued_at %}Délivrée le {{ issued_at[8:10] }}/{{ issued_at[5:7] }}/{{ issued_at[:4] }}{% else %}Non délivrée{% endif %}</text>
+<text x="478" y="1477" font-size="35" data-max="905">Siège National : {{ doc.sg_address.rsplit(',',1)[0] }}</text>
+{% if ',' in doc.sg_address %}<text x="478" y="1516" font-size="35" data-max="905">{{ doc.sg_address.rsplit(',',1)[1].strip() }}</text>{% endif %}</g>
+<path stroke="#00cd27" stroke-width="16" d="M0 1536H291"/><path stroke="#002f96" stroke-width="16" d="M291 1536H610"/><path stroke="#ffef00" stroke-width="16" d="M610 1536H955"/>
+</svg>
+<svg class="pv-face" viewBox="0 0 994 1536" preserveAspectRatio="none" role="img" aria-label="Verso de la carte de membre">
+<image href="/static/puna-verso.webp" width="994" height="1536"/>
+<image class="member-card-qr" href="{{ url_for('carte_membre_qr',reference=member.reference) }}" x="372" y="1170" width="250" height="250" style="image-rendering:pixelated"/>
+</svg>
+</div>
  <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte délivrée le {{ issued_at[:10] }}. Validité annuelle jusqu’au {{ valid_until or "date à vérifier" }}.{% else %}Carte prête à être contrôlée avant délivrance. La validité annuelle commence à la date de délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
- <p class="card-print-note">Pour une impression PVC : format 85,6 × 54 mm, échelle 100 % et recto-verso avec retournement sur le bord long. Sans duplex, imprimez les deux faces séparément.</p>
 </section>
+<script>
+async function prepareCard(){
+ const button=document.querySelector('#pv-print');
+ try{
+  await document.fonts.ready;
+  document.querySelectorAll('.pv-face text[data-max]').forEach(t=>{
+   const length=t.getComputedTextLength();
+   if(length>Number(t.dataset.max)) t.style.fontSize=(Number(t.getAttribute('font-size'))*Number(t.dataset.max)/length)+'px';
+  });
+  await Promise.all([...document.querySelectorAll('.pv-face image')].map(el=>{
+   const img=new Image(); img.src=el.href.baseVal;return img.decode();
+  }));
+  button.disabled=false;
+  button.onclick=()=>window.print();
+ }catch{button.textContent='Image indisponible · Actualisez la page'}
+}
+prepareCard();
+</script>
 {% endblock %}
