@@ -3377,6 +3377,23 @@ def sitemap_xml():
             document.uploaded_at.date().isoformat() if document.uploaded_at else lastmod,
         ))
 
+    # Pages individuelles des actualités publiées.
+    for item in PartyNews.query.filter_by(is_published=True).order_by(PartyNews.id.asc()).all():
+        public_urls.append((
+            url_for("public_news_detail", news_id=item.id),
+            item.published_at.date().isoformat() if item.published_at else
+            (item.created_at.date().isoformat() if item.created_at else lastmod),
+        ))
+
+    # Pages individuelles des activités publiques non annulées.
+    for item in PartyEvent.query.filter(~PartyEvent.status.in_(
+        ["cancelled", "annulee", "annulée", "draft", "brouillon"]
+    )).order_by(PartyEvent.id.asc()).all():
+        public_urls.append((
+            url_for("public_event_detail", event_id=item.id),
+            item.created_at.date().isoformat() if item.created_at else lastmod,
+        ))
+
     # Dédupliquer les URL sans perdre leur ordre.
     seen = set()
     entries = []
@@ -3495,6 +3512,22 @@ def public_official_detail(official_id):
     if not official.active:
         abort(404)
     return render_template("representant_officiel.html", representative=official)
+
+@app.route("/actualites/<int:news_id>")
+def public_news_detail(news_id):
+    item=db.session.get(PartyNews,news_id) or abort(404)
+    if not item.is_published:
+        abort(404)
+    return render_template("public_news_detail.html", item=item, canonical_url=url_for("public_news_detail",news_id=item.id,_external=True))
+
+
+@app.route("/activites/<int:event_id>")
+def public_event_detail(event_id):
+    item=db.session.get(PartyEvent,event_id) or abort(404)
+    if (item.status or "").lower() in {"cancelled","annulee","annulée","draft","brouillon"}:
+        abort(404)
+    return render_template("public_event_detail.html", item=item, canonical_url=url_for("public_event_detail",event_id=item.id,_external=True))
+
 
 
 REPRESENTANTS_PUNA = {
