@@ -4514,6 +4514,7 @@ def update_inventory_item(item_id):
         flash("Vérifiez les informations du bien.","error")
         return redirect(url_for("manage_inventory"))
     old_location=item.location
+    old_quantity=item.quantity
     item.name=name; item.category=category; item.quantity=quantity; item.condition=condition
     item.location=location; item.province=request.form.get("province","").strip()[:100]
     item.custodian=request.form.get("custodian","").strip()[:140]
@@ -4523,6 +4524,11 @@ def update_inventory_item(item_id):
         db.session.add(InventoryMovement(item_id=item.id,movement_type="transfert",quantity=quantity,
             from_location=old_location,to_location=location,responsible=item.custodian,
             note="Changement de localisation depuis la fiche du bien.",
+            created_by=session.get("admin_username","administrateur")))
+    if old_quantity!=quantity:
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="inventaire",quantity=quantity,
+            from_location=old_location,to_location=location,responsible=item.custodian,
+            note=f"Ajustement de quantité : {old_quantity} → {quantity}.",
             created_by=session.get("admin_username","administrateur")))
     _audit("modification bien inventorié","inventaire",item.id,item.asset_code)
     db.session.commit()
@@ -4544,12 +4550,22 @@ def inventory_movement(item_id):
     if movement_type not in INVENTORY_MOVEMENT_TYPES or quantity<1 or not to_location:
         flash("Précisez le type de mouvement, la quantité et la destination.","error")
         return redirect(url_for("manage_inventory"))
+    if movement_type=="sortie":
+        if quantity>item.quantity:
+            flash("La quantité sortie ne peut pas dépasser le stock inventorié.","error")
+            return redirect(url_for("manage_inventory"))
+    elif quantity!=item.quantity:
+        flash("Pour ce mouvement, indiquez la quantité totale enregistrée pour ce bien.","error")
+        return redirect(url_for("manage_inventory"))
     previous_location=item.location
     movement=InventoryMovement(item_id=item.id,movement_type=movement_type,quantity=quantity,
         from_location=previous_location,to_location=to_location,responsible=responsible or item.custodian,
         note=note,created_by=session.get("admin_username","administrateur"))
     item.location=to_location
     if responsible: item.custodian=responsible
+    if movement_type=="sortie":
+        item.quantity-=quantity
+        if item.quantity==0: item.is_archived=True
     item.updated_at=datetime.now(timezone.utc)
     if movement_type=="reparation": item.condition="a_reparer"
     elif movement_type=="retour" and item.condition=="a_reparer": item.condition="bon"
