@@ -70,7 +70,7 @@
     <header class="topbar">
       <div class="crumb"><a href="/gestion" aria-label="Retour au centre de pilotage">PUNA</a><span>/</span><a href="/gestion">{{ tr("Espace numérique") }}</a></div>
       <div class="page-history-controls" aria-label="Navigation entre les pages"><button type="button" data-page-history="back" aria-label="Page précédente" title="Page précédente">←</button><button type="button" data-page-history="forward" aria-label="Page suivante" title="Page suivante">→</button></div>
-<div class="puna-global-search-wrap" id="punaGlobalSearchWrap"><form class="puna-global-search" id="punaGlobalSearch" role="search"><input id="punaGlobalSearchInput" placeholder="Rechercher un membre, une structure, une activité…" autocomplete="off" aria-label="Recherche globale"><button type="submit" class="btn-small">Rechercher</button></form><div class="puna-search-results" id="punaGlobalSearchResults"></div></div>
+<div class="puna-global-search-wrap" id="punaGlobalSearchWrap"><form class="puna-global-search" id="punaGlobalSearch" role="search"><input id="punaGlobalSearchInput" placeholder="Rechercher dans tous les modules…" autocomplete="off" aria-label="Recherche globale"><button type="submit" class="btn-small">Rechercher</button><button type="button" id="punaDeepSearchButton" class="btn-small puna-deep-search">Recherche approfondie</button></form><div class="puna-search-results" id="punaGlobalSearchResults"></div></div>
       <div class="top-actions"><label class="language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
           <span class="top-profile-avatar">
@@ -200,6 +200,11 @@
 }
 </style>
 
+
+<style id="puna-deep-search-style">
+.puna-global-search .puna-deep-search{background:#173b7c!important;color:#fff!important;border:1px solid rgba(255,255,255,.2)!important}
+@media(max-width:760px){#admin-navigation .puna-global-search{grid-template-columns:minmax(0,1fr) auto!important}#admin-navigation .puna-global-search .puna-deep-search{grid-column:1/-1;width:100%!important;min-height:40px!important;background:#173b7c!important;color:#fff!important}}
+</style>
 <style id="puna-assistant-mobile-fix">
 /* PUNA DIGITAL — formulaire assistant mobile : zone de saisie réellement extensible */
 .puna-assist-panel{height:min(640px,82dvh)!important;max-height:min(640px,82dvh)!important;min-height:320px!important;display:none;flex-direction:column!important}
@@ -241,13 +246,13 @@
 </script>
 <script>
 (()=>{
- const f=document.getElementById('punaGlobalSearch'),i=document.getElementById('punaGlobalSearchInput'),box=document.getElementById('punaGlobalSearchResults');if(!f||!i||!box)return;let timer,seq=0;
+ const f=document.getElementById('punaGlobalSearch'),i=document.getElementById('punaGlobalSearchInput'),box=document.getElementById('punaGlobalSearchResults'),deep=document.getElementById('punaDeepSearchButton');if(!f||!i||!box)return;let timer,seq=0;
  const msg=t=>{box.replaceChildren();const d=document.createElement('div');d.className='search-status';d.textContent=t;box.appendChild(d);box.classList.add('open')};
- const run=async()=>{const q=i.value.trim(),id=++seq;if(q.length<2){box.classList.remove('open');return}msg('Recherche en cours…');
- try{const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'quick'})});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){if(id!==seq)return;throw new Error(r.status===401||r.status===403?'Votre session de gestion a expiré. Reconnectez-vous.':'Le serveur a renvoyé une page HTML au lieu des résultats. Vérifiez la session et la route API.')}if(id!==seq)return;if(!r.ok)throw new Error(d.error||'Recherche indisponible');box.replaceChildren();const rows=d.results||[];if(!rows.length){const n=document.createElement('div');n.className='search-status';n.textContent='Aucun résultat pour « '+q+' ».';box.appendChild(n)}
+ const run=async(mode='quick')=>{const q=i.value.trim(),id=++seq;if(q.length<2){box.classList.remove('open');return}msg(mode==='assistant'?'Recherche approfondie dans les modules autorisés…':'Recherche dans PUNA DIGITAL…');
+ try{const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode})});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){if(id!==seq)return;throw new Error(r.status===401||r.status===403?'Votre session de gestion a expiré. Reconnectez-vous.':'Le serveur a renvoyé une page HTML au lieu des résultats. Vérifiez la session et la route API.')}if(id!==seq)return;if(!r.ok)throw new Error(d.error||'Recherche indisponible');box.replaceChildren();if(d.answer){const summary=document.createElement('div');summary.className='search-status';summary.textContent=d.answer;box.appendChild(summary)}const rows=d.results||[];if(!rows.length&&!d.answer){const n=document.createElement('div');n.className='search-status';n.textContent='Aucun résultat pour « '+q+' ».';box.appendChild(n)}
  rows.forEach(v=>{const a=document.createElement('a');a.href=v.url;a.textContent=v.title;const sm=document.createElement('small');sm.textContent=(v.type||'Résultat')+' · '+(v.detail||'');a.appendChild(sm);box.appendChild(a)});box.classList.add('open')
  }catch(e){if(id===seq)msg(e.message||'Recherche impossible.')}};
- i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,180)});f.addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);run()});i.addEventListener('keydown',e=>{if(e.key==='Escape')box.classList.remove('open')});document.addEventListener('click',e=>{if(!f.contains(e.target)&&!box.contains(e.target))box.classList.remove('open')});
+ i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>run('quick'),220)});f.addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);run('quick')});if(deep)deep.addEventListener('click',()=>{clearTimeout(timer);run('assistant')});i.addEventListener('keydown',e=>{if(e.key==='Escape')box.classList.remove('open')});document.addEventListener('click',e=>{if(!f.contains(e.target)&&!box.contains(e.target))box.classList.remove('open')});
 })();;
 </script>
 <script>
