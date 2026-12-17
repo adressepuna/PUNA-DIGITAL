@@ -107,7 +107,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     with app.app_context():
         member = MembershipApplication(
             reference=reference, first_name="Test", last_name="Membre",
-            email="", phone="+243000000000", province="Kinshasa",
+            email="member-login-test@example.org", phone="+243000000000", province="Kinshasa",
             city="Kinshasa", category="effectif", consent=True,
             status="approved", member_number=member_number
         )
@@ -128,7 +128,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     page = client.get("/espace-membre/connexion")
     token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
     response = client.post("/espace-membre/connexion", data={
-        "username": member_number, "password": "PUNA", "csrf_token": token
+        "email": "member-login-test@example.org", "password": "PUNA", "csrf_token": token
     })
     assert response.status_code == 302
     assert "/espace-membre/mot-de-passe" in response.headers["Location"]
@@ -444,7 +444,7 @@ def test_approved_member_card_and_qr_are_available_to_secretariat():
     card = client.get(f"/membres/{reference}/carte")
     qr = client.get(f"/membres/{reference}/qr.png")
     assert card.status_code == 200
-    assert b"Carte de membre PUNA" in card.data
+    assert b"Carte officielle de membre" in card.data
     assert qr.status_code == 200
     assert qr.mimetype == "image/png"
 
