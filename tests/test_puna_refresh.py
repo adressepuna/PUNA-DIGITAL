@@ -69,3 +69,14 @@ def test_general_mode(client, monkeypatch):
         return BytesIO(b'{"output":[{"type":"message","content":[{"type":"output_text","text":"4"}]}]}')
     monkeypatch.setattr(urllib.request,"urlopen",reply)
     assert client.post("/api/assistant",json={"mode":"general","message":"Deux plus deux ?"}).json["answer"]=="4"
+
+
+def test_social_links(client):
+    from app import inject_branding
+    with app.test_request_context("/"):
+        db.session.add(ApplicationSetting(key="social_facebook", value="https://www.facebook.com/"))
+        db.session.add(ApplicationSetting(key="social_youtube", value="https://www.youtube.com/@example"))
+        db.session.commit()
+        links = inject_branding()["social_links"]
+        assert not links["facebook"]
+        assert links["youtube"].endswith("@example")
