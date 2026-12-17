@@ -1163,3 +1163,34 @@ def test_intendance_can_manage_inventory_but_not_finances():
         assert item.location=="Bureau administratif"
         assert movement is not None
     assert client.get("/finances").status_code==403
+
+
+def test_admin_territorial_scopes_limit_member_records_and_unit_descendants():
+    import secrets
+    from app import (db, AdminUser, AdminUserScope, OrganizationalUnit,
+                     MembershipApplication, _admin_scope_allows_member,
+                     _admin_scope_allows_unit, _admin_scope_member_query)
+    suffix = secrets.token_hex(4)
+    with app.app_context():
+        account = AdminUser(username="scope-"+suffix, password_hash="unused", role="secretariat", active=True)
+        province_unit = OrganizationalUnit(name="Fédération test "+suffix, level="federation", province="Kinshasa", active=True)
+        db.session.add_all([account, province_unit]); db.session.flush()
+        child = OrganizationalUnit(name="Section test "+suffix, level="section", province="Kinshasa", parent_id=province_unit.id, active=True)
+        db.session.add(child); db.session.flush()
+        allowed = MembershipApplication(reference="PUNA-SCOPE-A-"+suffix, first_name="A", last_name="Autorisé", email="a"+suffix+"@example.org", phone="+243000000001", province="Kinshasa", city="Kinshasa", federation=province_unit.name, category="effectif", consent=True, status="approved")
+        denied = MembershipApplication(reference="PUNA-SCOPE-B-"+suffix, first_name="B", last_name="Refusé", email="b"+suffix+"@example.org", phone="+243000000002", province="Kinshasa", city="Kinshasa", federation="Autre fédération", category="effectif", consent=True, status="approved")
+        db.session.add_all([allowed, denied])
+        db.session.add(AdminUserScope(user_id=account.id, scope_type="unit", unit_id=province_unit.id, assigned_by="test"))
+        db.session.commit()
+        with app.test_request_context("/"):
+            from flask import session
+            session["admin_user_id"] = account.id
+            session["admin_authenticated"] = True
+            assert _admin_scope_allows_unit(child.id)
+            assert _admin_scope_allows_member(allowed)
+            assert not _admin_scope_allows_member(denied)
+            visible = _admin_scope_member_query(MembershipApplication.query.filter_by(reference=allowed.reference).union(
+                MembershipApplication.query.filter_by(reference=denied.reference))).all()
+            assert [m.reference for m in visible] == [allowed.reference]
+        db.session.delete(allowed); db.session.delete(denied); db.session.delete(child)
+        db.session.delete(province_unit); db.session.delete(account); db.session.commit()
