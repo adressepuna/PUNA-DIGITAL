@@ -1,0 +1,1 @@
+(()=>{const select=document.querySelector('#shop-category');if(!select)return;select.addEventListener('change',()=>{document.querySelectorAll('#shop-products [data-category]').forEach(card=>{card.hidden=!!select.value&&card.dataset.category!==select.value;});});})();
