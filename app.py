@@ -5052,7 +5052,10 @@ def administration_module():
     assigned_roles={u.id:[row[0] for row in db.session.query(AdminRole.slug).join(AdminUserRole,AdminUserRole.role_id==AdminRole.id).filter(AdminUserRole.user_id==u.id,AdminRole.active.is_(True)).all()] for u in users}
     role_permission_ids={r.id:{row[0] for row in db.session.query(AdminRolePermission.permission_id).filter_by(role_id=r.id).all()} for r in role_records}
     user_permission_overrides={u.id:{row[0]:row[1] for row in db.session.query(AdminPermission.code,AdminUserPermission.allowed).join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id).filter(AdminUserPermission.user_id==u.id).all()} for u in users}
-    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles,role_permission_ids=role_permission_ids,user_permission_overrides=user_permission_overrides)
+    scope_records={u.id:AdminUserScope.query.filter_by(user_id=u.id).first() for u in users}
+    scope_units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
+    scope_provinces=sorted({u.province for u in scope_units if u.province})
+    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles,role_permission_ids=role_permission_ids,user_permission_overrides=user_permission_overrides,scope_records=scope_records,scope_units=scope_units,scope_provinces=scope_provinces)
 
 @app.route("/administration/roles/creer",methods=["POST"])
 @admin_required
