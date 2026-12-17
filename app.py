@@ -1028,6 +1028,24 @@ class PublicCatalogItem(db.Model):
         default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class StoreOrder(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    reference = db.Column(db.String(40), unique=True, nullable=False)
+    token = db.Column(db.String(64), unique=True, nullable=False)
+    checkout_key = db.Column(db.String(64), unique=True, nullable=False)
+    lines_json = db.Column(db.Text, nullable=False)
+    amount = db.Column(db.Numeric(14,2), nullable=False)
+    currency = db.Column(db.String(3), nullable=False)
+    customer_name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(180), nullable=False)
+    phone = db.Column(db.String(20), nullable=False)
+    network = db.Column(db.String(32), nullable=False)
+    mode = db.Column(db.String(16), nullable=False)
+    charge_id = db.Column(db.String(120), unique=True)
+    status = db.Column(db.String(24), nullable=False, default="initializing")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class BrandAsset(db.Model):
     __tablename__ = "brand_asset"
     id = db.Column(db.Integer, primary_key=True)
@@ -1840,7 +1858,7 @@ def _permission_module_for_endpoint(endpoint):
       "manage_contributions":"finances","record_local_contribution":"finances",
       "contribution_receipt":"finances","finance_entry_receipt":"finances",
       "manage_home_carousel":"settings","manage_notification_settings":"settings",
-      "manage_brand_identity":"settings","manage_tariffs":"finances","manage_public_catalog":"finances",
+      "manage_brand_identity":"settings","manage_tariffs":"finances","manage_public_catalog":"finances","store_orders_admin":"finances",
       "manage_media":"media","update_media":"media","toggle_media_publication":"media","archive_media":"media",
       "manage_inventory":"inventory","update_inventory_item":"inventory","inventory_movement":"inventory","archive_inventory_item":"inventory",
       "manage_broadcasts":"communications","broadcast_detail":"communications",
@@ -3117,7 +3135,187 @@ def public_tariffs():
     items = PublicCatalogItem.query.filter_by(published=True).order_by(
         PublicCatalogItem.sort_order, PublicCatalogItem.category, PublicCatalogItem.name,
         PublicCatalogItem.id).all()
-    return render_template("public_tariffs.html", tariffs=_tariff_settings(), items=items)
+    lines, totals, _ = _store_cart()
+    return render_template("public_tariffs.html", tariffs=_tariff_settings(), items=items,
+        cart_count=sum(line["qty"] for line in lines), categories=sorted({i.category for i in items}),
+        store_mode=_store_mode())
+
+
+def _store_mode():
+    if not _malipo_enabled():
+        return "off"
+    if _malipo_is_sandbox():
+        if session.get("admin_authenticated") and _module_access("finances"):
+            return "sandbox"
+        return "off"
+    return "live" if os.getenv("MALIPO_STORE_LIVE_ENABLED","0")=="1" else "off"
+
+
+def _store_cart():
+    cart = session.get("store_cart", {})
+    lines, totals, removed = [], {}, False
+    for key, qty in list(cart.items())[:30]:
+        if not str(key).isdigit() or type(qty) is not int or not 1 <= qty <= 20:
+            removed = True
+            continue
+        item = db.session.get(PublicCatalogItem,int(key))
+        if not item or not item.published or not item.available:
+            removed = True
+            continue
+        total = item.amount * qty
+        lines.append({"id":item.id,"name":item.name,"category":item.category,"qty":qty,
+            "price":str(item.amount),"currency":item.currency,"total":str(total)})
+        totals[item.currency] = totals.get(item.currency,Decimal("0")) + total
+    return lines, totals, removed
+
+
+def _store_quote(lines):
+    return hashlib.sha256(json.dumps(lines,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
+
+@app.post("/boutique/panier")
+def store_cart_change():
+    cart = dict(session.get("store_cart",{}))
+    item_id = request.form.get("item_id",type=int)
+    action = request.form.get("action","add")
+    if not item_id or action not in {"add","set","remove","buy"}: abort(400)
+    key = str(item_id)
+    qty = request.form.get("qty",1,type=int)
+    if action=="remove" or (action=="set" and qty==0):
+        cart.pop(key,None)
+    else:
+        item = db.session.get(PublicCatalogItem,item_id)
+        if not item or not item.published or not item.available: abort(404)
+        if not 1<=qty<=20: abort(400)
+        if key not in cart and len(cart)>=30: abort(400)
+        cart[key] = min(20,cart.get(key,0)+qty) if action=="add" else qty
+    session["store_cart"]=cart
+    if action=="add":
+        flash("Article ajouté au panier.","success")
+        return redirect(url_for("public_tariffs")+"#articles")
+    return redirect(url_for("store_cart_view"))
+
+
+@app.get("/panier")
+def store_cart_view():
+    lines, totals, removed = _store_cart()
+    if removed:
+        session["store_cart"]={str(line["id"]):line["qty"] for line in lines}
+        flash("Les articles indisponibles ont été retirés du panier.","warning")
+    return render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode())
+
+
+@app.route("/commande/checkout",methods=["GET","POST"])
+def store_checkout():
+    mode=_store_mode()
+    lines,totals,removed=_store_cart()
+    supported=(len(totals)==1 and "USD" in totals and totals["USD"]==totals["USD"].to_integral_value()
+        and 0<totals["USD"]<=1000000)
+    if request.method=="GET":
+        session["store_checkout_key"]=secrets.token_urlsafe(32)
+        return render_template("store_checkout.html",lines=lines,totals=totals,store_mode=mode,
+            supported=supported and not removed,quote=_store_quote(lines),checkout_key=session["store_checkout_key"])
+    key=request.form.get("checkout_key","")
+    if not key or key!=session.get("store_checkout_key"): abort(409)
+    existing=StoreOrder.query.filter_by(checkout_key=key).first()
+    if existing:
+        return redirect(url_for("store_order_status",token=existing.token))
+    if mode=="off" or not supported or removed or request.form.get("quote")!=_store_quote(lines):
+        flash("Le paiement n’est pas disponible ou le panier a changé. Vérifiez votre commande.","warning")
+        return redirect(url_for("store_cart_view"))
+    name=request.form.get("customer_name","").strip()
+    email=request.form.get("email","").strip()
+    phone=request.form.get("phone","").strip().replace(" ","")
+    network=request.form.get("network","")
+    if (not 1<=len(name)<=120 or len(email)>180 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email)
+            or not re.fullmatch(r"\+243\d{9}",phone)
+            or network not in {"VODACOM_MPESA","AIRTEL_MONEY","ORANGE_MONEY"}
+            or request.form.get("accept")!="1"):
+        flash("Vérifiez vos coordonnées et confirmez la commande.","error")
+        return redirect(url_for("store_checkout"))
+    order=StoreOrder(reference="CMD-"+secrets.token_hex(8).upper(),token=secrets.token_urlsafe(32),
+        checkout_key=key,lines_json=json.dumps(lines,ensure_ascii=False),amount=totals["USD"],currency="USD",
+        customer_name=name,email=email,phone=phone,network=network,mode=mode)
+    db.session.add(order)
+    from sqlalchemy.exc import IntegrityError
+    try: db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing=StoreOrder.query.filter_by(checkout_key=key).first()
+        if existing: return redirect(url_for("store_order_status",token=existing.token))
+        raise
+    session.pop("store_cart",None)
+    try:
+        callback=os.getenv("MALIPO_WEBHOOK_URL","").strip() or url_for("malipo_webhook",_external=True,_scheme="https")
+        charge=_malipo_api_request("POST","/charges",{"amount":int(order.amount),"currency":"USD",
+            "phone":order.phone,"network":order.network,"description":"PUNA - Commande "+order.reference,
+            "metadata":{"puna_order_reference":order.reference},"callback_url":callback},order.checkout_key)
+        charge_id=charge.get("id")
+        if not isinstance(charge_id,str) or not 0<len(charge_id)<=120: raise ValueError("Référence invalide")
+        order.charge_id=charge_id
+        order.status="pending"
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Initialisation commande Malipo non confirmée")
+    return redirect(url_for("store_order_status",token=order.token))
+
+
+def _store_apply_charge(order,charge):
+    mode="sandbox" if _malipo_is_sandbox() else "live"
+    if order.mode!=mode or not isinstance(charge,dict) or charge.get("id")!=order.charge_id:
+        raise ValueError("Transaction ou environnement incohérent")
+    if type(charge.get("amount")) is not int or charge["amount"]!=int(order.amount) or charge.get("currency")!=order.currency:
+        raise ValueError("Montant ou devise incohérent")
+    order=StoreOrder.query.filter_by(id=order.id).with_for_update().populate_existing().one()
+    if order.status=="paid": return
+    status=str(charge.get("status","")).lower()
+    if status in {"succeeded","paid","completed"}:
+        order.status="paid"
+        if order.mode=="live":
+            ref="VENTE-"+order.reference
+            if not FinanceEntry.query.filter_by(reference=ref).first():
+                db.session.add(FinanceEntry(entry_type="income",category="Vente articles",description="Commande "+order.reference,
+                    amount=order.amount,currency=order.currency,reference=ref,payment_method=order.network))
+    elif status in {"failed","declined","expired","cancelled","canceled"}: order.status="failed"
+    else: order.status="pending"
+    db.session.commit()
+
+
+@app.get("/commande/<token>")
+def store_order_status(token):
+    order=StoreOrder.query.filter_by(token=token).first_or_404()
+    if request.args.get("refresh")=="1" and order.charge_id and _malipo_enabled() and order.status!="paid":
+        try:
+            charge=_malipo_api_request("GET","/charges/"+order.charge_id)
+            _store_apply_charge(order,charge)
+        except Exception:
+            db.session.rollback()
+            flash("Vérification momentanément indisponible.","warning")
+    response=app.make_response(render_template("store_order.html",order=order,lines=json.loads(order.lines_json)))
+    response.headers["Cache-Control"]="no-store, private"
+    response.headers["Referrer-Policy"]="no-referrer"
+    return response
+
+
+@app.get("/commande/<token>/recu")
+def store_order_receipt(token):
+    order=StoreOrder.query.filter_by(token=token,status="paid",mode="live").first_or_404()
+    rows=[("Référence",order.reference),("Client",order.customer_name),("Montant",f"{order.amount} {order.currency}"),
+        ("Transaction",order.charge_id),("Canal",order.network)]
+    rows.extend((line["name"],f'{line["qty"]} × {line["price"]} {line["currency"]}') for line in json.loads(order.lines_json))
+    response=send_file(BytesIO(_pdf_document("REÇU DE VENTE - PAIEMENT CONFIRMÉ",rows)),mimetype="application/pdf",
+        as_attachment=True,download_name=order.reference+".pdf")
+    response.headers["Cache-Control"]="no-store, private"
+    return response
+
+
+@app.get("/finances/commandes")
+@role_required("super_admin","finances")
+def store_orders_admin():
+    if not _module_access("finances"): abort(403)
+    orders=StoreOrder.query.order_by(StoreOrder.created_at.desc()).limit(300).all()
+    return render_template("store_orders_admin.html",orders=orders)
 
 
 @app.route("/parametres/catalogue", methods=["GET","POST"])
@@ -5244,7 +5442,16 @@ def malipo_webhook():
     if GatewayTransaction.query.filter_by(webhook_event_id=event_id).first():
         return {"ok":True,"duplicate":True},200
     gateway=GatewayTransaction.query.filter_by(provider_charge_id=charge_id).first()
-    if not gateway: return {"ok":True,"ignored":True},200
+    if not gateway:
+        order=StoreOrder.query.filter_by(charge_id=charge_id).first()
+        if not order: return {"ok":True,"ignored":True},200
+        try:
+            _store_apply_charge(order,_malipo_api_request("GET","/charges/"+charge_id))
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Webhook commande Malipo non appliqué")
+            return {"ok":False,"error":"verification_failed"},503
+        return {"ok":True},200
     try:
         api_path="/transactions/" if gateway.network=="CARD" else "/charges/"
         charge=_malipo_api_request("GET",api_path+charge_id)
