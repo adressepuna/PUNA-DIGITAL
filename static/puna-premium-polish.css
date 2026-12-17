@@ -104,21 +104,6 @@ html body a:not([class]){color:#1747b8;text-underline-offset:3px}
  .back-seal{width:45px;height:45px;font-size:13px}
  .back-commitment p{font-size:6.5px}
 }
-@media print{
- @page{size:85.6mm 54mm;margin:0}
- html,body{width:85.6mm!important;margin:0!important;padding:0!important;background:#fff!important}
- .app-shell,.sidebar,.topbar,.public-footer,.card-page-toolbar,.card-issue-panel,.card-print-note,.form-alert{display:none!important}
- .main,.member-card-page{width:85.6mm!important;margin:0!important;padding:0!important}
- .member-card-preview{display:block!important;width:85.6mm!important}
- .puna-id-card,.puna-id-card-back{display:block!important;width:85.6mm!important;height:54mm!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;break-after:page;page-break-after:always}
- .puna-id-card-back{break-after:auto;page-break-after:auto}
- .puna-id-card header,.puna-id-card-back header{min-height:0;padding:2mm 3mm}
- .puna-id-card header img,.puna-id-card-back header img{width:8mm;height:8mm}
- .id-card-main{padding:2mm 3mm;gap:2mm}
- .id-card-details small{font-size:4.2pt}.id-card-details b{font-size:5.8pt}.id-card-number{font-size:7.5pt}
- .member-card-qr{width:11mm;height:11mm}
- .card-back-content{padding:2mm 3mm}
-}
 
 
 /* PUNA DIGITAL — lisibilité dashboard et menu mobile unifiés */
