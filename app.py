@@ -308,6 +308,8 @@ def _send_member_welcome_email(member, account, temporary_password=None):
     ])
     login_url = url_for("member_login", _external=True)
     reset_url = url_for("member_reset_password", token=_member_password_reset_token(account), _external=True)
+    full_name = " ".join(part for part in (member.last_name, member.post_nom, member.first_name) if part)
+    languages = [lang for lang in (member.notification_languages or "fr").split(",") if lang in SUPPORTED_LANGUAGES][:2] or ["fr"]
     access = (
         f"Votre adresse e-mail de connexion : {member.email}\n"
         "Pour activer votre accès ou choisir un nouveau mot de passe, ouvrez ce lien sécurisé :\n"
@@ -315,7 +317,7 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Ce lien est personnel, valable 30 minutes et utilisable une seule fois."
     )
     message = (
-        f"Bonjour {member.first_name},\n\n"
+        f"Bonjour {full_name},\n\n"
         "Félicitations ! Votre demande d’adhésion au Parti de l’Unité Nationale (PUNA) a été approuvée. "
         "Bienvenue au sein du parti.\n\n"
         f"Votre numéro officiel de membre est : {member.member_number}.\n"
@@ -325,7 +327,26 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\n\n"
         "Le Secrétariat national\nPARTI DE L’UNITÉ NATIONALE"
     )
-    subject = "PUNA DIGITAL - Bienvenue, votre adhésion est validée"
+    messages = {
+        "fr": message,
+        "en": (
+            f"Hello {full_name},\n\nYour membership application has been approved.\n"
+            f"Member number: {member.member_number}.\nLogin email: {member.email}\n"
+            f"Set your password using this personal, single-use link (valid for 30 minutes):\n{reset_url}\n"
+            f"Member portal: {login_url}\n\nYour approval document is attached. Never share your password.\n"
+            "National Secretariat — PUNA DIGITAL"
+        ),
+        "ln": (
+            f"Mbote {full_name},\n\nBosengi na yo ya kozala membre endimami.\n"
+            f"Nimero ya membre: {member.member_number}.\nEmail ya kokota: {member.email}\n"
+            f"Tia mot de passe na yo na nzela oyo ya sekele (miniti 30, mbala moko):\n{reset_url}\n"
+            f"Esika ya membre: {login_url}\n\nMokanda ya kondimama ezali na email oyo. Kopesa moto mosusu mot de passe na yo te.\n"
+            "Secrétariat national — PUNA DIGITAL"
+        ),
+    }
+    subjects = {"fr": "Adhésion validée", "en": "Membership approved", "ln": "Bosengi ya kozala membre endimami"}
+    message = "\n\n--------------------\n\n".join(messages[lang] for lang in languages)
+    subject = "PUNA DIGITAL - " + " / ".join(subjects[lang] for lang in languages)
     # Le lien de création du mot de passe est transmis uniquement par e-mail.
     email_result = _send_member_multichannel(
         member, subject, message, channels=("email",),
@@ -337,6 +358,8 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         f"Votre numéro de membre est {member.member_number}. Consultez votre adresse e-mail "
         "pour activer votre espace membre. PUNA DIGITAL."
     )
+    notices = {"fr": generic_notice, "en": "Your PUNA membership application was approved. Check your email to activate your account.", "ln": "Bosengi na yo ya kozala membre ya PUNA endimami. Tala email na yo mpo na kofungola compte."}
+    generic_notice = "\n".join(notices[lang] for lang in languages)
     other_results = _send_member_multichannel(
         member, subject, generic_notice, channels=("sms", "whatsapp"),
     )
@@ -921,6 +944,7 @@ class MembershipApplication(db.Model):
     consent=db.Column(db.Boolean, nullable=False)
     status=db.Column(db.String(24), nullable=False, default="pending")
     created_at=db.Column(db.DateTime(timezone=True), nullable=False, default=lambda:datetime.now(timezone.utc))
+    notification_languages=db.Column(db.String(8), default="fr")
     post_nom=db.Column(db.String(120))
     birth_place=db.Column(db.String(160))
     birth_date=db.Column(db.String(20))
@@ -1623,7 +1647,7 @@ Dans ses fonctions de Secrétaire Général Adjoint chargé d’Administration, 
       "current_commune":"VARCHAR(120)", "current_locality":"VARCHAR(160)",
       "origin_province":"VARCHAR(100)", "origin_district":"VARCHAR(120)",
       "origin_territory":"VARCHAR(120)", "origin_commune":"VARCHAR(120)",
-      "origin_locality":"VARCHAR(160)"
+      "origin_locality":"VARCHAR(160)", "notification_languages":"VARCHAR(8) DEFAULT 'fr'"
     }
     with db.engine.begin() as conn:
         for name, kind in additions.items():
@@ -3905,10 +3929,14 @@ def _membership_submission(local_mode=False):
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","residence_country","residence_region","residence_city","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
+        selected_languages = list(dict.fromkeys(request.form.getlist("notification_languages")))
+        data["notification_languages"] = [lang for lang in selected_languages if lang in SUPPORTED_LANGUAGES][:2] or ["fr"]
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
+        if len(selected_languages) > 2 or any(lang not in SUPPORTED_LANGUAGES for lang in selected_languages):
+            errors.append("Sélectionnez une ou deux langues de notification valides.")
         if request.form.get("website_url","").strip():
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot Google sera ajouté après l’acquisition du nom de domaine.
@@ -4041,6 +4069,7 @@ def _membership_submission(local_mode=False):
         application=MembershipApplication(
             reference=ref,first_name=data["first_name"],last_name=data["last_name"],
             email=data["email"] or "",phone=data["phone"],
+            notification_languages=",".join(data["notification_languages"]),
             province=data["province"] if is_drc else "Diaspora",
             city=(data["commune"] or data["territory"] or data["capital"]) if is_drc else data["residence_city"],
             residence_country=data["residence_country"],
