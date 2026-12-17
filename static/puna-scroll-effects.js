@@ -40,15 +40,43 @@
       sync();
     }
 
-    const headers = [...document.querySelectorAll(".public-header,.topbar")];
-    const updateHeader = () => {
-      const scrolled = window.scrollY > 12;
-      headers.forEach(header => header.classList.toggle("is-scrolled", scrolled));
-      document.documentElement.style.setProperty("--puna-scroll-progress",
-        Math.min(100, (window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)) * 100) + "%");
-    };
-    updateHeader();
-    window.addEventListener("scroll", updateHeader, { passive: true });
+    const root = document.documentElement;
+    const bars = [...document.querySelectorAll("body > .public-header, .app-shell > .sidebar, .main > .topbar, .main > .admin-top-navigation")];
+    if (bars.length) {
+      const line = document.createElement("div");
+      line.className = "puna-reading-line";
+      line.setAttribute("aria-hidden", "true");
+      document.body.append(line);
+      root.classList.add("puna-fixed");
+      let frame = 0;
+      const update = () => {
+        frame = 0;
+        const range = root.scrollHeight - root.clientHeight;
+        const progress = range > 0 ? Math.max(0, Math.min(1, scrollY / range)) : 0;
+        root.classList.toggle("puna-elevated", scrollY > 12);
+        line.style.transform = "scaleX(" + progress + ")";
+      };
+      const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+      const measure = () => {
+        const heights = bars.map(bar => bar.getBoundingClientRect().height);
+        let total = 0;
+        bars.forEach((bar,i) => {
+          bar.style.setProperty("--bar-top", total + "px");
+          total += heights[i];
+        });
+        root.style.setProperty("--puna-bars", total + "px");
+        schedule();
+      };
+      measure();
+      if ("ResizeObserver" in window) {
+        const observer = new ResizeObserver(measure);
+        bars.forEach(bar => observer.observe(bar));
+        new ResizeObserver(schedule).observe(document.body);
+      }
+      window.addEventListener("resize", measure, {passive:true});
+      window.addEventListener("pageshow", measure);
+      window.addEventListener("scroll", schedule, {passive:true});
+    }
 
     const candidates = document.querySelectorAll(
       ".public-section,.section-head,.panel,.control-kpi,.module-card,.stat-card,.member-accordion,.premium-form,.public-news-card,.public-doc-card,.public-event-card,.leadership-card"

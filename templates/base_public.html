@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=6">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=4"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=11"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=12"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-public-colors.css') }}?v=20261217-2">
@@ -45,7 +45,7 @@
 .public-language-switch{margin:8px 0 8px 10px}
 @media(max-width:900px){.language-switch{margin:6px 4px}.public-language-switch{display:flex;width:max-content}.language-switch select{max-width:100px}}
 </style>
-  <script defer src="{{ url_for('static', filename='puna-scroll-effects.js') }}?v=1"></script>
+  <script defer src="{{ url_for('static', filename='puna-scroll-effects.js') }}?v=3"></script>
 <style id="puna-public-critical-layout">
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -110,7 +110,9 @@ img{max-width:100%}
  .leader-card{grid-template-columns:110px 1fr}
 }
 </style>
-<link rel="stylesheet" href="/static/puna-access.css"></head>
+<link rel="stylesheet" href="/static/puna-access.css">
+<link rel="stylesheet" href="/static/fixed-navigation.css?v=1">
+</head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
   <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></a>
