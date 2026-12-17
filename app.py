@@ -818,6 +818,9 @@ class MembershipApplication(db.Model):
     phone=db.Column(db.String(40), nullable=False, index=True)
     province=db.Column(db.String(100), nullable=False)
     city=db.Column(db.String(100), nullable=False)
+    residence_country=db.Column(db.String(100), nullable=False, default="République démocratique du Congo")
+    residence_region=db.Column(db.String(120))
+    residence_city=db.Column(db.String(120))
     category=db.Column(db.String(30), nullable=False, default="effectif")
     nationality=db.Column(db.String(80), nullable=False, default="Congolaise")
     consent=db.Column(db.Boolean, nullable=False)
@@ -1375,6 +1378,12 @@ ROLE_SEED={
 }
 with app.app_context():
     db.create_all()
+    # Migration additive des champs de résidence internationale (aucune donnée historique supprimée).
+    membership_columns={column["name"] for column in inspect(db.engine).get_columns("membership_application")}
+    for column_name,column_type in (("residence_country","VARCHAR(100)"),("residence_region","VARCHAR(120)"),("residence_city","VARCHAR(120)")):
+        if column_name not in membership_columns:
+            db.session.execute(text(f"ALTER TABLE membership_application ADD COLUMN {column_name} {column_type}"))
+    db.session.commit()
     # Initialisation additive des permissions : aucun compte ou rôle historique n'est supprimé.
     for module_code,module_label in ADMIN_PERMISSION_MODULES.items():
         for action_code,action_label in ADMIN_PERMISSION_ACTIONS.items():
@@ -3500,7 +3509,7 @@ def _membership_submission(local_mode=False):
         geo_data={"provinces":[],"kinshasa":{"districts":{},"communes":[]}}
     data={}
     if request.method=="POST":
-        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
+        keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","residence_country","residence_region","residence_city","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
@@ -3511,16 +3520,24 @@ def _membership_submission(local_mode=False):
             errors.append("La demande n’a pas pu être vérifiée.")
         # Le contrôle anti-robot Google sera ajouté après l’acquisition du nom de domaine.
         required=("last_name","first_name","birth_place","birth_date","nationality","civil_status","province","physical_address","phone","federation","origin_province")
-        if data.get("province") == "Kinshasa":
-            if not data.get("district") or not data.get("commune"):
-                errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
-        elif not data.get("territory"):
-            errors.append("Sélectionnez le territoire de votre province.")
+        is_drc=data.get("residence_country")=="République démocratique du Congo"
+        if not data.get("residence_country"):
+            errors.append("Sélectionnez votre pays de résidence.")
+        if is_drc:
+            if data.get("province") == "Kinshasa":
+                if not data.get("district") or not data.get("commune"):
+                    errors.append("Pour Kinshasa, sélectionnez le district et la commune.")
+            elif not data.get("territory"):
+                errors.append("Sélectionnez le territoire de votre province.")
+        elif not data.get("residence_city"):
+            errors.append("Indiquez votre ville de résidence à l’étranger.")
         if any(not data[k] for k in required):
             errors.append("Veuillez compléter tous les champs obligatoires de la fiche.")
         try:
-            province_ref=next((p for p in geo_data["provinces"] if p["name"]==data["province"]),None)
-            if not province_ref:
+            province_ref=next((p for p in geo_data["provinces"] if p["name"]==data["province"]),None) if is_drc else None
+            if not is_drc:
+                pass
+            elif not province_ref:
                 errors.append("La province sélectionnée n’est pas reconnue.")
             elif data["province"]=="Kinshasa":
                 valid_communes=geo_data["kinshasa"]["districts"].get(data["district"],[])
@@ -3628,8 +3645,12 @@ def _membership_submission(local_mode=False):
         ref="PUNA-"+secrets.token_hex(5).upper()
         application=MembershipApplication(
             reference=ref,first_name=data["first_name"],last_name=data["last_name"],
-            email=data["email"] or "",phone=data["phone"],province=data["province"],
-            city=data["commune"] or data["territory"] or data["capital"],
+            email=data["email"] or "",phone=data["phone"],
+            province=data["province"] if is_drc else "Diaspora",
+            city=(data["commune"] or data["territory"] or data["capital"]) if is_drc else data["residence_city"],
+            residence_country=data["residence_country"],
+            residence_region=data["residence_region"] if not is_drc else data["province"],
+            residence_city=data["residence_city"] if not is_drc else (data["commune"] or data["territory"] or data["capital"]),
             category=requested_category,nationality=data["nationality"],consent=True,
             post_nom=data["post_nom"],birth_place=data["birth_place"],birth_date=data["birth_date"],
             civil_status=data["civil_status"],territory=(("District "+data["district"]+" · Commune "+data["commune"])
