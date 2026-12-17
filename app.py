@@ -4244,7 +4244,7 @@ def intelligent_assistant_api():
     
     # Recherche locale dans les seules données destinées au public.
     # Les dossiers individuels, paiements, responsables internes et données administratives ne sont jamais exposés.
-    if words:
+    if words and not answer:
         terms=words[:6]
         try:
             news_filters=[]
