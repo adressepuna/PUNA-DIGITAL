@@ -192,13 +192,6 @@
  });
 })();;
 </script>
-<script>
-(()=>{const msg=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(msg.includes('déconnecté de votre espace membre')){const u=new SpeechSynthesisUtterance('Vous êtes déconnecté de votre espace membre du Parti de l’Unité Nationale. Merci de votre confiance et à bientôt.');u.lang='fr-FR';u.rate=.94;setTimeout(()=>{if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(u)}},500)}})();
-</script>
-<script>
-(()=>{const w={{ session.get('welcome_voice')|tojson }};if(!w||!w.name)return;const key='puna-welcome-member-'+w.name+'-'+w.function;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');window.addEventListener('load',()=>setTimeout(()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction ou qualité est : '+w.function+'. Nous sommes heureux de vous accueillir et vous souhaitons une excellente session.');u.lang='fr-FR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u)},1000),{once:true})})();
-</script>
-
 <style id="puna-assistant-shared-mobile-layout">
 .puna-assist-msg{overflow-wrap:anywhere!important}
 .puna-assist-msg .puna-assist-answer-text{white-space:pre-wrap;line-height:1.55}
@@ -220,4 +213,45 @@
 }
 @media(max-width:380px){ #punaAssistForm.puna-assist-form{grid-template-columns:minmax(0,1fr) 82px!important}}
 </style>
+<style id="puna-voice-notice-style">
+#punaVoiceNotice{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:100000;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:14px;background:#102b67;color:#fff;box-shadow:0 12px 34px #071b4566;font:600 14px/1.4 'DM Sans',sans-serif}
+#punaVoiceNotice[hidden]{display:none!important}#punaVoiceNotice button{flex:0 0 auto;border:0;border-radius:9px;padding:10px 13px;background:#e8c64e;color:#14264a;font-weight:800}#punaVoiceNotice .puna-voice-dismiss{background:transparent;color:#fff;padding:4px 7px}
+</style>
+<script>
+(()=> {
+ const w={{ session.get('welcome_voice')|tojson }};
+ const alerts=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"],.login-alert')].map(x=>x.textContent||'').join(' ').toLowerCase();
+ let text='',key='';
+ if(w&&w.name){
+   text='Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction est : '+(w.function||'Membre du Parti')+'. Nous vous souhaitons une excellente session.';
+   key='puna-voice-welcome-'+(w.token||w.name+'-'+w.function);
+ }else if(alerts.includes('déconnecté de l’espace de gestion')){
+   text='Vous êtes déconnecté de votre espace de gestion du Parti de l’Unité Nationale. Merci de votre visite et à bientôt.';
+   key='puna-voice-logout-admin-'+location.pathname;
+ }else if(alerts.includes('déconnecté de votre espace membre')){
+   text='Vous êtes déconnecté de votre espace membre du Parti de l’Unité Nationale. Merci de votre confiance et à bientôt.';
+   key='puna-voice-logout-member-'+location.pathname;
+ }
+ if(!text||!('speechSynthesis'in window)||sessionStorage.getItem(key))return;
+ const notice=document.createElement('div');notice.id='punaVoiceNotice';notice.hidden=true;
+ const label=document.createElement('span');label.textContent='Message vocal PUNA DIGITAL prêt à être écouté.';
+ const play=document.createElement('button');play.type='button';play.textContent='Écouter';
+ const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='puna-voice-dismiss';dismiss.textContent='×';dismiss.setAttribute('aria-label','Fermer');
+ notice.append(label,play,dismiss);document.body.appendChild(notice);
+ let started=false;
+ const speak=()=>{
+   try{
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.rate=.94;u.pitch=1;
+    u.onstart=()=>{started=true;notice.hidden=true;sessionStorage.setItem(key,'1')};
+    u.onend=()=>{notice.hidden=true};
+    u.onerror=()=>{notice.hidden=false};
+    window.speechSynthesis.speak(u);
+    setTimeout(()=>{if(!started)notice.hidden=false},1400);
+   }catch(e){notice.hidden=false}
+ };
+ play.addEventListener('click',speak);dismiss.addEventListener('click',()=>{notice.hidden=true;sessionStorage.setItem(key,'dismissed')});
+ window.addEventListener('load',()=>setTimeout(speak,900),{once:true});
+})();
+</script>
 </body></html>
