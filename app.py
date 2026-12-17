@@ -2513,7 +2513,7 @@ def finance_entry_receipt(entry_id):
         receipt_format=receipt_format,printed_at=datetime.now(timezone.utc))
 
 
-@app.route("/parametres/carrousel", methods=["GET", "POST"])
+@app.route("/accueil/carrousel", methods=["GET", "POST"])\n@app.route("/parametres/carrousel", methods=["GET", "POST"])
 @role_required("super_admin","informaticien")
 def manage_home_carousel():
     if request.method == "POST":
@@ -3363,39 +3363,20 @@ def public_home():
          "", "", ""),
 
     ]
-    canonical_ids = []
+    # Initialisation non destructive : les profils de référence ne sont créés
+    # qu'en absence d'un profil portant le même nom. Les modifications faites
+    # depuis le module Responsabilités ne sont jamais écrasées à chaque visite.
     for name, title, biography, start_date, end_date, portrait_url in defaults:
-        matches = PartyOfficial.query.filter(
+        exists = PartyOfficial.query.filter(
             db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
-        ).order_by(PartyOfficial.id.asc()).all()
-        canonical = matches[0] if matches else PartyOfficial(full_name=name)
-        if not matches:
-            db.session.add(canonical)
-        canonical.full_name = name
-        canonical.title = title
-        current_bio = (canonical.biography or "").strip()
-        if (not current_bio or current_bio.lower().startswith((
-            "biographie en cours", "cette biographie sera complétée",
-            "biographie à compléter", "en attente de publication"
-        ))):
-            canonical.biography = biography
-        canonical.start_date = start_date
-        canonical.end_date = end_date
-        if not canonical.portrait_data:
-            canonical.portrait_url = portrait_url
-        canonical.active = True
-        canonical_ids.append(canonical.id)
-        for duplicate in matches[1:]:
-            if not canonical.portrait_data and duplicate.portrait_data:
-                canonical.portrait_data = duplicate.portrait_data
-                canonical.portrait_mimetype = duplicate.portrait_mimetype
-            duplicate.active = False
+        ).first()
+        if exists is None:
+            db.session.add(PartyOfficial(
+                full_name=name, title=title, biography=biography,
+                start_date=start_date, end_date=end_date,
+                portrait_url=portrait_url, active=True
+            ))
     db.session.flush()
-    canonical_ids = [item.id for item in PartyOfficial.query.filter(
-        db.func.lower(db.func.trim(PartyOfficial.full_name)).in_(
-            [row[0].lower() for row in defaults]
-        )
-    ).order_by(PartyOfficial.id.asc()).all()]
     # Conserver les représentants historiques et tous ceux ajoutés depuis l'administration.
     # Les deux personnalités fondatrices restent toujours en tête, les autres suivent par nom.
     canonical_names = [row[0] for row in defaults]
