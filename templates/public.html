@@ -57,7 +57,7 @@
 <article class="carousel-slide"><div class="slide-index">03 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">29 MARS 2026 · KWILU</span><h3>Activité du PUNA dans la province du Kwilu</h3><p>DeskNews revient sur une activité et un déplacement rapportés à Bandundu.</p><a href="https://desknews.cd/2026/03/29/kwilu-le-puna-demontre-sa-vitalite-lors-de-larrivee-de-son-president/" target="_blank" rel="noopener">Lire l’article sur DeskNews ↗</a></div></article>
 </div><div class="carousel-controls"><div class="carousel-dots"><button class="dot active" aria-label="Afficher la publication 1" data-slide="0"></button><button class="dot" aria-label="Afficher la publication 2" data-slide="1"></button><button class="dot" aria-label="Afficher la publication 3" data-slide="2"></button></div><div class="carousel-arrows"><button data-prev aria-label="Publication précédente">←</button><button data-next aria-label="Publication suivante">→</button></div></div></div></section>
 <section class="public-section media-section" id="medias"><div class="section-kicker">{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</div><div class="section-title-row"><h2>{{ tr('Le PUNA en images') }}</h2><p>{{ tr('Un espace prêt à accueillir les vidéos, directs et publications des comptes officiels du parti.') }}</p></div><div class="media-gallery-grid">
-{% if public_media_items %}
+{% if public_media_items or public_gallery_officials %}
 {% for m in public_media_items %}
 <article class="media-gallery-card">
 <a class="media-gallery-preview" href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener" aria-label="Consulter {{ m.title|e }}">
@@ -65,6 +65,15 @@
 <span class="media-gallery-kind">{{ 'VIDÉO' if m.media_type=='video' else 'PHOTO' }}</span>
 </a>
 <div class="media-gallery-copy"><small>{{ m.album }}</small><h3>{{ m.title }}</h3>{% if m.description %}<p>{{ m.description }}</p>{% endif %}</div>
+</article>
+{% endfor %}
+{% for official in public_gallery_officials %}
+<article class="media-gallery-card">
+<a class="media-gallery-preview" href="{{ url_for('public_official_detail',official_id=official.id) }}" aria-label="Voir le profil de {{ official.full_name|e }}">
+{% if official.portrait_data %}<img src="{{ url_for('official_portrait',official_id=official.id) }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% else %}<img src="{{ official.portrait_url }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% endif %}
+<span class="media-gallery-kind">RESPONSABLE</span>
+</a>
+<div class="media-gallery-copy"><small>{{ official.title }}</small><h3>{{ official.full_name }}</h3><p>Responsable du Parti de l’Unité Nationale</p></div>
 </article>
 {% endfor %}
 {% else %}
