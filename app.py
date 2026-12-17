@@ -3518,7 +3518,21 @@ def public_news_detail(news_id):
     item=db.session.get(PartyNews,news_id) or abort(404)
     if not item.is_published:
         abort(404)
-    return render_template("public_news_detail.html", item=item, canonical_url=url_for("public_news_detail",news_id=item.id,_external=True))
+    canonical = url_for("public_news_detail",news_id=item.id,_external=True)
+    image_url = (url_for("news_image",news_id=item.id,_external=True) if item.image_data
+                 else item.image_url or url_for("brand_logo",key="primary",_external=True))
+    news_schema = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "headline": item.title,
+        "description": item.summary,
+        "datePublished": item.published_at.isoformat() if item.published_at else item.created_at.isoformat(),
+        "image": [image_url],
+        "mainEntityOfPage": canonical,
+        "publisher": {"@type": "Organization", "name": "PUNA DIGITAL",
+                      "url": "https://punardc.org"},
+    }
+    return render_template("public_news_detail.html", item=item, canonical_url=canonical, news_schema=news_schema)
 
 
 @app.route("/activites/<int:event_id>")
