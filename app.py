@@ -795,7 +795,8 @@ UI_TRANSLATIONS["ln"].update({
 def inject_branding():
     social_keys = ("facebook", "instagram", "youtube", "tiktok", "x", "linkedin", "whatsapp")
     social_links = {key: (ApplicationSetting.query.filter_by(key="social_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="social_" + key).first() else "" for key in social_keys}
-    return {"branding": _brand_values(), "social_links": social_links, "tr": translate_ui, "get_flashed_messages": translated_flash_messages, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
+    contact_info = {key: (ApplicationSetting.query.filter_by(key="contact_" + key).first().value or "").strip() if ApplicationSetting.query.filter_by(key="contact_" + key).first() else "" for key in ("email", "phone", "address")}
+    return {"branding": _brand_values(), "social_links": social_links, "contact_info": contact_info, "tr": translate_ui, "get_flashed_messages": translated_flash_messages, "current_language": session.get("language", "fr"), "language_options": LANGUAGE_LABELS}
 
 
 @app.after_request
@@ -2702,6 +2703,17 @@ def manage_brand_identity():
             "primary_color": request.form.get("primary_color", "#102b67").strip(),
             "secondary_color": request.form.get("secondary_color", "#c49a2c").strip(),
         }
+        contact_values = {
+            "email": request.form.get("contact_email", "").strip()[:180],
+            "phone": request.form.get("contact_phone", "").strip()[:60],
+            "address": request.form.get("contact_address", "").strip()[:240],
+        }
+        if contact_values["email"] and not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", contact_values["email"]):
+            flash("Adresse e-mail de contact invalide.", "error")
+            return redirect(url_for("manage_brand_identity"))
+        if contact_values["phone"] and not re.fullmatch(r"[+0-9() .-]{6,60}", contact_values["phone"]):
+            flash("Numéro de téléphone de contact invalide.", "error")
+            return redirect(url_for("manage_brand_identity"))
         for key in ("primary_color", "secondary_color"):
             if not re.fullmatch(r"#[0-9a-fA-F]{6}", values[key]):
                 flash("Couleur invalide : utilisez le format hexadécimal #RRGGBB.", "error")
@@ -2721,6 +2733,12 @@ def manage_brand_identity():
                 db.session.add(ApplicationSetting(key="brand_" + key, value=value))
             else:
                 setting.value = value
+        for contact_key, contact_value in contact_values.items():
+            setting = ApplicationSetting.query.filter_by(key="contact_" + contact_key).first()
+            if setting is None:
+                db.session.add(ApplicationSetting(key="contact_" + contact_key, value=contact_value))
+            else:
+                setting.value = contact_value
         for social_key, social_url in social_values.items():
             setting = ApplicationSetting.query.filter_by(key="social_" + social_key).first()
             if setting is None:
