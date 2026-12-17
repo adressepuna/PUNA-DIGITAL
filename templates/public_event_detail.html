@@ -1,0 +1,31 @@
+{% extends "base_public.html" %}
+{% block title %}{{ item.title }} | Agenda PUNA DIGITAL{% endblock %}
+{% block meta_description %}{{ item.description[:250] }}{% endblock %}
+{% block canonical_url %}{{ canonical_url }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ item.title }}{% endblock %}
+{% block og_description %}{{ item.description[:250] }}{% endblock %}
+{% block og_url %}{{ canonical_url }}{% endblock %}
+{% block og_image %}{{ url_for('brand_logo',key='primary',_external=True) }}{% endblock %}
+{% block twitter_title %}{{ item.title }}{% endblock %}
+{% block twitter_description %}{{ item.description[:250] }}{% endblock %}
+{% block content %}
+<article class="public-section" style="max-width:900px;margin:50px auto 70px;padding:24px">
+ <a class="text-link" href="/#agenda">← Retour à l’agenda</a>
+ <div class="section-kicker" style="margin-top:28px">AGENDA INSTITUTIONNEL · {{ item.category }}</div>
+ <h1 style="font-size:clamp(30px,5vw,48px);line-height:1.15;color:#142544;margin:12px 0 18px">{{ item.title }}</h1>
+ <div style="padding:18px 20px;border-radius:14px;background:#f1f5fb;color:#17366d;display:grid;gap:8px;margin:20px 0">
+  <strong>📅 {{ item.starts_at.strftime('%d/%m/%Y à %H:%M') }}</strong>
+  {% if item.ends_at %}<span>Fin : {{ item.ends_at.strftime('%d/%m/%Y à %H:%M') }}</span>{% endif %}
+  <span>📍 {{ item.location or 'Lieu à confirmer' }}</span>
+ </div>
+ <div style="font-size:17px;line-height:1.85;color:#334155;white-space:pre-line">{{ item.description }}</div>
+ <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:30px">
+  <a class="btn-gold" target="_blank" rel="noopener" href="https://wa.me/?text={{ (item.title ~ ' — ' ~ canonical_url)|urlencode }}">Partager sur WhatsApp ↗</a>
+  <a class="text-link" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ canonical_url|urlencode }}">Facebook ↗</a>
+  <a class="text-link" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url|urlencode }}">LinkedIn ↗</a>
+  <button type="button" class="text-link" onclick="navigator.clipboard.writeText('{{ canonical_url }}').then(()=>this.textContent='Lien copié')">Copier le lien</button>
+ </div>
+</article>
+<script type="application/ld+json">{{ event_schema|tojson }}</script>
+{% endblock %}
