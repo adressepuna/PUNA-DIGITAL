@@ -1159,7 +1159,7 @@ def test_intendance_can_manage_inventory_but_not_finances():
     assert response.status_code==302
     with app.app_context():
         item=db.session.get(InventoryItem,item_id)
-        movement=InventoryMovement.query.filter_by(item_id=item_id).first()
+        movement=InventoryMovement.query.filter_by(item_id=item_id,movement_type="affectation").first()
         assert item.location=="Bureau administratif"
-        assert movement is not None and movement.movement_type=="affectation"
+        assert movement is not None
     assert client.get("/finances").status_code==403
