@@ -1203,6 +1203,8 @@ class PartyNews(db.Model):
     content=db.Column(db.Text,nullable=False)
     category=db.Column(db.String(60),nullable=False,default="Actualité")
     image_url=db.Column(db.String(500))
+    image_data=db.Column(db.LargeBinary)
+    image_mimetype=db.Column(db.String(80))
     is_published=db.Column(db.Boolean,nullable=False,default=False)
     published_at=db.Column(db.DateTime(timezone=True))
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
@@ -1469,6 +1471,12 @@ with app.app_context():
     if "last_seen_at" not in account_columns:
         with db.engine.begin() as conn:
             conn.execute(text('ALTER TABLE member_account ADD COLUMN last_seen_at TIMESTAMP WITH TIME ZONE'))
+    news_columns={c["name"] for c in inspect(db.engine).get_columns("party_news")}
+    with db.engine.begin() as conn:
+        if "image_data" not in news_columns:
+            conn.execute(text('ALTER TABLE party_news ADD COLUMN image_data BYTEA' if db.engine.dialect.name=="postgresql" else 'ALTER TABLE party_news ADD COLUMN image_data BLOB'))
+        if "image_mimetype" not in news_columns:
+            conn.execute(text('ALTER TABLE party_news ADD COLUMN image_mimetype VARCHAR(80)'))
     official_columns={c["name"] for c in inspect(db.engine).get_columns("party_official")}
     with db.engine.begin() as conn:
         if "member_id" not in official_columns:
@@ -4939,11 +4947,23 @@ def actualites_module():
     if not _module_access("actualites"): abort(403)
     if request.method=="POST":
         title=request.form.get("title","").strip(); summary=request.form.get("summary","").strip(); content=request.form.get("content","").strip()
+        image_file=request.files.get("image_file")
+        image_data=None; image_mimetype=None
+        if image_file and image_file.filename:
+            image_data=image_file.read(5*1024*1024+1)
+            try:
+                image=Image.open(BytesIO(image_data)); detected=image.format; width,height=image.size; image.verify()
+                image_mimetype={"JPEG":"image/jpeg","PNG":"image/png","WEBP":"image/webp"}.get(detected)
+                if len(image_data)>5*1024*1024 or not image_mimetype or width>6000 or height>6000: raise ValueError("Image non autorisée.")
+            except Exception:
+                flash("Image refusée : JPG, PNG ou WEBP valide de 5 Mo maximum.","error")
+                return redirect(url_for("actualites_module"))
         if not title or not summary or not content: flash("Titre, résumé et contenu sont obligatoires.","error")
         else:
             publish=request.form.get("is_published")=="yes"
             item=PartyNews(title=title,summary=summary[:500],content=content,category=request.form.get("category","Actualité")[:60],
-                image_url=request.form.get("image_url","").strip()[:500],is_published=publish,published_at=datetime.now(timezone.utc) if publish else None)
+                image_url=request.form.get("image_url","").strip()[:500],image_data=image_data,image_mimetype=image_mimetype,
+                is_published=publish,published_at=datetime.now(timezone.utc) if publish else None)
             db.session.add(item); db.session.flush(); _audit("publication" if publish else "brouillon","actualité",item.id,title); db.session.commit()
             flash("Publication enregistrée.","success")
         return redirect(url_for("actualites_module"))
@@ -4971,6 +4991,14 @@ def documents_module():
         return redirect(url_for("documents_module"))
     docs=PartyDocument.query.order_by(PartyDocument.uploaded_at.desc()).limit(200).all()
     return render_template("module.html",module="documents",title="Documents institutionnels",description="Classement et diffusion contrôlée des textes et archives.",docs=docs)
+
+@app.route("/actualites/<int:news_id>/image")
+def news_image(news_id):
+    item=db.session.get(PartyNews,news_id) or abort(404)
+    if not item.is_published or not item.image_data or item.image_mimetype not in {"image/jpeg","image/png","image/webp"}:
+        abort(404)
+    from flask import Response
+    return Response(item.image_data,mimetype=item.image_mimetype,headers={"X-Content-Type-Options":"nosniff","Cache-Control":"public, max-age=3600"})
 
 @app.route("/documents/<int:document_id>/telecharger")
 @admin_required
@@ -5452,7 +5480,20 @@ def edit_module_record(entity,item_id):
         if not title or not summary or not content: flash("Titre, résumé et contenu obligatoires.","error"); return redirect(url_for("actualites_module"))
         publish=form.get("is_published")=="yes"
         item.title=title; item.summary=summary[:500]; item.content=content[:20000]
-        item.category=form.get("category","Actualité")[:60]; item.image_url=form.get("image_url","").strip()[:500]
+        item.category=form.get("category","Actualité")[:60]
+        replacement=request.files.get("image_file")
+        if replacement and replacement.filename:
+            data=replacement.read(5*1024*1024+1)
+            try:
+                image=Image.open(BytesIO(data)); detected=image.format; width,height=image.size; image.verify()
+                mimetype={"JPEG":"image/jpeg","PNG":"image/png","WEBP":"image/webp"}.get(detected)
+                if len(data)>5*1024*1024 or not mimetype or width>6000 or height>6000: raise ValueError("Image non autorisée.")
+            except Exception:
+                flash("Image refusée : JPG, PNG ou WEBP valide de 5 Mo maximum.","error")
+                return redirect(url_for("actualites_module"))
+            item.image_data=data; item.image_mimetype=mimetype; item.image_url=None
+        elif not item.image_data:
+            item.image_url=form.get("image_url","").strip()[:500]
         item.is_published=publish; item.published_at=(item.published_at or datetime.now(timezone.utc)) if publish else None
     elif entity=="documents":
         title=form.get("title","").strip(); category=form.get("category","").strip()
