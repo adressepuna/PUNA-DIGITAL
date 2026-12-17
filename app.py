@@ -1572,6 +1572,7 @@ def _permission_module_for_endpoint(endpoint):
       "manage_home_carousel":"settings","manage_notification_settings":"settings",
       "manage_brand_identity":"settings","manage_tariffs":"finances",
       "manage_media":"media","update_media":"media","toggle_media_publication":"media","archive_media":"media",
+      "manage_inventory":"inventory","update_inventory_item":"inventory","inventory_movement":"inventory","archive_inventory_item":"inventory",
       "manage_broadcasts":"communications","broadcast_detail":"communications",
       "broadcast_send":"communications","manage_email_campaigns":"communications",
       "email_campaign_detail":"communications","email_campaign_test":"communications",
@@ -1598,8 +1599,10 @@ def _permission_action_for_request(endpoint):
         return "update"
     if endpoint in {"toggle_media_publication"}:
         return "publish"
-    if endpoint=="archive_media":
+    if endpoint=="archive_media" or endpoint=="archive_inventory_item":
         return "archive"
+    if endpoint in {"update_media","update_inventory_item","inventory_movement"}:
+        return "update"
     if endpoint=="update_media":
         return "update"
     if endpoint in {"void_finance_entry","admin_trash_delete","admin_trash_empty"}:
@@ -4253,7 +4256,7 @@ def _module_access(section):
     if _admin_is_superuser():
         return True
     modules={"structures":"structures","membres":"members","responsables":"officials",
-        "activites":"activities","actualites":"news","documents":"documents","medias":"media",
+        "activites":"activities","actualites":"news","documents":"documents","medias":"media","inventaire":"inventory",
         "finances":"finances","administration":"administration"}
     module=modules.get(section)
     if not module:
@@ -4442,6 +4445,133 @@ def _media_thumbnail_bytes_from_image(image):
     output=BytesIO()
     thumbnail.save(output,format="JPEG",quality=84,optimize=True)
     return output.getvalue()
+
+
+INVENTORY_CATEGORIES=["Mobilier","Matériel informatique","Matériel de bureau","Équipement audiovisuel","Équipement électrique","Véhicule","Autre"]
+INVENTORY_CONDITIONS={"neuf":"Neuf","bon":"Bon état","a_reparer":"À réparer","hors_service":"Hors service"}
+INVENTORY_MOVEMENT_TYPES={"affectation":"Affectation","transfert":"Transfert","reparation":"Réparation","retour":"Retour","inventaire":"Contrôle d’inventaire","sortie":"Sortie du service"}
+
+
+@app.route("/gestion/inventaire",methods=["GET","POST"])
+@admin_required
+def manage_inventory():
+    if not _module_access("inventaire"):
+        abort(403)
+    if request.method=="POST":
+        name=request.form.get("name","").strip()[:180]
+        category=request.form.get("category","").strip()
+        quantity=request.form.get("quantity",1,type=int)
+        location=request.form.get("location","").strip()[:180]
+        province=request.form.get("province","").strip()[:100]
+        condition=request.form.get("condition","bon").strip()
+        unit_id=request.form.get("unit_id",type=int) or None
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        if not name or category not in INVENTORY_CATEGORIES or quantity<1 or not location or condition not in INVENTORY_CONDITIONS or (unit_id and not unit):
+            flash("Vérifiez le nom, la catégorie, la quantité, l’état et la localisation du bien.","error")
+            return redirect(url_for("manage_inventory"))
+        code=request.form.get("asset_code","").strip().upper()[:40]
+        if not code:
+            code="PUNA-INV-"+secrets.token_hex(4).upper()
+        if InventoryItem.query.filter_by(asset_code=code).first():
+            flash("Ce numéro d’inventaire existe déjà.","error")
+            return redirect(url_for("manage_inventory"))
+        item=InventoryItem(asset_code=code,name=name,category=category,quantity=quantity,condition=condition,
+            location=location,province=province,unit_id=unit.id if unit else None,
+            custodian=request.form.get("custodian","").strip()[:140],
+            acquired_on=request.form.get("acquired_on","").strip()[:20],
+            notes=request.form.get("notes","").strip()[:800],
+            created_by=session.get("admin_username","administrateur"))
+        db.session.add(item); db.session.flush()
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="inventaire",quantity=quantity,
+            to_location=location,responsible=item.custodian,note="Enregistrement initial du bien.",
+            created_by=session.get("admin_username","administrateur")))
+        _audit("création bien inventorié","inventaire",item.id,f"{code} · {name}")
+        db.session.commit()
+        flash("Bien enregistré dans l’inventaire. Aucune écriture financière n’a été créée.","success")
+        return redirect(url_for("manage_inventory"))
+    items=InventoryItem.query.filter_by(is_archived=False).order_by(InventoryItem.category,InventoryItem.name).all()
+    movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(100).all()
+    units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.name).all()
+    return render_template("module.html",module="inventory",title="Intendance & inventaire",
+        description="Suivi du mobilier, des équipements, des affectations et des mouvements de patrimoine. Ce module ne gère pas l’argent.",
+        inventory_items=items,inventory_movements=movements,inventory_units=units,
+        inventory_categories=INVENTORY_CATEGORIES,inventory_conditions=INVENTORY_CONDITIONS,
+        inventory_movement_types=INVENTORY_MOVEMENT_TYPES)
+
+
+@app.route("/gestion/inventaire/<int:item_id>/modifier",methods=["POST"])
+@admin_required
+def update_inventory_item(item_id):
+    if not _admin_has_permission("inventory.update"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    name=request.form.get("name","").strip()[:180]
+    category=request.form.get("category","").strip()
+    quantity=request.form.get("quantity",1,type=int)
+    condition=request.form.get("condition","bon").strip()
+    location=request.form.get("location","").strip()[:180]
+    if not name or category not in INVENTORY_CATEGORIES or quantity<1 or condition not in INVENTORY_CONDITIONS or not location:
+        flash("Vérifiez les informations du bien.","error")
+        return redirect(url_for("manage_inventory"))
+    old_location=item.location
+    item.name=name; item.category=category; item.quantity=quantity; item.condition=condition
+    item.location=location; item.province=request.form.get("province","").strip()[:100]
+    item.custodian=request.form.get("custodian","").strip()[:140]
+    item.notes=request.form.get("notes","").strip()[:800]
+    item.updated_at=datetime.now(timezone.utc)
+    if old_location!=location:
+        db.session.add(InventoryMovement(item_id=item.id,movement_type="transfert",quantity=quantity,
+            from_location=old_location,to_location=location,responsible=item.custodian,
+            note="Changement de localisation depuis la fiche du bien.",
+            created_by=session.get("admin_username","administrateur")))
+    _audit("modification bien inventorié","inventaire",item.id,item.asset_code)
+    db.session.commit()
+    flash("Fiche du bien mise à jour et mouvement consigné si la localisation a changé.","success")
+    return redirect(url_for("manage_inventory"))
+
+
+@app.route("/gestion/inventaire/<int:item_id>/mouvement",methods=["POST"])
+@admin_required
+def inventory_movement(item_id):
+    if not _admin_has_permission("inventory.update"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    movement_type=request.form.get("movement_type","").strip()
+    to_location=request.form.get("to_location","").strip()[:180]
+    responsible=request.form.get("responsible","").strip()[:140]
+    quantity=request.form.get("quantity",item.quantity,type=int)
+    note=request.form.get("note","").strip()[:500]
+    if movement_type not in INVENTORY_MOVEMENT_TYPES or quantity<1 or not to_location:
+        flash("Précisez le type de mouvement, la quantité et la destination.","error")
+        return redirect(url_for("manage_inventory"))
+    previous_location=item.location
+    movement=InventoryMovement(item_id=item.id,movement_type=movement_type,quantity=quantity,
+        from_location=previous_location,to_location=to_location,responsible=responsible or item.custodian,
+        note=note,created_by=session.get("admin_username","administrateur"))
+    item.location=to_location
+    if responsible: item.custodian=responsible
+    item.updated_at=datetime.now(timezone.utc)
+    if movement_type=="reparation": item.condition="a_reparer"
+    elif movement_type=="retour" and item.condition=="a_reparer": item.condition="bon"
+    db.session.add(movement)
+    _audit("mouvement inventaire","inventaire",item.id,f"{movement_type} · {previous_location} → {to_location}")
+    db.session.commit()
+    flash("Mouvement enregistré dans l’historique du patrimoine.","success")
+    return redirect(url_for("manage_inventory"))
+
+
+@app.route("/gestion/inventaire/<int:item_id>/archiver",methods=["POST"])
+@admin_required
+def archive_inventory_item(item_id):
+    if not _admin_has_permission("inventory.archive"):
+        abort(403)
+    item=db.session.get(InventoryItem,item_id) or abort(404)
+    item.is_archived=True
+    item.updated_at=datetime.now(timezone.utc)
+    _audit("archivage bien inventorié","inventaire",item.id,item.asset_code)
+    db.session.commit()
+    flash("Bien archivé. Son historique est conservé.","success")
+    return redirect(url_for("manage_inventory"))
 
 
 @app.route("/structures",methods=["GET","POST"])
