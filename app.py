@@ -1874,6 +1874,8 @@ def admin_login():
         session["admin_username"] = username
         session["admin_role"] = db_user.role
         session["admin_user_id"] = db_user.id
+        role_names={"super_admin":"Administrateur général","secretariat":"Secrétariat","organisation":"Responsable de l’organisation","communication":"Responsable de la communication","finances":"Responsable financier","lecture":"Consultation"}
+        session["welcome_voice"]={"name":(getattr(db_user,"display_name",None) or username).split()[0],"function":role_names.get(db_user.role,"Membre de l’administration")}
         db_user.last_seen_at = datetime.now(timezone.utc)
         session.permanent = True
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
@@ -2138,6 +2140,7 @@ def member_login():
             session.clear()
             session["language"] = selected_language
             session["member_account_id"] = account.id
+            session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti"}
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
             session.permanent = True
@@ -4189,6 +4192,42 @@ def cotisation():
             malipo_enabled=_malipo_enabled())
     return render_template("cotisation.html",malipo_enabled=_malipo_enabled())
 
+
+@app.route("/api/assistant", methods=["POST"])
+@csrf.exempt
+def intelligent_assistant_api():
+    import time
+    payload=request.get_json(silent=True) or {}
+    question=str(payload.get("message") or "").strip()[:1600]
+    if len(question)<2: return jsonify({"error":"Écrivez une question plus précise."}),400
+    api_key=os.environ.get("OPENAI_API_KEY","").strip()
+    if not api_key: return jsonify({"error":"La clé OpenAI doit être ajoutée aux variables sécurisées de Railway."}),503
+    now=int(time.time()); previous=int(session.get("assistant_last_request",0) or 0)
+    if now-previous<2: return jsonify({"error":"Veuillez patienter quelques secondes."}),429
+    session["assistant_last_request"]=now
+    role="visiteur"
+    if session.get("admin_user_id"): role="administrateur authentifié ("+str(session.get("admin_role","")).replace("_"," ")+")"
+    elif session.get("member_account_id"): role="membre authentifié"
+    history=payload.get("history") or []; safe_history=[]
+    if isinstance(history,list):
+        for item in history[-8:]:
+            if isinstance(item,dict) and item.get("role") in ("user","assistant"):
+                content=str(item.get("content") or "").strip()[:1200]
+                if content: safe_history.append({"role":item["role"],"content":content})
+    instructions=("Tu es l’assistant numérique officiel du Parti de l’Unité Nationale sur PUNA DIGITAL. Réponds en français par défaut, mais adapte-toi au lingala ou à l’anglais si nécessaire. Sois courtois, clair et professionnel. Écris le nom complet Parti de l’Unité Nationale, pas seulement le sigle. Aide sur l’adhésion, les structures, les responsables, les activités, les publications, les documents et l’utilisation du site. Ne prétends jamais qu’une demande est approuvée ou qu’un paiement est confirmé sans preuve. N’invente aucun règlement, chiffre, contact ou statut. Tu n’as pas accès aux dossiers privés de la base de données. Ne demande jamais de mot de passe, code secret, numéro complet de carte ou clé API. Pour les décisions officielles, oriente vers le Secrétariat général. Profil : "+role)
+    body={"model":os.environ.get("OPENAI_MODEL","gpt-6.3-astra").strip() or "gpt-6.3-astra","instructions":instructions,"input":safe_history+[{"role":"user","content":question}],"max_output_tokens":650,"store":False}
+    try:
+        req=urllib.request.Request("https://api.openai.com/v1/responses",data=json.dumps(body,ensure_ascii=False).encode("utf-8"),headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
+        with urllib.request.urlopen(req,timeout=35) as response: result=json.loads(response.read().decode("utf-8"))
+        answer="".join(part.get("text","") for item in result.get("output",[]) if item.get("type")=="message" for part in item.get("content",[]) if part.get("type")=="output_text").strip()
+        if not answer: raise ValueError("Réponse vide")
+        return jsonify({"answer":answer})
+    except urllib.error.HTTPError as exc:
+        app.logger.error("OpenAI API HTTP %s",exc.code)
+        return jsonify({"error":"OpenAI a refusé la requête. Vérifiez la clé, les crédits et le modèle."}),502
+    except (urllib.error.URLError,TimeoutError,OSError,ValueError,KeyError) as exc:
+        app.logger.exception("Erreur assistant OpenAI: %s",exc)
+        return jsonify({"error":"Le service IA est momentanément indisponible."}),503
 
 @app.route("/api/gestion/recherche", methods=["POST"])
 @admin_required
