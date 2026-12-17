@@ -1,5 +1,6 @@
 {% extends "base_public.html" %}
-{% block title %}{{ item.title }} | PUNA DIGITAL{% endblock %}
+{% block title %}{{ item.title }} | PUNA DIGITAL<script type="application/ld+json">{{ news_schema|tojson }}</script>
+{% endblock %}
 {% block meta_description %}{{ item.summary }}{% endblock %}
 {% block canonical_url %}{{ canonical_url }}{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -22,6 +23,7 @@
   <a class="btn-gold" target="_blank" rel="noopener" href="https://wa.me/?text={{ (item.title ~ ' — ' ~ canonical_url)|urlencode }}">Partager sur WhatsApp ↗</a>
   <a class="text-link" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ canonical_url|urlencode }}">Facebook ↗</a>
   <a class="text-link" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url|urlencode }}">LinkedIn ↗</a>
+  <a class="text-link" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&text={{ item.title|urlencode }}">X ↗</a>
   <button type="button" class="text-link" onclick="navigator.clipboard.writeText('{{ canonical_url }}').then(()=>this.textContent='Lien copié')">Copier le lien</button>
  </div>
 </article>
