@@ -1584,24 +1584,28 @@ def _admin_scope_allows_member(member, user_id=None):
     if scope.scope_type=="unit":
         unit_ids=_admin_scope_unit_ids(scope)
         if not unit_ids: return False
-        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
-        # Une unité locale n'est pas assimilée à toute sa province : seul un rattachement explicite à sa fédération/unité est admis.
-        return bool(unit and (member.province or "").strip().casefold()==(unit.province or "").strip().casefold()
-            and (member.federation or "").strip().casefold()==(unit.name or "").strip().casefold())
+        allowed_units=OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(unit_ids)).all()
+        province_names={(u.province or "").strip().casefold() for u in allowed_units}
+        unit_names={(u.name or "").strip().casefold() for u in allowed_units}
+        # Le membre doit être explicitement rattaché à l'unité affectée ou à l'un de ses descendants.
+        return bool((member.province or "").strip().casefold() in province_names
+            and (member.federation or "").strip().casefold() in unit_names)
     return False
 
 
 def _admin_scope_member_query(query=None):
     scope=_admin_scope_record()
-    if _admin_is_superuser() or not scope or scope.scope_type=="national": return query or MembershipApplication.query
-    query=query or MembershipApplication.query
+    if query is None: query=MembershipApplication.query
+    if _admin_is_superuser() or not scope or scope.scope_type=="national": return query
     if scope.scope_type=="province":
         return query.filter(db.func.lower(MembershipApplication.province)==(scope.province or "").strip().lower())
     if scope.scope_type=="unit":
-        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
-        if not unit: return query.filter(db.false())
-        return query.filter(db.func.lower(MembershipApplication.province)==(unit.province or "").strip().lower(),
-            db.func.lower(MembershipApplication.federation)==(unit.name or "").strip().lower())
+        allowed_units=OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(_admin_scope_unit_ids(scope))).all()
+        if not allowed_units: return query.filter(db.false())
+        provinces={ (u.province or "").strip().lower() for u in allowed_units }
+        names={ (u.name or "").strip().lower() for u in allowed_units }
+        return query.filter(db.func.lower(MembershipApplication.province).in_(provinces),
+            db.func.lower(MembershipApplication.federation).in_(names))
     return query.filter(db.false())
 
 
@@ -4570,6 +4574,15 @@ def manage_inventory():
         condition=request.form.get("condition","bon").strip()
         unit_id=request.form.get("unit_id",type=int) or None
         unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        scope=_admin_scope_record()
+        if scope and scope.scope_type=="province" and (province or "").strip().casefold()!=(scope.province or "").strip().casefold():
+            abort(404)
+        if scope and scope.scope_type=="unit":
+            root=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+            if not unit or not _admin_scope_allows_unit(unit.id) or not root or (province or "").strip().casefold()!=(root.province or "").strip().casefold():
+                abort(404)
+        if unit and (unit.province or "").strip().casefold()!=(province or "").strip().casefold():
+            abort(400)
         if not name or category not in INVENTORY_CATEGORIES or quantity<1 or not location or condition not in INVENTORY_CONDITIONS or (unit_id and not unit):
             flash("Vérifiez le nom, la catégorie, la quantité, l’état et la localisation du bien.","error")
             return redirect(url_for("manage_inventory"))
@@ -4634,7 +4647,12 @@ def update_inventory_item(item_id):
     old_location=item.location
     old_quantity=item.quantity
     item.name=name; item.category=category; item.quantity=quantity; item.condition=condition
-    item.location=location; item.province=request.form.get("province","").strip()[:100]
+    new_province=request.form.get("province","").strip()[:100]
+    if not _admin_scope_allows_province(new_province): abort(404)
+    if item.unit_id:
+        linked_unit=db.session.get(OrganizationalUnit,item.unit_id)
+        if not linked_unit or (linked_unit.province or "").strip().casefold()!=(new_province or "").strip().casefold(): abort(400)
+    item.location=location; item.province=new_province
     item.custodian=request.form.get("custodian","").strip()[:140]
     item.notes=request.form.get("notes","").strip()[:800]
     item.updated_at=datetime.now(timezone.utc)
@@ -4660,7 +4678,7 @@ def inventory_movement(item_id):
     if not _admin_has_permission("inventory.update"):
         abort(403)
     item=db.session.get(InventoryItem,item_id) or abort(404)
-    if item.is_archived: abort(404)
+    if item.is_archived or not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
     movement_type=request.form.get("movement_type","").strip()
     to_location=request.form.get("to_location","").strip()[:180]
     responsible=request.form.get("responsible","").strip()[:140]
@@ -4718,6 +4736,9 @@ def structures_module():
     allowed_levels=statutory_levels|{"province","federation","section"}
     if request.method=="POST":
         if request.form.get("action")=="seed_provinces":
+            scope=_admin_scope_record()
+            if scope and scope.scope_type!="national":
+                abort(403)
             try:
                 with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: province_names=[p["name"] for p in json.load(geo_file)["provinces"]]
                 created=0
@@ -4743,7 +4764,15 @@ def structures_module():
         elif level=="comite_communal_territorial": valid_parent=bool(parent and parent.level in {"comite_urbain","comite_executif_provincial"} and parent.province==province)
         elif level in {"comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}: valid_parent=bool(parent and parent.province==province)
         scope=_admin_scope_record()
-        if scope and scope.scope_type=="unit" and (not parent_id or not _admin_scope_allows_unit(parent_id)): valid_parent=False
+        if scope and scope.scope_type=="province" and (province or "").strip().casefold()!=(scope.province or "").strip().casefold():
+            valid_parent=False
+        if scope and scope.scope_type=="unit":
+            if not parent_id or not _admin_scope_allows_unit(parent_id):
+                valid_parent=False
+            allowed_ids=_admin_scope_unit_ids(scope)
+            root=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+            if not root or (province or "").strip().casefold()!=(root.province or "").strip().casefold():
+                valid_parent=False
         if not name or level not in allowed_levels or not valid_parent:
             flash("Vérifiez le nom, le niveau et le rattachement hiérarchique de la structure.","error")
         else:
