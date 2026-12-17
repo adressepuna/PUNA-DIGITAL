@@ -4252,6 +4252,9 @@ def manage_media():
             return redirect(url_for("manage_media"))
         mimetype=(upload.mimetype or "").lower()
         filename=os.path.basename(upload.filename.replace("\\","/"))[:255]
+        extension=os.path.splitext(filename)[1].lower()
+        if mimetype not in {"image/jpeg","image/png","image/webp","video/mp4","video/webm"}:
+            mimetype={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".mp4":"video/mp4",".webm":"video/webm"}.get(extension,mimetype)
         try:
             if mimetype in {"image/jpeg","image/png","image/webp"}:
                 raw=upload.read(10*1024*1024+1)
