@@ -31,13 +31,25 @@ document.addEventListener("DOMContentLoaded", () => {
   closeButton.textContent = "×";
   heading.append(copy, closeButton);
   nav.prepend(heading);
+  const searchWrap = document.querySelector("#punaGlobalSearchWrap");
+  const searchPlaceholder = searchWrap ? document.createComment("emplacement de la recherche globale") : null;
+  if (searchWrap) searchWrap.parentNode.insertBefore(searchPlaceholder, searchWrap);
+  const moveSearchToMenu = () => {
+    if (searchWrap && searchWrap.parentNode !== nav) nav.insertBefore(searchWrap, heading.nextSibling);
+  };
+  const restoreSearchToTopbar = () => {
+    if (searchWrap && searchPlaceholder?.parentNode) searchPlaceholder.parentNode.insertBefore(searchWrap, searchPlaceholder);
+  };
 
   const moveToLayer = () => {
-    if (window.innerWidth > 760 || portaled) return;
+    if (window.innerWidth > 760) return;
+    moveSearchToMenu();
+    if (portaled) return;
     document.body.appendChild(nav);
     portaled = true;
   };
   const restoreToSidebar = () => {
+    restoreSearchToTopbar();
     if (!portaled) return;
     placeholder.parentNode?.insertBefore(nav, placeholder);
     portaled = false;
@@ -80,6 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   window.addEventListener("resize", () => {
     if (window.innerWidth > 760) { close(); restoreToSidebar(); }
+    else moveToLayer();
   });
   window.addEventListener("pageshow", () => close());
   if (window.innerWidth <= 760) moveToLayer();
