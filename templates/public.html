@@ -43,11 +43,36 @@
 {% endif %}
 <div class="public-strip"><span>{{ tr('PLATEFORME INSTITUTIONNELLE') }}</span><i></i><span>{{ tr('INFORMATION · ORGANISATION · TRANSPARENCE') }}</span><i></i><span>RDC</span></div>
 <section class="public-section intro-section" id="parti"><div class="section-kicker">{{ tr('QUI SOMMES-NOUS ?') }}</div><div class="intro-grid"><div><h2>{{ tr('Le Parti de') }}<br><em>{{ tr('l’Unité Nationale') }}</em></h2></div><div class="intro-text"><p>{{ tr('Le PUNA est un parti politique de la République démocratique du Congo. Cet espace numérique a vocation à présenter son identité institutionnelle, ses textes de référence, son organisation et ses activités.') }}</p><p>{{ tr('Les informations historiques, les orientations officielles et les responsabilités seront publiées après vérification et validation des documents du parti.') }}</p><a class="text-link" href="#documents">{{ tr('Consulter les espaces d’information') }} <span>→</span></a></div></div></section>
+<style id="puna-leadership-premium">
+/* Présentation institutionnelle des responsables : version premium responsive */
+.leadership-section{background:linear-gradient(180deg,#f7f9fe 0%,#fff 100%)}
+.leadership-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:30px}
+.leader-card{position:relative;display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);min-height:250px;overflow:hidden;border:1px solid #e2e8f2;border-radius:20px;background:#fff;text-decoration:none;box-shadow:0 12px 34px rgba(12,35,82,.08);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.leader-card:before{content:"";position:absolute;top:0;left:34%;right:0;height:4px;background:linear-gradient(90deg,#f0d34f,#d8b33e 55%,#123b86)}
+.leader-card:hover{transform:translateY(-4px);border-color:#d6c27a;box-shadow:0 20px 44px rgba(12,35,82,.14)}
+.leader-photo-wrap{position:relative;min-height:250px;overflow:hidden;background:linear-gradient(145deg,#e7edf7,#f8faff)}
+.leader-photo{display:block;width:100%;height:100%;min-height:250px;object-fit:cover;object-position:center 22%;transition:transform .45s ease}
+.leader-card:hover .leader-photo{transform:scale(1.035)}
+.leader-info{min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:24px 22px 20px;border:0}
+.leader-role{display:inline-flex;align-items:center;gap:8px;margin:2px 0 13px;color:#9a7920;font-size:11px;line-height:1.45;font-weight:900;letter-spacing:.11em;text-transform:uppercase}
+.leader-role-mark{width:8px;height:8px;flex:0 0 8px;border-radius:2px;background:#e4bf43;box-shadow:0 0 0 4px #f8f1d9;transform:rotate(45deg)}
+.leader-name{display:flex;flex-direction:column;gap:7px;width:100%;margin:0 0 13px;padding:0;border:0}
+.leader-name-label{display:inline-flex;align-items:center;align-self:flex-start;padding:4px 8px;border-radius:5px;background:#edf2fb;color:#31518a;font-size:8px;line-height:1.2;font-weight:900;letter-spacing:.16em}
+.leader-name-text{display:block;color:#102d68;font:900 clamp(16px,1.5vw,21px)/1.22 'Manrope',Arial,sans-serif;letter-spacing:.015em;overflow-wrap:anywhere}
+.leader-info p{margin:0 0 16px;color:#64738c;font-size:13px;line-height:1.65}
+.leader-more{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:4px;color:#17469b;font-size:13px;font-weight:900}
+.leader-more span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#eef3fc;transition:transform .2s ease}
+.leader-card:hover .leader-more span{transform:translate(2px,-2px)}
+@media(max-width:760px){.leadership-grid{grid-template-columns:1fr;gap:18px}.leader-card{grid-template-columns:minmax(104px,33%) minmax(0,1fr);min-height:220px;border-radius:17px}.leader-card:before{left:33%}.leader-photo-wrap,.leader-photo{min-height:220px}.leader-info{padding:20px 16px 17px}.leader-role{font-size:10px;letter-spacing:.08em;margin-bottom:11px}.leader-name-text{font-size:clamp(15px,4.3vw,19px)}.leader-info p{font-size:12px;line-height:1.6}.leader-more{font-size:12px}}
+@media(max-width:380px){.leader-card{grid-template-columns:100px minmax(0,1fr)}.leader-card:before{left:100px}.leader-info{padding:17px 12px 15px}.leader-role{font-size:9px}.leader-name-label{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.leader-card,.leader-photo,.leader-more span{transition:none!important}}
+</style>
+
 <section class="public-section leadership-section" id="representants"><div class="section-kicker">{{ tr('RESPONSABILITÉS & REPRÉSENTATION') }}</div><div class="section-title-row"><h2>{{ tr('Les représentants du PUNA') }}</h2><p>Un espace dédié à la présentation des responsables et représentants officiellement désignés, avec leurs fonctions et portraits validés.</p></div><div class="leadership-grid">
 {% for p in public_representatives %}
 <a class="leader-card leader-card-link" href="{{ url_for('public_official_detail', official_id=p.id) }}" aria-label="Lire la biographie de {{ p.full_name }}">
 <div class="leader-photo-wrap">{% if p.portrait_data %}<img class="leader-photo" src="{{ url_for('official_portrait', official_id=p.id) }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% elif p.portrait_url %}<img class="leader-photo" src="{{ p.portrait_url }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% else %}<div class="leader-photo-placeholder">{{ p.full_name[:1] }}</div>{% endif %}</div>
-<div class="leader-info"><span class="leader-role">{{ p.title }}</span><h3>{{ p.full_name|upper }}</h3><p>{{ (p.biography or 'Biographie en cours de publication.')[:180] }}{% if p.biography and p.biography|length > 180 %}…{% endif %}</p><span class="leader-more">Découvrir sa biographie ↗</span></div></a>
+<div class="leader-info"><span class="leader-role"><span class="leader-role-mark" aria-hidden="true"></span>{{ p.title }}</span><h3 class="leader-name"><span class="leader-name-label">RESPONSABLE NATIONAL</span><span class="leader-name-text">{{ p.full_name|upper }}</span></h3><p>{{ (p.biography or 'Biographie en cours de publication.')[:180] }}{% if p.biography and p.biography|length > 180 %}…{% endif %}</p><span class="leader-more">Découvrir sa biographie <span aria-hidden="true">↗</span></span></div></a>
 {% else %}<p class="muted">Les représentants seront affichés après leur enregistrement dans l’espace de gestion.</p>{% endfor %}
 </div></section>
 
@@ -106,7 +131,7 @@
 <article class="media-gallery-card press-gallery-card"><a class="media-gallery-preview press-gallery-preview" href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="Lire l’article {{ item.title|e }}"><div class="press-thumb"><span class="press-thumb-brand">PUNA · REVUE DE PRESSE</span><strong>{{ item.source }}</strong><small>{{ item.date }}</small><span class="press-thumb-link">LIRE L’ARTICLE ↗</span></div><span class="media-gallery-kind">PRESSE</span></a><div class="media-gallery-copy"><small>{{ item.category }} · {{ item.source }}</small><h3>{{ item.title }}</h3><p>{{ item.summary }}</p></div></article>
 {% endfor %}
 {% else %}
-<article class="media-feature"><div class="media-screen"><div class="play-symbol">▶</div><span>{% if current_language == 'en' %}OFFICIAL VIDEO AREA{% elif current_language == 'ln' %}ESIKA YA VIDEO YA PUNA{% else %}ESPACE VIDÉO OFFICIEL{% endif %}</span></div><h3>{{ tr('Vidéos et reportages') }}</h3><p>{{ tr('Les vidéos officielles seront intégrées depuis les chaînes et pages authentifiées du PUNA.') }}</p><span class="resource-status">{{ tr('En attente du lien officiel') }}</span></article>
+<article class="media-feature"><div class="media-screen"><div class="play-symbol">▶</div><span>{{ tr('ESPACE VIDÉO OFFICIEL') }}</span></div><h3>{{ tr('Vidéos et reportages') }}</h3><p>{{ tr('Les vidéos officielles seront intégrées depuis les chaînes et pages authentifiées du PUNA.') }}</p><span class="resource-status">{{ tr('En attente du lien officiel') }}</span></article>
 <article class="social-feature"><div class="social-top"><span class="social-icon">f</span><div><b>{{ tr('Facebook & publications') }}</b><small>{{ tr('Flux officiel du parti') }}</small></div></div><p>{{ tr('Les publications Facebook publiques pourront être affichées après confirmation de l’adresse exacte de la page officielle.') }}</p><span class="resource-status">{{ tr('Page à confirmer') }}</span></article>
 <article class="social-feature"><div class="social-top"><span class="social-icon">▶</span><div><b>{{ tr('YouTube & autres médias') }}</b><small>{{ tr('Chaînes et contenus vidéo') }}</small></div></div><p>{{ tr('Les liens YouTube, vidéos d’activités et albums photo seront ajoutés sans intégrer de comptes tiers non vérifiés.') }}</p><span class="resource-status">{{ tr('Chaîne à confirmer') }}</span></article>
 {% endif %}
