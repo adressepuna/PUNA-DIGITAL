@@ -1527,6 +1527,7 @@ def _permission_module_for_endpoint(endpoint):
       "contribution_receipt":"finances","finance_entry_receipt":"finances",
       "manage_home_carousel":"settings","manage_notification_settings":"settings",
       "manage_brand_identity":"settings","manage_tariffs":"finances",
+      "manage_media":"media","update_media":"media","toggle_media_publication":"media","archive_media":"media",
       "manage_broadcasts":"communications","broadcast_detail":"communications",
       "broadcast_send":"communications","manage_email_campaigns":"communications",
       "email_campaign_detail":"communications","email_campaign_test":"communications",
@@ -1550,6 +1551,12 @@ def _permission_action_for_request(endpoint):
     if endpoint in {"broadcast_send","email_campaign_send","manage_member_publications"}:
         return "publish"
     if endpoint in {"edit_finance_entry","edit_membership_application","manage_tariffs","manage_brand_identity","manage_notification_settings","manage_home_carousel"}:
+        return "update"
+    if endpoint in {"toggle_media_publication"}:
+        return "publish"
+    if endpoint=="archive_media":
+        return "archive"
+    if endpoint=="update_media":
         return "update"
     if endpoint in {"void_finance_entry","admin_trash_delete","admin_trash_empty"}:
         return "delete"
@@ -4201,13 +4208,189 @@ def _module_access(section):
     if _admin_is_superuser():
         return True
     modules={"structures":"structures","membres":"members","responsables":"officials",
-        "activites":"activities","actualites":"news","documents":"documents",
+        "activites":"activities","actualites":"news","documents":"documents","medias":"media",
         "finances":"finances","administration":"administration"}
     module=modules.get(section)
     if not module:
         return False
     action="read" if request.method=="GET" else _permission_action_for_request(request.endpoint or "")
     return _admin_has_permission(f"{module}.{action}") or _admin_has_permission(f"{module}.manage")
+
+def _media_thumbnail_bytes(upload):
+    if not upload or not upload.filename:
+        return None
+    raw=upload.read(8*1024*1024+1)
+    if not raw or len(raw)>8*1024*1024 or upload.mimetype not in {"image/jpeg","image/png","image/webp"}:
+        raise ValueError("La miniature doit être une image JPG, PNG ou WEBP de 8 Mo maximum.")
+    image=Image.open(BytesIO(raw))
+    if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>24_000_000:
+        raise ValueError("La miniature est invalide ou trop grande.")
+    image=ImageOps.exif_transpose(image).convert("RGB")
+    image.thumbnail((960,640),Image.Resampling.LANCZOS)
+    output=BytesIO()
+    image.save(output,format="JPEG",quality=84,optimize=True)
+    return output.getvalue()
+
+
+def _public_media_query():
+    return PartyMedia.query.filter_by(is_public=True,is_archived=False).order_by(PartyMedia.uploaded_at.desc())
+
+
+@app.route("/gestion/medias",methods=["GET","POST"])
+@admin_required
+def manage_media():
+    if not _module_access("medias"):
+        abort(403)
+    if request.method=="POST":
+        title=request.form.get("title","").strip()[:180]
+        description=request.form.get("description","").strip()[:800]
+        album=request.form.get("album","").strip()[:120] or "Galerie officielle"
+        upload=request.files.get("file")
+        if not title or not upload or not upload.filename:
+            flash("Donnez un titre et sélectionnez une photo ou une vidéo.","error")
+            return redirect(url_for("manage_media"))
+        mimetype=(upload.mimetype or "").lower()
+        filename=os.path.basename(upload.filename.replace("\\","/"))[:255]
+        try:
+            if mimetype in {"image/jpeg","image/png","image/webp"}:
+                raw=upload.read(10*1024*1024+1)
+                if not raw or len(raw)>10*1024*1024:
+                    raise ValueError("Une photo ne peut pas dépasser 10 Mo.")
+                image=Image.open(BytesIO(raw))
+                if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>30_000_000:
+                    raise ValueError("La photo est invalide ou ses dimensions sont trop importantes.")
+                image=ImageOps.exif_transpose(image).convert("RGB")
+                image.thumbnail((2400,2400),Image.Resampling.LANCZOS)
+                optimized=BytesIO()
+                image.save(optimized,format="JPEG",quality=88,optimize=True)
+                file_data=optimized.getvalue()
+                thumbnail=_media_thumbnail_bytes_from_image(image)
+                mimetype="image/jpeg"
+                media_type="image"
+            elif mimetype in {"video/mp4","video/webm"}:
+                file_data=upload.read(50*1024*1024+1)
+                if not file_data or len(file_data)>50*1024*1024:
+                    raise ValueError("Une vidéo ne peut pas dépasser 50 Mo.")
+                thumbnail=_media_thumbnail_bytes(request.files.get("thumbnail"))
+                media_type="video"
+            else:
+                raise ValueError("Formats acceptés : JPG, PNG, WEBP, MP4 et WEBM.")
+        except (ValueError,OSError) as exc:
+            flash(str(exc) or "Le fichier média est invalide.","error")
+            return redirect(url_for("manage_media"))
+        item=PartyMedia(title=title,description=description,album=album,media_type=media_type,
+            filename=filename,mimetype=mimetype,file_data=file_data,thumbnail_data=thumbnail,
+            thumbnail_mimetype="image/jpeg" if thumbnail else None,is_public=False,is_archived=False,
+            uploaded_by=session.get("admin_username","administrateur"))
+        db.session.add(item); db.session.flush()
+        _audit("ajout média","galerie",item.id,f"{media_type} · {title}")
+        db.session.commit()
+        flash("Média ajouté à la galerie en mode brouillon. Publiez-le après vérification.","success")
+        return redirect(url_for("manage_media"))
+    items=PartyMedia.query.filter_by(is_archived=False).order_by(PartyMedia.uploaded_at.desc()).all()
+    return render_template("module.html",module="media",title="Galerie photos & vidéos",
+        description="Ajoutez des photos et vidéos, organisez-les par album et publiez uniquement les médias vérifiés.",
+        media_items=items)
+
+
+@app.route("/gestion/medias/<int:media_id>/modifier",methods=["POST"])
+@admin_required
+def update_media(media_id):
+    if not _admin_has_permission("media.update"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    title=request.form.get("title","").strip()[:180]
+    if not title:
+        flash("Le titre du média est obligatoire.","error")
+        return redirect(url_for("manage_media"))
+    item.title=title
+    item.description=request.form.get("description","").strip()[:800]
+    item.album=request.form.get("album","").strip()[:120] or "Galerie officielle"
+    _audit("modification média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Informations du média mises à jour.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/gestion/medias/<int:media_id>/publication",methods=["POST"])
+@admin_required
+def toggle_media_publication(media_id):
+    if not _admin_has_permission("media.publish"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived:
+        abort(400)
+    item.is_public=not item.is_public
+    item.published_at=datetime.now(timezone.utc) if item.is_public else None
+    _audit("publication média" if item.is_public else "dépublication média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Média publié sur le site public." if item.is_public else "Média retiré de la galerie publique.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/gestion/medias/<int:media_id>/archiver",methods=["POST"])
+@admin_required
+def archive_media(media_id):
+    if not _admin_has_permission("media.archive"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    item.is_archived=True
+    item.is_public=False
+    _audit("archivage média","galerie",item.id,item.title)
+    db.session.commit()
+    flash("Média archivé. Le fichier est conservé dans la base et n’est plus public.","success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/medias/<int:media_id>/fichier")
+def public_media_file(media_id):
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if not item.is_public or item.is_archived:
+        abort(404)
+    return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
+        as_attachment=False,conditional=True,max_age=3600)
+
+
+@app.route("/medias/<int:media_id>/miniature")
+def public_media_thumbnail(media_id):
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if not item.is_public or item.is_archived or not item.thumbnail_data:
+        abort(404)
+    return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
+        as_attachment=False,max_age=3600)
+
+
+@app.route("/gestion/medias/<int:media_id>/fichier")
+@admin_required
+def admin_media_file(media_id):
+    if not _module_access("medias"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived:
+        abort(404)
+    return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
+        as_attachment=False,conditional=True,max_age=0)
+
+
+@app.route("/gestion/medias/<int:media_id>/miniature")
+@admin_required
+def admin_media_thumbnail(media_id):
+    if not _module_access("medias"):
+        abort(403)
+    item=db.session.get(PartyMedia,media_id) or abort(404)
+    if item.is_archived or not item.thumbnail_data:
+        abort(404)
+    return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
+        as_attachment=False,max_age=0)
+
+
+def _media_thumbnail_bytes_from_image(image):
+    thumbnail=image.copy()
+    thumbnail.thumbnail((960,640),Image.Resampling.LANCZOS)
+    output=BytesIO()
+    thumbnail.save(output,format="JPEG",quality=84,optimize=True)
+    return output.getvalue()
+
 
 @app.route("/structures",methods=["GET","POST"])
 @admin_required
