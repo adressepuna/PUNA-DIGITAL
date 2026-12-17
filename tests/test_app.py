@@ -1210,3 +1210,69 @@ def test_inactive_official_portrait_is_not_public():
     with app.app_context():
         official=db.session.get(PartyOfficial,official_id)
         db.session.delete(official); db.session.commit()
+
+
+def test_member_password_recovery_uses_individual_email_link_and_invalidates_token(monkeypatch):
+    import re, secrets
+    from urllib.parse import urlparse
+    from app import db, MembershipApplication, MemberAccount, MemberPermission
+    from werkzeug.security import check_password_hash, generate_password_hash
+
+    suffix = secrets.token_hex(5)
+    email = f"member-recovery-{suffix}@example.org"
+    reference = "PUNA-REC-" + suffix.upper()
+    member_number = "PUNA-M-REC-" + suffix.upper()
+    with app.app_context():
+        member = MembershipApplication(
+            reference=reference, first_name="Membre", last_name="Récupération",
+            email=email, phone="+243000000001", province="Kinshasa", city="Kinshasa",
+            category="effectif", consent=True, status="approved", member_number=member_number
+        )
+        db.session.add(member)
+        db.session.flush()
+        account = MemberAccount(
+            member_reference=reference, username=member_number,
+            password_hash=generate_password_hash("AncienMotDePasseTest!"),
+            must_change_password=False, active=True
+        )
+        db.session.add(account)
+        db.session.flush()
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+        account_id = account.id
+
+    sent = {}
+    def capture_email(recipient, subject, message, attachment_name, attachment_bytes):
+        sent.update(recipient=recipient, subject=subject, message=message)
+        return True
+    monkeypatch.setattr("app._send_member_email", capture_email)
+
+    client = app.test_client()
+    page = client.get("/espace-membre/mot-de-passe-oublie")
+    assert page.status_code == 200
+    csrf_token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/espace-membre/mot-de-passe-oublie", data={
+        "email": email, "csrf_token": csrf_token
+    })
+    assert response.status_code == 302
+    assert sent["recipient"] == email
+    reset_url = re.search(r"https://[^\\s]+", sent["message"]).group(0)
+    reset_path = urlparse(reset_url).path
+
+    reset_page = client.get(reset_path)
+    assert reset_page.status_code == 200
+    reset_csrf = re.search(rb'name="csrf_token" value="([^"]+)"', reset_page.data).group(1).decode()
+    new_password = "NouveauMotDePasseMembre2026!"
+    response = client.post(reset_path, data={
+        "new_password": new_password, "confirm_password": new_password,
+        "csrf_token": reset_csrf
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        updated = db.session.get(MemberAccount, account_id)
+        assert check_password_hash(updated.password_hash, new_password)
+        assert updated.must_change_password is False
+
+    stale = client.get(reset_path)
+    assert stale.status_code == 302
+    assert "/espace-membre/mot-de-passe-oublie" in stale.headers["Location"]
