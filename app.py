@@ -2246,6 +2246,9 @@ def member_permissions_admin(reference):
 @app.route("/publications-membres", methods=["GET", "POST"])
 @role_required("super_admin","communication","secretariat")
 def manage_member_publications():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        abort(403)  # Publications transversales non encore rattachées à un territoire.
     if request.method == "POST":
         action = request.form.get("action", "create")
         if action in {"toggle", "edit"}:
@@ -3745,6 +3748,9 @@ def suivi_demande():
 @app.route("/membres/adhesion-locale", methods=["GET","POST"])
 @role_required("super_admin","secretariat","organisation")
 def local_membership():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        abort(403)  # Le formulaire local ne garantit pas encore un rattachement territorial fiable.
     return _membership_submission(local_mode=True)
 
 
@@ -3782,7 +3788,9 @@ def bulk_membership_actions():
     if not ids:
         flash("Sélectionnez au moins un dossier avant de continuer.","error")
         return redirect(url_for("gestion_membres"))
-    members=MembershipApplication.query.filter(MembershipApplication.id.in_(ids)).order_by(MembershipApplication.id.asc()).all()
+    members=_admin_scope_member_query(MembershipApplication.query.filter(MembershipApplication.id.in_(ids))).order_by(MembershipApplication.id.asc()).all()
+    if len(members)!=len(ids):
+        abort(404)
     now=datetime.now(timezone.utc)
     if action=="approve_pending":
         pending=[m for m in members if m.status=="pending"]
@@ -4808,12 +4816,19 @@ def official_portrait(official_id):
 @admin_required
 def responsables_module():
     if not _module_access("responsables"): abort(403)
+    scope=_admin_scope_record()
     if request.method=="POST":
         name=request.form.get("full_name","").strip(); title=request.form.get("title","").strip()
         member_id=request.form.get("member_id",type=int)
         member=db.session.get(MembershipApplication,member_id) if member_id else None
         unit_id=request.form.get("unit_id",type=int) or None
         unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        if scope and scope.scope_type!="national" and (
+            (unit_id and (not unit or not _admin_scope_allows_unit(unit_id))) or
+            (member_id and (not member or not _admin_scope_allows_member(member))) or
+            (not unit_id and not member_id)
+        ):
+            abort(404)
         if member_id and (not member or member.status!="approved"):
             flash("Sélectionnez un membre dont l’adhésion est validée.","error")
         elif member and unit and unit.province and member.province!=unit.province:
@@ -4856,12 +4871,11 @@ def responsables_module():
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
     officials=[p for p in officials if (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
-    scope=_admin_scope_record()
+    units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
     if scope and scope.scope_type!="national":
         if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
         else:
             allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
-    units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
     members=_admin_scope_member_query(MembershipApplication.query.filter_by(status="approved")).order_by(MembershipApplication.province,MembershipApplication.last_name).all()
     return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
 
