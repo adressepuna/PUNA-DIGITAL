@@ -1,0 +1,33 @@
+/* Navigation horizontale PUNA DIGITAL — ordinateur, avec tiroir mobile conservé */
+@media(min-width:761px){
+  .app-shell{display:block!important;width:100%;min-height:100vh}
+  .sidebar{width:100%!important;height:auto!important;min-height:0!important;display:flex!important;align-items:center;justify-content:flex-start;gap:22px;padding:11px clamp(20px,3.2vw,48px)!important;position:relative!important;top:auto!important;box-sizing:border-box}
+  .sidebar .brand{padding:0!important;min-width:0;flex:0 1 auto}
+  .sidebar .brand-logo{width:48px;height:48px}
+  .sidebar>.side-caption,.sidebar>.admin-menu-toggle,.sidebar>#admin-navigation,.sidebar>.sidebar-bottom{display:none!important}
+  .main{width:100%;min-width:0;padding:0 clamp(18px,3.2vw,48px) 24px!important;box-sizing:border-box}
+  .topbar{height:66px}
+  .admin-top-navigation{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:58px;padding:8px 0 12px;border-bottom:1px solid #e1e7f0}
+  .admin-top-navigation a,.admin-top-menu>summary{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid transparent;border-radius:10px;background:transparent;color:#243958;font:700 13px/1.3 'DM Sans',sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+  .admin-top-navigation a:hover,.admin-top-menu>summary:hover,.admin-top-menu[open]>summary{background:#edf2fb;border-color:#dce5f3;color:#173b83}
+  .admin-top-home{background:#eef3ff!important;color:#173b83!important}
+  .admin-top-menu{position:relative}
+  .admin-top-menu>summary{list-style:none}
+  .admin-top-menu>summary::-webkit-details-marker{display:none}
+  .admin-top-menu>summary span{font-size:11px;color:#9a7b2e}
+  .admin-top-dropdown{position:absolute;top:calc(100% + 7px);left:0;z-index:1200;display:grid;gap:3px;min-width:220px;max-width:290px;padding:8px;border:1px solid #dfe6f0;border-radius:13px;background:#fff;box-shadow:0 16px 36px rgba(15,35,75,.16)}
+  .admin-top-dropdown a{display:flex;min-height:39px;padding:9px 11px;border-radius:8px;white-space:normal;font-size:12px}
+  .admin-top-dropdown a:hover{background:#f2f5fb}
+  .admin-top-spacer{flex:1 1 auto}
+  .admin-top-navigation .admin-top-account,.admin-top-navigation .admin-top-password{border-color:#e2e8f0;background:#fff;font-size:12px}
+}
+@media(max-width:760px){
+  .app-shell{display:block!important;width:100%!important;min-height:100vh}
+  .sidebar{width:100%!important;height:auto!important;min-height:0!important;display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:8px!important;padding:10px 14px!important;position:relative!important;top:auto!important;box-sizing:border-box!important}
+  .sidebar .brand{display:flex!important;align-items:center!important;flex:1 1 auto!important;padding:0!important}
+  .sidebar>.side-caption,.sidebar>.sidebar-bottom{display:none!important}
+  .sidebar>.admin-menu-toggle{display:flex!important}
+  .sidebar>#admin-navigation{display:none!important}
+  .admin-top-navigation{display:none!important}
+  .main{width:100%!important;max-width:100%!important;min-width:0!important;padding:0 14px 20px!important;box-sizing:border-box!important}
+}
