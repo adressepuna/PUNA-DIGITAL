@@ -2321,7 +2321,7 @@ def finance_entry_receipt(entry_id):
 
 
 @app.route("/parametres/carrousel", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_home_carousel():
     if request.method == "POST":
         action=request.form.get("action","save")
@@ -2399,7 +2399,7 @@ def home_carousel_image(slide_id):
 
 
 @app.route("/parametres/notifications", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_notification_settings():
     setting_key = "notification_test_phone"
     setting = ApplicationSetting.query.filter_by(key=setting_key).first()
@@ -2493,7 +2493,7 @@ def manage_notification_settings():
 
 
 @app.route("/parametres/identite", methods=["GET", "POST"])
-@role_required("super_admin")
+@role_required("super_admin","informaticien")
 def manage_brand_identity():
     keys = ("primary", "admin", "login")
     if request.method == "POST":
