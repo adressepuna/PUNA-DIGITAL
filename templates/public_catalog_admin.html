@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Catalogue public · PUNA DIGITAL{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="section-kicker">CONFIGURATION FINANCIÈRE</div><h1>Catalogue public</h1><p>Ajoutez des articles, modifiez les prix et choisissez les éléments publiés.</p><a href="{{ url_for('manage_tariffs') }}">Grille des tarifs</a> · <a href="{{ url_for('public_tariffs') }}">Voir la page publique</a></section>
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+{% macro item_form(item=None) %}
+<form method="post" class="panel premium-form" style="margin:16px 0;padding:20px">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if item %}<input type="hidden" name="item_id" value="{{ item.id }}">{% endif %}
+<h2>{{ item.name if item else 'Nouvel article' }}</h2>
+<div class="form-grid">
+<label>Nom<input name="name" required maxlength="120" value="{{ item.name if item else '' }}" placeholder="Ex. Polo"></label>
+<label>Catégorie<input name="category" required maxlength="80" value="{{ item.category if item else '' }}" placeholder="Ex. Vêtements"></label>
+<label>Prix<input name="amount" required type="number" min="0.01" max="999999999" step="0.01" value="{{ item.amount if item else '' }}"></label>
+<label>Devise<select name="currency">{% for currency in ['CDF','USD'] %}<option value="{{ currency }}" {% if item and item.currency==currency %}selected{% endif %}>{{ currency }}</option>{% endfor %}</select></label>
+<label>Description<textarea name="description" maxlength="500">{{ item.description if item else '' }}</textarea></label>
+<label>Ordre d’affichage<input name="sort_order" type="number" min="0" max="100000" value="{{ item.sort_order if item else 0 }}"></label>
+<label><input type="checkbox" name="available" value="1" {% if not item or item.available %}checked{% endif %}> Disponible</label>
+<label><input type="checkbox" name="published" value="1" {% if item and item.published %}checked{% endif %}> Publier sur le site</label>
+</div>
+<button class="btn-gold" name="action" value="save" type="submit">Enregistrer</button>
+{% if item %}<button name="action" value="archive" type="submit" formnovalidate>Retirer du public</button>{% endif %}
+</form>
+{% endmacro %}
+{{ item_form() }}
+{% for item in items %}{{ item_form(item) }}{% endfor %}
+{% endblock %}
