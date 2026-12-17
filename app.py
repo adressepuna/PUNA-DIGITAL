@@ -4588,19 +4588,13 @@ def update_admin_role_permissions(role_id):
         flash("L’Intendance ne peut recevoir aucune permission financière.","error")
         return redirect(url_for("administration_module"))
     if any(code.startswith("finances.") for code in selected):
-        linked_intendant=(db.session.query(AdminUserRole.id)
+        intendant_users={row[0] for row in db.session.query(AdminUserRole.user_id)
             .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
-            .filter(AdminUserRole.role_id==role.id,
-                db.session.query(AdminUserRole.id).filter(
-                    AdminUserRole.user_id==AdminUserRole.user_id).exists()).first())
-        if linked_intendant:
-            intendant_users={row[0] for row in db.session.query(AdminUserRole.user_id)
-                .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
-                .filter(AdminRole.slug=="intendance").all()}
-            assigned_users={row[0] for row in db.session.query(AdminUserRole.user_id).filter_by(role_id=role.id).all()}
-            if intendant_users & assigned_users:
-                flash("Ce rôle est attribué à un compte Intendance. Retirez d’abord cette fonction avant d’accorder des droits financiers.","error")
-                return redirect(url_for("administration_module"))
+            .filter(AdminRole.slug=="intendance").all()}
+        assigned_users={row[0] for row in db.session.query(AdminUserRole.user_id).filter_by(role_id=role.id).all()}
+        if intendant_users & assigned_users:
+            flash("Ce rôle est attribué à un compte Intendance. Retirez d’abord cette fonction avant d’accorder des droits financiers.","error")
+            return redirect(url_for("administration_module"))
     AdminRolePermission.query.filter_by(role_id=role.id).delete(synchronize_session=False)
     for code in selected:
         permission=allowed[code]
