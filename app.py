@@ -4587,6 +4587,20 @@ def update_admin_role_permissions(role_id):
     if role.slug=="intendance" and any(code.startswith("finances.") for code in selected):
         flash("L’Intendance ne peut recevoir aucune permission financière.","error")
         return redirect(url_for("administration_module"))
+    if any(code.startswith("finances.") for code in selected):
+        linked_intendant=(db.session.query(AdminUserRole.id)
+            .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+            .filter(AdminUserRole.role_id==role.id,
+                db.session.query(AdminUserRole.id).filter(
+                    AdminUserRole.user_id==AdminUserRole.user_id).exists()).first())
+        if linked_intendant:
+            intendant_users={row[0] for row in db.session.query(AdminUserRole.user_id)
+                .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+                .filter(AdminRole.slug=="intendance").all()}
+            assigned_users={row[0] for row in db.session.query(AdminUserRole.user_id).filter_by(role_id=role.id).all()}
+            if intendant_users & assigned_users:
+                flash("Ce rôle est attribué à un compte Intendance. Retirez d’abord cette fonction avant d’accorder des droits financiers.","error")
+                return redirect(url_for("administration_module"))
     AdminRolePermission.query.filter_by(role_id=role.id).delete(synchronize_session=False)
     for code in selected:
         permission=allowed[code]
@@ -4617,9 +4631,17 @@ def assign_admin_user_roles(user_id):
         return redirect(url_for("administration_module"))
     AdminUserRole.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     selected_slugs={role.slug for role in selected}
-    if "intendance" in selected_slugs and "finances" in selected_slugs:
-        flash("Un même compte ne peut pas cumuler Intendance et Finances. Attribuez ces fonctions à des comptes distincts.","error")
-        return redirect(url_for("administration_module"))
+    if "intendance" in selected_slugs:
+        selected_ids=[role.id for role in selected]
+        finance_role_permission=(db.session.query(AdminRolePermission.id)
+            .join(AdminPermission,AdminPermission.id==AdminRolePermission.permission_id)
+            .filter(AdminRolePermission.role_id.in_(selected_ids),AdminPermission.module=="finances").first())
+        direct_finance_allow=(db.session.query(AdminUserPermission.id)
+            .join(AdminPermission,AdminPermission.id==AdminUserPermission.permission_id)
+            .filter(AdminUserPermission.user_id==user.id,AdminUserPermission.allowed.is_(True),AdminPermission.module=="finances").first())
+        if finance_role_permission or direct_finance_allow:
+            flash("Un compte Intendance ne peut recevoir aucun droit financier, même via un autre rôle ou une exception individuelle.","error")
+            return redirect(url_for("administration_module"))
     for role in selected:
         db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by=session.get("admin_username","administrateur")))
     user.role=selected[0].slug[:32]
