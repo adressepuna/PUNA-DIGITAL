@@ -5,7 +5,15 @@
     const nav = document.getElementById("public-navigation");
     if (!toggle || !nav || nav.dataset.menuReady === "1") return;
     nav.dataset.menuReady = "1";
-    document.body.appendChild(nav);
+    // Le tiroir mobile doit être hors de l’en-tête, le menu bureau à l’intérieur.
+    const slot = document.createComment("navigation publique");
+    nav.before(slot);
+    const viewport = matchMedia("(max-width: 1000px)");
+    const placeMenu = () => {
+      if (viewport.matches) document.body.appendChild(nav);
+      else slot.after(nav);
+    };
+    placeMenu();
 
     const backdrop = document.createElement("button");
     backdrop.type = "button";
@@ -96,7 +104,11 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     });
-    window.addEventListener("resize", () => { if (!mobile()) close(); });
+    viewport.addEventListener("change", () => {
+      close();
+      nav.querySelectorAll("details").forEach(item => item.open = false);
+      placeMenu();
+    });
     window.addEventListener("pageshow", () => close());
     close();
   };

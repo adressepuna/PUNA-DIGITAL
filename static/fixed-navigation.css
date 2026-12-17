@@ -1,0 +1,105 @@
+/* Keep controls in viewport coordinates, independently of content overflow. */
+@media screen {
+  html.puna-fixed {scroll-padding-top:calc(var(--puna-bars) + 12px)}
+  .puna-fixed body#top {padding-top:var(--puna-bars)!important}
+  .puna-fixed body#top::before {display:none!important}
+  .puna-fixed main [id] {scroll-margin-top:8px}
+  .puna-fixed #top :is(.public-header,.app-shell>.sidebar,.main>.topbar,.main>.admin-top-navigation) {
+    position:fixed!important;top:var(--bar-top,0px)!important;left:0!important;right:0!important;
+    margin:0!important;width:100%!important;max-width:none!important;box-sizing:border-box;
+    transition:box-shadow .28s ease,background-color .28s ease!important;
+    overflow:visible!important;
+  }
+  .puna-fixed #top .app-shell>.sidebar {z-index:1190!important}
+  .puna-fixed #top .main>.topbar {z-index:1220!important;background:#f8faff!important}
+  .puna-fixed #top .main>.admin-top-navigation {z-index:1210!important;background:white!important}
+  .puna-fixed.puna-elevated #top :is(.public-header,.admin-top-navigation) {
+    box-shadow:0 8px 24px #071d5329,0 2px 5px #071d5312!important;
+  }
+  .puna-reading-line {
+    position:fixed;top:var(--puna-bars);left:0;width:100%;height:3px;
+    z-index:1200;pointer-events:none;transform-origin:left;transform:scaleX(0);
+    background:linear-gradient(90deg,#ffda28 0%,#ffda28 68%,#ff532c 93%,#da192d);
+    transition:transform .12s linear;
+  }
+  .puna-fixed :is(.public-header .public-logo-image,.sidebar .brand-logo) {transition:transform .32s ease!important}
+  .puna-elevated :is(.public-header .public-logo-image,.sidebar .brand-logo) {transform:scale(.91)}
+  .puna-fixed #top .admin-top-dropdown {max-height:calc(100dvh - var(--puna-bars) - 16px);overflow-y:auto}
+}
+@media screen and (min-width:761px) {
+  .puna-fixed #top .main>.topbar {padding-inline:2vw!important;gap:10px!important}
+  .puna-fixed #top .main>.admin-top-navigation {padding:5px 1.5vw!important;gap:3px;min-height:50px}
+  .puna-fixed .admin-top-navigation :is(a,summary){padding-inline:clamp(5px,.55vw,12px);font-size:clamp(11px,.92vw,14px)}
+  .puna-fixed #top #punaGlobalSearchWrap {max-width:660px;flex:1 1 auto;margin:0 6px}
+  .puna-fixed #top #punaGlobalSearch {max-width:none;gap:5px}
+  .puna-fixed #top #punaGlobalSearch button {width:auto!important;flex:none;white-space:nowrap;padding:8px!important;font-size:12px!important}
+  .puna-fixed #top #punaGlobalSearchInput {min-width:75px}
+  .puna-fixed #top .admin-top-dropdown {top:100%}
+  .puna-fixed #top .admin-top-menu:last-of-type .admin-top-dropdown{left:auto;right:0}
+}
+@media screen and (min-width:761px) and (max-width:1080px){
+  .puna-fixed #top .topbar :is(.crumb,.top-profile-name){display:none!important}
+  .puna-fixed #top .topbar .top-actions {gap:6px!important}
+  .puna-fixed #top .topbar .page-history-controls {margin:0!important}
+}
+@media screen and (max-width:760px){
+  .puna-fixed #top .app-shell>.sidebar {display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:space-between!important;padding:7px 12px!important;gap:6px!important;min-height:0!important;height:auto!important}
+  .puna-fixed #top .sidebar .brand {min-width:0;width:auto!important;gap:7px!important;margin:0!important;padding:0!important}
+  .puna-fixed #top .sidebar .brand-logo{width:43px!important;height:43px!important}
+  .puna-fixed #top .sidebar .brand strong{font-size:15px!important;letter-spacing:1px!important}
+  .puna-fixed #top .sidebar .brand span{font-size:8px!important;letter-spacing:.5px!important}
+  .puna-fixed #top .sidebar .admin-menu-toggle{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:44px!important;min-width:44px!important;height:44px!important;margin:0!important;padding:0!important}
+  .puna-fixed #top .admin-menu-toggle b{display:none}
+  .puna-fixed #top .admin-menu-toggle span{width:20px!important;height:2px!important;margin:0!important}
+  .puna-fixed #top .main>.topbar{padding:4px 10px!important}
+  .puna-elevated #top .topbar {box-shadow:0 6px 20px #071d5324!important}
+}
+@media screen and (min-width:1001px){
+  .puna-fixed #top .public-header .public-nav-dropdown{top:100%;max-height:calc(100dvh - var(--puna-bars) - 8px);overflow:auto}
+  .puna-fixed #top .public-header .public-nav-heading {display:none!important}
+}
+@media (prefers-reduced-motion:reduce){
+  .puna-fixed #top :is(.sidebar,.topbar,.admin-top-navigation,.public-header,.public-logo-image,.brand-logo,.puna-reading-line){transition:none!important;animation:none!important}
+  .puna-elevated #top :is(.public-logo-image,.brand-logo){transform:none!important}
+}
+@media print{.puna-reading-line{display:none!important}}
+@media screen and (min-width:1001px){
+  .puna-fixed #top #public-navigation :is(.public-nav-group>summary, a[href="/"]) {
+    color:white!important;background:transparent!important;font-size:clamp(12px,1vw,15px)!important;
+    transition:background-color .2s ease!important;
+  }
+  .puna-fixed #top #public-navigation :is(.public-nav-group[open]>summary,summary:hover,summary:focus-visible,a[href="/"]:hover){background:#ffffff21!important}
+  .puna-fixed #top #public-navigation .public-nav-dropdown a {color:#142f68!important;background:white!important}
+  .puna-fixed #top #public-navigation .public-nav-dropdown a:is(:hover,:focus-visible){background:#edf3ff!important}
+  .puna-fixed #top #public-navigation .public-nav-group:last-of-type .public-nav-dropdown {left:auto;right:0}
+}
+@media screen and (min-width:1001px) and (max-width:1280px){
+  .puna-fixed #top .public-header{gap:8px!important;padding-inline:12px!important}
+  .puna-fixed #top .public-header .public-brand{min-width:0!important;gap:6px!important}
+  .puna-fixed #top .public-header .public-brand b{font-size:17px!important;letter-spacing:1px!important}
+  .puna-fixed #top .public-header .public-brand span{font-size:8px!important;letter-spacing:.5px!important}
+  .puna-fixed #top #public-navigation{gap:2px!important}
+  .puna-fixed #top #public-navigation :is(summary,a[href="/"]){padding-inline:5px!important}
+}
+@media screen and (max-width:760px){
+  .puna-fixed #top .sidebar .brand-logo{min-width:43px!important;max-width:43px!important;flex:0 0 43px!important;object-fit:contain}
+}
+@media screen and (max-height:540px) and (min-width:761px){
+  .puna-fixed #top .app-shell>.sidebar{position:static!important;display:none!important}
+  .puna-fixed #top .admin-top-navigation :is(a,summary){min-height:32px!important;padding-block:4px!important}
+}
+@media screen and (min-width:761px) {
+  .puna-fixed #top .app-shell>.sidebar{padding-block:6px!important}
+  .puna-fixed #top .sidebar .brand-logo{width:40px!important;height:40px!important}
+  .puna-fixed #top .main>.topbar{height:58px!important;min-height:58px!important}
+  .puna-fixed #top .main>.admin-top-navigation :is(.admin-top-home,.admin-top-account,.admin-top-password,summary){min-height:36px;padding-block:6px}
+  .puna-fixed #top .admin-top-menu:nth-last-of-type(-n+2) .admin-top-dropdown{left:auto;right:0}
+}
+@media screen and (min-width:761px) and (max-width:1150px){
+  .puna-fixed #top .admin-top-navigation{justify-content:center}
+  .puna-fixed #top .admin-top-spacer{display:none}
+}
+@media screen and (max-height:480px) {
+  .puna-fixed #top .public-header {min-height:56px!important;height:58px!important;padding-block:4px!important}
+  .puna-fixed #top .public-header .public-logo-image {height:46px!important;width:46px!important;min-width:46px!important}
+}
