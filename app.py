@@ -4226,9 +4226,11 @@ def intelligent_assistant_api():
     elif any(x in q for x in ("qui es tu","qui etes vous","ton role","votre role","assistant")):
         answer="Je suis l’assistant numérique gratuit de PUNA DIGITAL. Je fonctionne directement sur le site, sans appel à une API payante. Je peux expliquer les démarches et retrouver les informations publiées sur la plateforme. Pour une décision officielle ou une information non publiée, veuillez contacter le Secrétariat général."
     elif any(x in q for x in ("adhesion","adherer","devenir membre","inscription","inscrire","membre")):
-        answer="Pour demander votre adhésion au Parti de l’Unité Nationale, ouvrez la rubrique Adhésion, remplissez le formulaire avec des informations exactes et envoyez votre demande. Conservez la référence qui vous sera communiquée pour le suivi. L’envoi du formulaire ne signifie pas que l’adhésion est déjà approuvée. Accéder au formulaire : /adhesion"
+        answer="Pour demander votre adhésion au Parti de l’Unité Nationale, ouvrez le formulaire, remplissez les informations demandées et envoyez votre demande. Conservez la référence communiquée pour le suivi. L’envoi du formulaire ne signifie pas que l’adhésion est déjà approuvée."
+        sources.append({"title":"Formulaire de demande d’adhésion","type":"Démarche en ligne","url":"/adhesion","excerpt":"Remplir et envoyer une demande d’adhésion."})
     elif any(x in q for x in ("cotisation","cotiser","payer","paiement","contribution","frais")):
-        answer="Pour une cotisation, ouvrez la rubrique Cotisation et suivez les instructions affichées sur le site. Vérifiez le montant, la devise et le moyen de paiement avant de confirmer. Ne communiquez jamais votre code secret Mobile Money. Un paiement n’est considéré comme confirmé que lorsque la plateforme affiche une confirmation. Accéder à la rubrique : /cotisation"
+        answer="Pour effectuer une cotisation, consultez la rubrique dédiée et suivez les instructions affichées. Vérifiez le montant, la devise et le moyen de paiement avant de confirmer. Ne communiquez jamais votre code secret Mobile Money. Un paiement est confirmé uniquement lorsque la plateforme affiche une confirmation."
+        sources.append({"title":"Espace des cotisations","type":"Paiement et contribution","url":"/cotisation","excerpt":"Consulter les modalités et suivre les instructions de cotisation."})
     elif any(x in q for x in ("carte de membre","carte membre","badge","carte")):
         answer="La carte de membre est liée au dossier d’adhésion. Après validation officielle de l’adhésion et attribution d’un numéro de membre, les informations de carte peuvent être consultées selon les droits du compte. Une demande en attente ne constitue pas une carte validée."
     elif any(x in q for x in ("mot de passe","connexion","connecter","compte","session")):
@@ -4240,7 +4242,8 @@ def intelligent_assistant_api():
     elif any(x in q for x in ("lingala","translate","traduction","english","anglais")):
         answer="Je peux fournir des indications simples en français et aider avec des formulations courtes en lingala ou en anglais. Pour les textes officiels du parti, la version publiée et validée doit rester la référence."
     elif any(x in q for x in ("aide","aider","utiliser le site","navigation","fonctionnement")):
-        answer="Je peux vous guider sur les principales rubriques de PUNA DIGITAL : adhésion (/adhesion), cotisation (/cotisation), actualités (/actualites) et documents publics. Décrivez simplement l’opération que vous souhaitez effectuer."
+        answer="Je peux vous guider vers les principales rubriques de PUNA DIGITAL : adhésion, cotisations, actualités et documents publics. Choisissez une ressource ci-dessous."
+        sources.extend([{"title":"Adhésion","type":"Formulaire","url":"/adhesion"},{"title":"Cotisations","type":"Espace de cotisation","url":"/cotisation"},{"title":"Actualités","type":"Publications officielles","url":"/actualites"},{"title":"Documents publics","type":"Bibliothèque documentaire","url":"/documents"}])
     
     # Recherche locale dans les seules données destinées au public.
     # Les dossiers individuels, paiements, responsables internes et données administratives ne sont jamais exposés.
@@ -4276,12 +4279,6 @@ def intelligent_assistant_api():
     elif not answer:
         answer="Je n’ai pas trouvé de réponse vérifiable dans les informations publiques actuellement disponibles. Essayez avec un mot-clé plus précis ou consultez les rubriques Adhésion (/adhesion), Cotisation (/cotisation), Actualités (/actualites). Pour une décision ou une information officielle non publiée, contactez le Secrétariat général."
 
-    if sources:
-        answer += "\n\nSources disponibles :"
-        for item in sources[:6]:
-            answer += "\n• "+item["type"]+" : "+item["title"]+" — "+item["url"]
-            if item.get("excerpt"):
-                answer += "\n  "+item["excerpt"].replace("\n"," ")[:220]
     return jsonify({"answer":answer,"sources":sources,"mode":"local_free","provider":"local_database"})
     
 @app.route("/api/gestion/recherche", methods=["POST"])
