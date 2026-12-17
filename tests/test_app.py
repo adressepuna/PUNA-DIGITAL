@@ -1041,8 +1041,11 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
         sess["admin_authenticated"]=True
         sess["admin_user_id"]=user_id
         sess["admin_username"]="rbac-test"
-    assert client.get("/finances").status_code==200
-    assert client.post("/finances",data={}).status_code==403
+    page=client.get("/finances")
+    assert page.status_code==200
+    import re
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    assert client.post("/finances",data={"csrf_token":token}).status_code==403
 
     with app.app_context():
         permission=AdminPermission.query.filter_by(code="finances.read").first()
