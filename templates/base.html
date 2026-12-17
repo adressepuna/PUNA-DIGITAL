@@ -237,9 +237,9 @@
  const hide=()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false')};
  launch.addEventListener('click',()=>panel.classList.contains('open')?hide():show());close.addEventListener('click',hide);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
- form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});const wait=add('Je prépare une réponse…');const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
+ form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});const wait=add('Je prépare une réponse…');const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
  try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Votre session a expiré. Reconnectez-vous puis réessayez.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu. Vérifiez la route API.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');wait.textContent=d.answer;history.push({role:'assistant',content:d.answer})}
- catch(err){wait.textContent=err.name==='AbortError'?'La demande prend trop de temps. Vérifiez la connexion puis réessayez.':(err.message||'Service IA indisponible.')}
+ catch(err){wait.textContent=err.name==='AbortError'?'La recherche dépasse 12 secondes. Réessayez avec des mots plus simples ou contactez le support.':(err.message||'Service IA indisponible.')}
  finally{clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Envoyer';input.disabled=false;messages.scrollTop=messages.scrollHeight;input.focus()}
  });
 })();;
