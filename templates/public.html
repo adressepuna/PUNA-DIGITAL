@@ -56,11 +56,23 @@
 <article class="carousel-slide"><div class="slide-index">02 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">18 SEPTEMBRE 2026 · KINSHASA</span><h3>Nomination du président du comité exécutif de Kinshasa</h3><p>Un article de presse rapporte la nomination de Christian Iyeni Engulu et ses priorités annoncées pour la capitale.</p><a href="https://actu30.cd/2026/09/kinshasa-apres-sa-nomination-christian-iyeni-engulu-promet-de-renforcer-limplantation-du-puna-dans-la-capitale/" target="_blank" rel="noopener">Lire l’article sur Actu30 ↗</a></div></article>
 <article class="carousel-slide"><div class="slide-index">03 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">29 MARS 2026 · KWILU</span><h3>Activité du PUNA dans la province du Kwilu</h3><p>DeskNews revient sur une activité et un déplacement rapportés à Bandundu.</p><a href="https://desknews.cd/2026/03/29/kwilu-le-puna-demontre-sa-vitalite-lors-de-larrivee-de-son-president/" target="_blank" rel="noopener">Lire l’article sur DeskNews ↗</a></div></article>
 </div><div class="carousel-controls"><div class="carousel-dots"><button class="dot active" aria-label="Afficher la publication 1" data-slide="0"></button><button class="dot" aria-label="Afficher la publication 2" data-slide="1"></button><button class="dot" aria-label="Afficher la publication 3" data-slide="2"></button></div><div class="carousel-arrows"><button data-prev aria-label="Publication précédente">←</button><button data-next aria-label="Publication suivante">→</button></div></div></div></section>
-<section class="public-section media-section" id="medias"><div class="section-kicker">{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</div><div class="section-title-row"><h2>{{ tr('Le PUNA en images') }}</h2><p>{{ tr('Un espace prêt à accueillir les vidéos, directs et publications des comptes officiels du parti.') }}</p></div><div class="media-gallery-grid">
+<section class="public-section media-section" id="medias"><div class="section-kicker">{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</div><div class="section-title-row"><h2>{{ tr('Le PUNA en images') }}</h2><p>{{ tr('Un espace prêt à accueillir les vidéos, directs et publications des comptes officiels du parti.') }}</p></div>
+<style>
+/* Galerie publique : vignettes compactes, jamais d'image pleine largeur. */
+.media-section .media-gallery-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(145px,1fr))!important;gap:14px!important;align-items:start}
+.media-section .media-gallery-card{width:100%!important;min-width:0!important;max-width:230px!important;overflow:hidden;border-radius:12px}
+.media-section .media-gallery-preview{display:block!important;position:relative!important;width:100%!important;height:145px!important;max-height:145px!important;overflow:hidden!important;border-radius:10px}
+.media-section .media-gallery-preview img{display:block!important;width:100%!important;height:100%!important;max-height:145px!important;object-fit:cover!important;object-position:center!important}
+.media-section .media-gallery-copy{padding:8px 2px 4px!important}
+.media-section .media-gallery-copy h3{font-size:.9rem!important;line-height:1.25!important;margin:4px 0!important}
+.media-section .media-gallery-copy p{font-size:.78rem!important;line-height:1.35!important;margin:4px 0!important}
+@media(max-width:480px){.media-section .media-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.media-section .media-gallery-card{max-width:none!important}.media-section .media-gallery-preview{height:125px!important;max-height:125px!important}.media-section .media-gallery-preview img{max-height:125px!important}}
+</style>
+<div class="media-gallery-grid">
 {% if public_media_items or public_gallery_officials %}
 {% for m in public_media_items %}
 <article class="media-gallery-card">
-<a class="media-gallery-preview" href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener" aria-label="Consulter {{ m.title|e }}">
+<a class="media-gallery-preview" href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener noreferrer" aria-label="Consulter {{ m.title|e }}">
 {% if m.thumbnail_data %}<img src="{{ url_for('public_media_thumbnail',media_id=m.id) }}" alt="{{ m.title|e }}" loading="lazy">{% else %}<div class="media-gallery-placeholder"><span>▶</span><b>VIDÉO</b></div>{% endif %}
 <span class="media-gallery-kind">{{ 'VIDÉO' if m.media_type=='video' else 'PHOTO' }}</span>
 </a>
@@ -69,7 +81,7 @@
 {% endfor %}
 {% for official in public_gallery_officials %}
 <article class="media-gallery-card">
-<a class="media-gallery-preview" href="{{ url_for('public_official_detail',official_id=official.id) }}" aria-label="Voir le profil de {{ official.full_name|e }}">
+<a class="media-gallery-preview" href="{{ url_for('public_official_detail',official_id=official.id) }}" target="_blank" rel="noopener noreferrer" aria-label="Voir le profil de {{ official.full_name|e }}">
 {% if official.portrait_data %}<img src="{{ url_for('official_portrait',official_id=official.id) }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% else %}<img src="{{ official.portrait_url }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% endif %}
 <span class="media-gallery-kind">RESPONSABLE</span>
 </a>
