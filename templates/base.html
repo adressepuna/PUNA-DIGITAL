@@ -70,7 +70,7 @@
     <header class="topbar">
       <div class="crumb"><a href="/gestion" aria-label="Retour au centre de pilotage">PUNA</a><span>/</span><a href="/gestion">{{ tr("Espace numérique") }}</a></div>
       <div class="page-history-controls" aria-label="Navigation entre les pages"><button type="button" data-page-history="back" aria-label="Page précédente" title="Page précédente">←</button><button type="button" data-page-history="forward" aria-label="Page suivante" title="Page suivante">→</button></div>
-<form class="puna-global-search" id="punaGlobalSearch" role="search"><input id="punaGlobalSearchInput" placeholder="Rechercher un membre, une structure, une activité…" autocomplete="off" aria-label="Recherche globale"><button type="submit" class="btn-small">Rechercher</button></form><div class="puna-search-results" id="punaGlobalSearchResults"></div>
+<div class="puna-global-search-wrap" id="punaGlobalSearchWrap"><form class="puna-global-search" id="punaGlobalSearch" role="search"><input id="punaGlobalSearchInput" placeholder="Rechercher un membre, une structure, une activité…" autocomplete="off" aria-label="Recherche globale"><button type="submit" class="btn-small">Rechercher</button></form><div class="puna-search-results" id="punaGlobalSearchResults"></div></div>
       <div class="top-actions"><label class="language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
           <span class="top-profile-avatar">
@@ -149,6 +149,7 @@
   <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-leopard-run.svg') }}" alt="Léopard courant vers la droite"><div class="puna-loader-fill"></div></div>
   <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
  </div>
+</div>
 <style>
 .puna-assist-launch{position:fixed;right:22px;bottom:22px;z-index:10050;border:0;border-radius:999px;padding:14px 19px;background:linear-gradient(135deg,#102b67,#1e559b);color:#fff;font-weight:800;box-shadow:0 12px 34px #102b6744;cursor:pointer}
 .puna-assist-panel{position:fixed;right:22px;bottom:86px;width:min(390px,calc(100vw - 28px));max-height:min(590px,78vh);z-index:10051;background:#fff;color:#17243d;border:1px solid #dce4ef;border-radius:20px;box-shadow:0 20px 70px #102b6733;display:none;overflow:hidden;font:14px/1.5 'DM Sans',sans-serif}
@@ -158,6 +159,40 @@
 .puna-global-search{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:12px;max-width:390px;flex:1}.puna-global-search input{width:100%;border:1px solid #dce4ef;border-radius:12px;padding:10px 13px;background:#f8faff}
 .puna-search-results{position:absolute;right:190px;top:68px;width:min(420px,90vw);max-height:55vh;overflow:auto;background:white;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 12px 34px #102b6722;z-index:10040;display:none}.puna-search-results.open{display:block}.puna-search-results a{display:block;padding:10px 14px;color:#17336d;text-decoration:none;border-bottom:1px solid #eef2f7}.puna-search-results small{display:block;color:#64748b}
 @media(max-width:700px){.puna-global-search{max-width:none;margin:8px 0;width:100%;order:3}.topbar{flex-wrap:wrap}.puna-search-results{right:12px;top:110px}.puna-assist-launch{right:14px;bottom:14px}.puna-assist-panel{right:14px;bottom:76px}}
+</style>
+<style>
+
+/* Correctifs PUNA — assistant persistant et recherche intégrée au menu mobile */
+.puna-assist-launch{position:fixed!important;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:5001!important}
+.puna-assist-panel{position:fixed!important;right:22px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5002!important;max-height:min(620px,72vh);box-sizing:border-box}
+.puna-assist-messages{flex:1 1 auto;min-height:0;overflow-y:auto}
+.puna-assist-form{display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;box-sizing:border-box!important}
+.puna-assist-form input{display:block!important;flex:1 1 0!important;width:100%!important;min-width:0!important;max-width:none!important;height:48px!important;box-sizing:border-box!important}
+.puna-assist-form button{flex:0 0 auto!important;min-width:88px!important;min-height:48px!important;white-space:nowrap!important}
+.puna-global-search-wrap{position:relative;display:flex;align-items:center;flex:1 1 290px;max-width:390px;min-width:0;margin-left:auto;margin-right:12px}
+.puna-global-search{display:flex;align-items:center;gap:8px;width:100%;min-width:0;max-width:none;margin:0}
+.puna-global-search input{flex:1 1 0;min-width:0;width:100%;box-sizing:border-box}
+.puna-search-results{position:absolute;top:calc(100% + 8px);right:0;width:min(420px,calc(100vw - 28px));max-height:55vh;overflow:auto;z-index:10040}
+@media(max-width:760px){
+ .topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:5px!important;height:60px!important;min-height:60px!important;padding:6px 10px!important;box-sizing:border-box!important}
+ .topbar .puna-global-search-wrap{display:none!important}
+ .topbar .crumb{flex:1 1 0!important;max-width:none!important;min-width:0!important;white-space:nowrap!important;font-size:10px!important}
+ .topbar .page-history-controls{flex:0 0 auto!important;margin-left:0!important;gap:4px!important}
+ .topbar .page-history-controls button{width:32px!important;height:36px!important}
+ .topbar .top-actions{flex:0 0 auto!important;min-width:0!important;gap:5px!important;margin-left:0!important}
+ .topbar .language-switch{margin:0!important;padding:6px 7px!important}
+ .topbar .language-switch select{max-width:78px!important}
+ .topbar .top-profile-link{width:38px!important;height:38px!important;flex:0 0 38px!important;padding:2px!important;justify-content:center!important}
+ .topbar .top-profile-name{display:none!important}
+ #admin-navigation .puna-global-search-wrap{display:block!important;position:relative!important;width:100%!important;max-width:none!important;flex:none!important;margin:0 0 9px!important;padding:10px!important;box-sizing:border-box!important;border:1px solid rgba(255,255,255,.16)!important;border-radius:12px!important;background:rgba(255,255,255,.075)!important}
+ #admin-navigation .puna-global-search{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:7px!important;width:100%!important;margin:0!important}
+ #admin-navigation .puna-global-search input{width:100%!important;min-width:0!important;height:46px!important;padding:10px 11px!important;border:1px solid #dce4ef!important;border-radius:9px!important;background:#fff!important;color:#172b4d!important;font-size:14px!important}
+ #admin-navigation .puna-global-search button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:88px!important;min-height:46px!important;padding:0 10px!important;white-space:nowrap!important;border:0!important;border-radius:9px!important;background:#e6c45a!important;color:#17336d!important;font-weight:800!important}
+ #admin-navigation .puna-search-results{position:static!important;top:auto!important;right:auto!important;width:100%!important;max-height:38dvh!important;margin-top:8px!important;display:none;grid-template-columns:minmax(0,1fr)!important;overflow-y:auto!important;border-radius:10px!important;box-sizing:border-box!important}
+ #admin-navigation .puna-search-results.open{display:block!important}
+ .puna-assist-launch{right:14px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+ .puna-assist-panel{left:12px!important;right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-height:min(72dvh,620px)!important}
+}
 </style>
 <button class="puna-assist-launch" id="punaAssistLaunch" type="button" aria-expanded="false">✦ Assistant du Parti</button>
 <section class="puna-assist-panel" id="punaAssistPanel" aria-label="Assistant du Parti de l’Unité Nationale">
@@ -188,7 +223,6 @@ i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,250)});
 <script>
 (()=>{const msg=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(msg.includes('déconnecté de l’espace de gestion')){const speak=()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Vous êtes déconnecté de votre espace de gestion du Parti de l’Unité Nationale. Merci de votre visite et à bientôt.');u.lang='fr-FR';u.rate=.94;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)};setTimeout(speak,500)}})();
 </script>
-</div>
 <script>
 (()=>{const w={{ session.get('welcome_voice')|tojson }};if(!w||!w.name)return;const key='puna-welcome-admin-'+w.name+'-'+w.function;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');window.addEventListener('load',()=>setTimeout(()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction est : '+w.function+'. Nous vous souhaitons une excellente session.');u.lang='fr-FR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u)},1000),{once:true})})();
 </script>
