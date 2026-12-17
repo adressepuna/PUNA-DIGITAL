@@ -35,6 +35,7 @@ def test_membership_form_embeds_complete_geography_without_network_fetch():
     client = app.test_client()
     response = client.get("/adhesion")
     assert response.status_code == 200
+    assert b'id="remove-photo"' in response.data
     assert b'id="rdc-geo-data"' in response.data
     assert b"Kinshasa" in response.data
     assert b"Mongala" in response.data
