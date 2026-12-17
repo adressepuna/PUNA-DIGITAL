@@ -2314,6 +2314,7 @@ def mark_member_notification_read(notification_id):
 @app.route("/finances/cotisations", methods=["GET", "POST"])
 @role_required("super_admin","finances")
 def manage_contributions():
+    if not _module_access("finances"): abort(403)
     if request.method == "POST":
         contribution = ContributionRequest.query.filter_by(
             id=request.form.get("contribution_id", type=int)
@@ -2393,6 +2394,7 @@ def manage_contributions():
 @app.route("/finances/cotisations/locale", methods=["POST"])
 @role_required("super_admin","finances")
 def record_local_contribution():
+    if not _module_access("finances"): abort(403)
     kind=request.form.get("entry_type","income").strip().lower()
     member_ref=request.form.get("member_reference","").strip().upper()
     counterparty=request.form.get("counterparty_name","").strip()[:180]
@@ -2477,6 +2479,7 @@ def record_local_contribution():
 @app.route("/finances/cotisations/<int:contribution_id>/recu")
 @role_required("super_admin","finances")
 def contribution_receipt(contribution_id):
+    if not _module_access("finances"): abort(403)
     contribution=db.session.get(ContributionRequest,contribution_id) or abort(404)
     if contribution.status!="confirmed":
         abort(404)
@@ -2494,6 +2497,7 @@ def contribution_receipt(contribution_id):
 @app.route("/finances/operation/<int:entry_id>/recu")
 @role_required("super_admin","finances")
 def finance_entry_receipt(entry_id):
+    if not _module_access("finances"): abort(403)
     entry=db.session.get(FinanceEntry,entry_id) or abort(404)
     if entry.entry_type!="income" or entry.voided_at:
         abort(404)
@@ -2784,6 +2788,7 @@ def public_favicon():
 @app.route("/parametres/tarifs", methods=["GET", "POST"])
 @role_required("super_admin","finances")
 def manage_tariffs():
+    if not _module_access("finances"): abort(403)
     if request.method == "POST":
         updates = {}
         for key in TARIFF_DEFAULTS:
@@ -3022,6 +3027,8 @@ def _broadcast_send_batch(campaign, batch_size=10):
 @app.route("/diffusion", methods=["GET", "POST"])
 @role_required("super_admin", "communication", "secretariat")
 def manage_broadcasts():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     if request.method == "POST":
         title = request.form.get("title", "").strip()[:160]
         subject = request.form.get("subject", "").strip()[:200]
@@ -3061,6 +3068,8 @@ def manage_broadcasts():
 @app.route("/diffusion/<int:campaign_id>")
 @role_required("super_admin", "communication", "secretariat")
 def broadcast_detail(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(BroadcastCampaign, campaign_id)
     total, channel_counts = _broadcast_preview(campaign) if campaign.status == "draft" else (0, {})
     recipients = BroadcastRecipient.query.filter_by(campaign_id=campaign.id).order_by(
@@ -3073,6 +3082,8 @@ def broadcast_detail(campaign_id):
 @app.route("/diffusion/<int:campaign_id>/envoyer", methods=["POST"])
 @role_required("super_admin", "communication", "secretariat")
 def broadcast_send(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(BroadcastCampaign, campaign_id)
     if campaign.status == "draft":
         if request.form.get("confirm_send") != "yes":
@@ -3091,6 +3102,8 @@ def broadcast_send(campaign_id):
 @app.route("/campagnes-mail", methods=["GET", "POST"])
 @role_required("super_admin","communication","secretariat")
 def manage_email_campaigns():
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     if request.method == "POST":
         title = request.form.get("title", "").strip()[:160]
         subject = request.form.get("subject", "").strip()[:200]
@@ -3117,6 +3130,8 @@ def manage_email_campaigns():
 @app.route("/campagnes-mail/<int:campaign_id>")
 @role_required("super_admin","communication","secretariat")
 def email_campaign_detail(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     recipients = EmailCampaignRecipient.query.filter_by(campaign_id=campaign.id).order_by(
         EmailCampaignRecipient.id.desc()).limit(100).all()
@@ -3128,6 +3143,8 @@ def email_campaign_detail(campaign_id):
 @app.route("/campagnes-mail/<int:campaign_id>/test", methods=["POST"])
 @role_required("super_admin","communication","secretariat")
 def email_campaign_test(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     address = request.form.get("test_email", "").strip().lower()
     if not _campaign_email_valid(address):
@@ -3149,6 +3166,8 @@ def email_campaign_test(campaign_id):
 @app.route("/campagnes-mail/<int:campaign_id>/envoyer", methods=["POST"])
 @role_required("super_admin","communication","secretariat")
 def email_campaign_send(campaign_id):
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national": abort(403)  # Diffusion transversale : accès national uniquement.
     campaign = db.get_or_404(EmailCampaign, campaign_id)
     if not _email_api_is_configured():
         flash("L’API Brevo n’est pas configurée. Ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL dans les variables Railway avant l’envoi.", "error")
@@ -5026,6 +5045,7 @@ def finances_module():
 @app.route("/finances/operation/<int:entry_id>/modifier",methods=["POST"])
 @role_required("super_admin","finances")
 def edit_finance_entry(entry_id):
+    if not _module_access("finances"): abort(403)
     item=db.session.get(FinanceEntry,entry_id) or abort(404)
     if item.voided_at:
         flash("Une opération annulée ne peut plus être modifiée.","error")
@@ -5062,6 +5082,7 @@ def edit_finance_entry(entry_id):
 @app.route("/finances/operation/<int:entry_id>/annuler",methods=["POST"])
 @role_required("super_admin","finances")
 def void_finance_entry(entry_id):
+    if not _module_access("finances"): abort(403)
     item=db.session.get(FinanceEntry,entry_id) or abort(404)
     if item.voided_at:
         flash("Cette opération est déjà annulée.","error")
