@@ -224,8 +224,36 @@ def _send_member_multichannel(member, subject, message, channels=None, attachmen
     db.session.commit()
     return results
 
+def _member_password_reset_serializer():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="puna-member-password-reset-v1")
+
+
+def _member_password_reset_token(account):
+    credential = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
+    return _member_password_reset_serializer().dumps({"id": account.id, "credential": credential})
+
+
+def _member_password_reset_account(token, max_age=1800):
+    try:
+        payload = _member_password_reset_serializer().loads(token, max_age=max_age)
+    except (BadSignature, SignatureExpired):
+        return None
+    if not isinstance(payload, dict) or not payload.get("id") or not payload.get("credential"):
+        return None
+    account = db.session.get(MemberAccount, payload["id"])
+    if not account or not account.active:
+        return None
+    member = MembershipApplication.query.filter_by(reference=account.member_reference, status="approved").first()
+    if not member:
+        return None
+    current = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
+    if not secrets.compare_digest(str(payload["credential"]), current):
+        return None
+    return account
+
+
 def _send_member_welcome_email(member, account, temporary_password=None):
-    """Envoie un seul message de bienvenue avec la fiche PDF de validation."""
+    """Envoie le message de bienvenue avec un lien d'activation individuel."""
     pdf = _pdf_document("FICHE DE VALIDATION D’ADHÉSION ET ATTRIBUTION DE CARTE", [
         ("Référence", member.reference),
         ("Numéro de membre", member.member_number or "En attente"),
@@ -235,17 +263,13 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         ("Date de validation", (member.reviewed_at or datetime.now(timezone.utc)).strftime("%d/%m/%Y %H:%M UTC")),
     ])
     login_url = url_for("member_login", _external=True)
-    if temporary_password:
-        access = (
-            f"Votre adresse e-mail de connexion : {member.email}\n"
-            f"Votre mot de passe provisoire : {temporary_password}\n"
-            "Pour votre sécurité, vous devrez choisir un nouveau mot de passe dès votre première connexion."
-        )
-    else:
-        access = (
-            f"Votre adresse e-mail de connexion : {member.email}\n"
-            "Votre espace membre existe déjà. Utilisez votre mot de passe personnel habituel."
-        )
+    reset_url = url_for("member_reset_password", token=_member_password_reset_token(account), _external=True)
+    access = (
+        f"Votre adresse e-mail de connexion : {member.email}\n"
+        "Pour activer votre accès ou choisir un nouveau mot de passe, ouvrez ce lien sécurisé :\n"
+        f"{reset_url}\n"
+        "Ce lien est personnel, valable 30 minutes et utilisable une seule fois."
+    )
     message = (
         f"Bonjour {member.first_name},\n\n"
         "Félicitations ! Votre demande d’adhésion au Parti de l’Unité Nationale (PUNA) a été approuvée. "
@@ -1462,16 +1486,7 @@ Dans ses fonctions de Secrétaire Général Adjoint chargé d’Administration, 
         if legacy_role and not AdminUserRole.query.filter_by(user_id=existing_user.id,role_id=legacy_role.id).first():
             db.session.add(AdminUserRole(user_id=existing_user.id,role_id=legacy_role.id,assigned_by="migration"))
     db.session.commit()
-    # Migration unique : réinitialiser une seule fois les mots de passe des membres déjà validés.
-    with db.engine.begin() as conn:
-        conn.execute(text("CREATE TABLE IF NOT EXISTS app_migration (key VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
-        migration_done = conn.execute(text("SELECT 1 FROM app_migration WHERE key = :key"), {"key": "member_default_password_20261216"}).first()
-        if not migration_done:
-            conn.execute(
-                text("UPDATE member_account SET password_hash = :password_hash, must_change_password = TRUE WHERE member_reference IN (SELECT reference FROM membership_application WHERE status = 'approved')"),
-                {"password_hash": generate_password_hash("Puna@1960")},
-            )
-            conn.execute(text("INSERT INTO app_migration (key) VALUES (:key)"), {"key": "member_default_password_20261216"})
+    # Ne jamais réinitialiser en masse les identifiants des membres au démarrage.
     for key, value in TARIFF_DEFAULTS.items():
         if ApplicationSetting.query.filter_by(key=key).first() is None:
             db.session.add(ApplicationSetting(key=key, value=value))
@@ -1781,11 +1796,11 @@ def _member_account_for(member, create=False, with_password=False):
     account = MemberAccount.query.filter_by(member_reference=member.reference).first()
     temporary_password = None
     if account is None and create and member.status == "approved" and member.member_number:
-        temporary_password = "Puna@1960"
+        # Secret aléatoire non communiqué : activation via lien individuel.
         account = MemberAccount(
             member_reference=member.reference,
             username=member.member_number,
-            password_hash=generate_password_hash(temporary_password),
+            password_hash=generate_password_hash(secrets.token_urlsafe(48)),
             must_change_password=True,
             active=True,
         )
@@ -2121,6 +2136,56 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
+@app.route("/espace-membre/mot-de-passe-oublie", methods=["GET", "POST"])
+def member_forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if email and re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+            member = MembershipApplication.query.filter(
+                db.func.lower(MembershipApplication.email) == email,
+                MembershipApplication.status == "approved",
+            ).first()
+            account = MemberAccount.query.filter_by(member_reference=member.reference, active=True).first() if member else None
+            if account:
+                reset_url = url_for("member_reset_password", token=_member_password_reset_token(account), _external=True)
+                _send_member_email(
+                    member.email,
+                    "PUNA DIGITAL — Réinitialisation de votre mot de passe",
+                    "Bonjour,\\n\\nUne demande de réinitialisation a été reçue. "
+                    "Ouvrez ce lien personnel pour choisir un nouveau mot de passe :\\n"
+                    f"{reset_url}\\n\\nCe lien expire dans 30 minutes et devient inutilisable après le changement. "
+                    "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.\\n\\nPUNA DIGITAL",
+                    None, None,
+                )
+        flash("Si une adhésion validée possède un compte associé à cette adresse, un lien sera envoyé. Vérifiez aussi vos courriers indésirables.", "success")
+        return redirect(url_for("member_forgot_password"))
+    return render_template("member_password_recovery.html", mode="request")
+
+
+@app.route("/espace-membre/mot-de-passe-reinitialiser/<token>", methods=["GET", "POST"])
+def member_reset_password(token):
+    account = _member_password_reset_account(token)
+    if account is None:
+        flash("Ce lien est invalide ou expiré. Demandez un nouveau lien de réinitialisation.", "error")
+        return redirect(url_for("member_forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(password) < 12:
+            flash("Le nouveau mot de passe doit contenir au moins 12 caractères.", "error")
+        elif password != confirm:
+            flash("Les deux mots de passe ne correspondent pas.", "error")
+        elif check_password_hash(account.password_hash, password):
+            flash("Choisissez un mot de passe différent de l’ancien.", "error")
+        else:
+            account.password_hash = generate_password_hash(password)
+            account.must_change_password = False
+            db.session.commit()
+            flash("Votre mot de passe a été réinitialisé. Vous pouvez vous connecter.", "success")
+            return redirect(url_for("member_login"))
+    return render_template("member_password_recovery.html", mode="reset")
+
+
 @app.route("/espace-membre/connexion", methods=["GET", "POST"])
 def member_login():
     if request.method == "POST":
@@ -2168,10 +2233,8 @@ def member_change_password():
     if request.method == "POST":
         new_password = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
-        if len(new_password) < 10:
-            flash("Choisissez un mot de passe d’au moins 10 caractères.", "error")
-        elif new_password == "Puna@1960":
-            flash("Le mot de passe provisoire ne peut pas être conservé.", "error")
+        if len(new_password) < 12:
+            flash("Choisissez un mot de passe d’au moins 12 caractères.", "error")
         elif new_password != confirm:
             flash("Les deux mots de passe ne correspondent pas.", "error")
         else:
