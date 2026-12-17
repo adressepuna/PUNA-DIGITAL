@@ -6,6 +6,7 @@
     <div class="section-kicker">ESPACE MEMBRE · CONTRIBUTIONS</div>
     <h1>{{ tr('Votre cotisation, en toute simplicité.') }}</h1>
     <p class="form-intro">{{ tr('Enregistrez une demande de cotisation en utilisant votre référence PUNA. La transaction ne sera considérée comme payée qu’après confirmation par le canal officiel.') }}</p>
+    {% if sandbox_mode %}<div class="form-alert" role="status"><strong>MODE TEST — SANDBOX</strong><p>Les paiements électroniques simulés sont réservés au service financier connecté. Ils ne donnent lieu à aucune recette ni reçu officiel.</p></div>{% endif %}
     <div class="membership-steps"><span class="active">01 Identification</span><span>02 Paiement</span><span>03 Confirmation</span></div>
   </div>
   {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
@@ -26,8 +27,8 @@
       <div class="payment-method-heading">{{ tr('Canal de paiement souhaité') }} <em>*</em></div>
       <div class="payment-method-grid">
         <label class="payment-method"><input type="radio" name="method" value="mpesa" required><span class="method-symbol">M</span><span><b>M-Pesa</b><small>{% if malipo_enabled %}Paiement via Malipo après confirmation{% else %}Prestataire à configurer{% endif %}</small></span></label>
-        <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>Demande enregistrée uniquement</small></span></label>
-        <label class="payment-method"><input type="radio" name="method" value="orange_money"><span class="method-symbol">O</span><span><b>Orange Money</b><small>Demande enregistrée uniquement</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="airtel_money"><span class="method-symbol">A</span><span><b>Airtel Money</b><small>{% if malipo_enabled %}Paiement via Malipo après confirmation{% else %}Demande enregistrée uniquement{% endif %}</small></span></label>
+        <label class="payment-method"><input type="radio" name="method" value="orange_money"><span class="method-symbol">O</span><span><b>Orange Money</b><small>{% if malipo_enabled %}Paiement via Malipo après confirmation{% else %}Demande enregistrée uniquement{% endif %}</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="bank"><span class="method-symbol">B</span><span><b>Virement bancaire</b><small>Coordonnées à confirmer</small></span></label>
         <label class="payment-method"><input type="radio" name="method" value="card"><span class="method-symbol">C</span><span><b>Carte bancaire</b><small>Visa / Mastercard · portail sécurisé du prestataire</small></span></label>
       </div>
