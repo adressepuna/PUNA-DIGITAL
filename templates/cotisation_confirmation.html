@@ -5,6 +5,7 @@
   <div class="section-kicker">{{ tr('DEMANDE ENREGISTRÉE · SECRÉTARIAT FINANCIER') }}</div>
   <h1>{{ tr('Votre demande est enregistrée.') }}</h1>
   <p class="form-intro">{{ tr('Votre demande a été enregistrée sous la référence ci-dessous. La confirmation de paiement n’est acquise qu’après vérification officielle.') }}</p>
+  {% if sandbox %}<div class="form-alert" role="status"><strong>SIMULATION — Aucun débit réel, aucun reçu officiel.</strong></div>{% endif %}
   <div class="reference-box">{{ tr("Référence de paiement :") }} <strong>{{ reference }}</strong></div>
   {% if malipo_enabled and method in ['mpesa','airtel_money','orange_money','card'] %}
     <div class="payment-disclaimer"><b>{{ tr('Passerelle de paiement disponible') }}</b><p>Vous allez quitter le site PUNA pour autoriser la transaction auprès du prestataire. PUNA ne collecte ni ne stocke le PIN Mobile Money, le numéro de carte ou le CVV.</p></div>
