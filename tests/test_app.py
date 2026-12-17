@@ -1008,3 +1008,45 @@ def test_member_card_template_contains_duplex_and_issue_controls():
     assert "Imprimer recto-verso" in template
     assert "Confirmer la délivrance de la carte" in template
     assert "member-card-qr" in template
+
+
+def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_access():
+    import secrets
+    from app import (db, AdminUser, AdminRole, AdminPermission,
+                     AdminRolePermission, AdminUserRole, AdminUserPermission)
+    from werkzeug.security import generate_password_hash
+    suffix=secrets.token_hex(5)
+    role=AdminRole(slug="test_finance_read_"+suffix,name="Test finance read",description="Test")
+    user=AdminUser(username="rbac_"+suffix,password_hash=generate_password_hash("Test-Password-123!"),
+                   role=role.slug,active=True)
+    with app.app_context():
+        db.session.add(role)
+        db.session.flush()
+        permission=AdminPermission.query.filter_by(code="finances.read").first()
+        assert permission is not None
+        db.session.add(AdminRolePermission(role_id=role.id,permission_id=permission.id))
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by="test"))
+        db.session.commit()
+        user_id=user.id
+        intendance=AdminRole.query.filter_by(slug="intendance").first()
+        finance_codes={row[0] for row in db.session.query(AdminPermission.code)
+            .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+            .filter(AdminRolePermission.role_id==intendance.id,AdminPermission.module=="finances").all()}
+        assert not finance_codes
+
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_user_id"]=user_id
+        sess["admin_username"]="rbac-test"
+    assert client.get("/finances").status_code==200
+    assert client.post("/finances",data={}).status_code==403
+
+    with app.app_context():
+        permission=AdminPermission.query.filter_by(code="finances.read").first()
+        db.session.add(AdminUserPermission(user_id=user_id,permission_id=permission.id,
+            allowed=False,assigned_by="test"))
+        db.session.commit()
+    assert client.get("/finances").status_code==403
