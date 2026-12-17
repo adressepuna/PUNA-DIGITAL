@@ -5450,6 +5450,7 @@ def archive_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
     if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
@@ -5473,7 +5474,10 @@ def restore_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
+    if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     if entity in {"structures","responsables"}: item.active=True
     elif entity=="activites":
         if item.status=="cancelled": item.status="planned"
