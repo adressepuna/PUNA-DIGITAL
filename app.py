@@ -1875,7 +1875,7 @@ def admin_login():
         session["admin_role"] = db_user.role
         session["admin_user_id"] = db_user.id
         role_names={"super_admin":"Administrateur général","secretariat":"Secrétariat","organisation":"Responsable de l’organisation","communication":"Responsable de la communication","finances":"Responsable financier","lecture":"Consultation"}
-        session["welcome_voice"]={"name":(getattr(db_user,"display_name",None) or username).split()[0],"function":role_names.get(db_user.role,"Membre de l’administration")}
+        session["welcome_voice"]={"name":(getattr(db_user,"display_name",None) or username).split()[0],"function":role_names.get(db_user.role,"Membre de l’administration"),"token":secrets.token_urlsafe(10)}
         db_user.last_seen_at = datetime.now(timezone.utc)
         session.permanent = True
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
@@ -2140,7 +2140,7 @@ def member_login():
             session.clear()
             session["language"] = selected_language
             session["member_account_id"] = account.id
-            session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti"}
+            session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti","token":secrets.token_urlsafe(10)}
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
             session.permanent = True
