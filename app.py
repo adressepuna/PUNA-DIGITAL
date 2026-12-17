@@ -4523,7 +4523,9 @@ def create_admin_role():
     if not _admin_is_superuser(): abort(403)
     name=request.form.get("name","").strip()[:120]
     description=request.form.get("description","").strip()[:500]
-    slug=re.sub(r"[^a-z0-9]+","_",name.lower()).strip("_")[:32]
+    import unicodedata
+    normalized=unicodedata.normalize("NFKD",name.lower()).encode("ascii","ignore").decode("ascii")
+    slug=re.sub(r"[^a-z0-9]+","_",normalized).strip("_")[:32]
     if not name or len(slug)<3 or AdminRole.query.filter_by(slug=slug).first():
         flash("Nom de rôle invalide ou déjà utilisé. Choisissez un autre nom.","error")
         return redirect(url_for("administration_module"))
