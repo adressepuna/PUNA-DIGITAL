@@ -4236,6 +4236,15 @@ def intelligent_assistant_api():
         answer="Le Parti de l’Unité Nationale s’organise à travers des structures nationales et territoriales prévues par ses textes. Les responsables et implantations doivent être confirmés à partir des informations officiellement publiées. Pour une confirmation institutionnelle, consultez les documents officiels disponibles ou contactez le Secrétariat général."
     elif any(x in q for x in ("responsable","dirigeant","president","fondateur","autorite morale","secretaire general")):
         answer="Pour éviter de communiquer une information non vérifiée, je ne vais pas inventer le nom ou la fonction d’un responsable. Consultez les communications officielles du Parti de l’Unité Nationale ou adressez-vous au Secrétariat général."
+    elif any(x in q for x in ("plateforme","sert cette plateforme","a quoi sert","utilite du site","objectif du site","but du site","mission du site","puna digital","site internet","site web")):
+        answer="PUNA DIGITAL est la plateforme numérique institutionnelle du Parti de l’Unité Nationale (PUNA), en République démocratique du Congo. Elle sert à présenter l’identité du parti, ses textes de référence, son organisation, ses structures et ses activités. Elle permet également au public de consulter les informations et actualités publiées, de découvrir les documents publics, d’introduire une demande d’adhésion et de consulter les modalités de cotisation. Les informations officielles et les responsabilités sont publiées après vérification et validation par le parti."
+        sources.extend([
+            {"title":"Accueil institutionnel PUNA DIGITAL","type":"Présentation du parti","url":"/","excerpt":"Identité institutionnelle, organisation, informations et activités du PUNA."},
+            {"title":"Demande d’adhésion","type":"Service en ligne","url":"/adhesion","excerpt":"Introduire une demande pour devenir membre du PUNA."},
+            {"title":"Cotisations","type":"Service en ligne","url":"/cotisation","excerpt":"Consulter les modalités de cotisation."},
+            {"title":"Actualités","type":"Informations publiées","url":"/actualites","excerpt":"Consulter les communications et actualités du parti."},
+            {"title":"Documents publics","type":"Bibliothèque documentaire","url":"/documents","excerpt":"Consulter les textes et documents publics disponibles."}
+        ])
     elif any(x in q for x in ("lingala","translate","traduction","english","anglais")):
         answer="Je peux fournir des indications simples en français et aider avec des formulations courtes en lingala ou en anglais. Pour les textes officiels du parti, la version publiée et validée doit rester la référence."
     elif any(x in q for x in ("aide","aider","utiliser le site","navigation","fonctionnement")):
