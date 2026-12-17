@@ -4230,6 +4230,7 @@ def intelligent_assistant_api():
         return jsonify({"error":"Le service IA est momentanément indisponible."}),503
 
 @app.route("/api/gestion/recherche", methods=["POST"])
+@csrf.exempt
 @admin_required
 def dashboard_search_api():
     payload=request.get_json(silent=True) or {}
