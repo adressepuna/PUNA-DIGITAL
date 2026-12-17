@@ -77,6 +77,30 @@
         </a>
       </div>
     </header>
+    <nav class="admin-top-navigation" aria-label="Navigation principale">
+      <a class="admin-top-home" href="/gestion">⌂ <span>Tableau de bord</span></a>
+      <details class="admin-top-menu"><summary>Organisation <span>⌄</span></summary><div class="admin-top-dropdown">
+        {% if admin_can('structures.read') %}<a href="/structures">Structures</a>{% endif %}
+        {% if admin_can('members.read') %}<a href="/membres">Membres et adhésions</a>{% endif %}
+        {% if admin_can('officials.read') %}<a href="/responsables">Responsables</a>{% endif %}
+      </div></details>
+      <details class="admin-top-menu"><summary>Activités & contenus <span>⌄</span></summary><div class="admin-top-dropdown">
+        {% if admin_can('activities.read') %}<a href="/activites">Activités</a>{% endif %}
+        {% if admin_can('news.read') %}<a href="/actualites">Actualités</a>{% endif %}
+        {% if admin_can('documents.read') %}<a href="/documents">Documents</a>{% endif %}
+        {% if admin_can('communications.read') %}<a href="/diffusion">Diffusion multicanale</a><a href="/campagnes-mail">Campagnes e-mail</a>{% endif %}
+      </div></details>
+      {% if admin_can('finances.read') %}<details class="admin-top-menu"><summary>Finances <span>⌄</span></summary><div class="admin-top-dropdown">
+        <a href="/finances">Trésorerie</a><a href="/finances/cotisations">Cotisations</a>
+      </div></details>{% endif %}
+      {% if admin_can('administration.manage') %}<details class="admin-top-menu"><summary>Système <span>⌄</span></summary><div class="admin-top-dropdown">
+        <a href="/administration">Comptes, rôles et permissions</a><a href="/audit">Journal d’audit</a><a href="/corbeille">Corbeille</a>
+        <a href="/parametres/identite">Identité visuelle</a><a href="/parametres/notifications">Notifications</a><a href="/parametres/cartes">Cartes de membre</a><a href="/parametres/carrousel">Carrousel d’accueil</a>
+      </div></details>{% endif %}
+      <div class="admin-top-spacer"></div>
+      <a class="admin-top-account" href="{{ url_for('admin_profile') }}">Mon profil</a>
+      <a class="admin-top-password" href="{{ url_for('admin_change_password') }}">Mot de passe</a>
+    </nav>
     {% block content %}{% endblock %}
 
   </main>
