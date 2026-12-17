@@ -1028,6 +1028,41 @@ class PublicCatalogItem(db.Model):
         default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class CatalogStock(db.Model):
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), primary_key=True)
+    on_hand = db.Column(db.Integer, nullable=False, default=0)
+    reserved = db.Column(db.Integer, nullable=False, default=0)
+    threshold = db.Column(db.Integer, nullable=False, default=0)
+    alert_email = db.Column(db.String(180), nullable=False, default="")
+    low_alerted = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class CatalogPhoto(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False, index=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+
+
+class CatalogStockMovement(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False, index=True)
+    delta = db.Column(db.Integer, nullable=False)
+    balance = db.Column(db.Integer, nullable=False)
+    reason = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class CatalogStockAlert(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False, index=True)
+    email = db.Column(db.String(180), nullable=False)
+    balance = db.Column(db.Integer, nullable=False)
+    threshold = db.Column(db.Integer, nullable=False)
+    state = db.Column(db.String(16), nullable=False, default="pending")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class StoreOrder(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reference = db.Column(db.String(40), unique=True, nullable=False)
@@ -1044,6 +1079,15 @@ class StoreOrder(db.Model):
     charge_id = db.Column(db.String(120), unique=True)
     status = db.Column(db.String(24), nullable=False, default="initializing")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class CatalogReservation(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("store_order.id"), nullable=False, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    state = db.Column(db.String(16), nullable=False, default="held")
+    __table_args__ = (UniqueConstraint("order_id","item_id",name="uq_catalog_reservation_order_item"),)
 
 
 class BrandAsset(db.Model):
@@ -3138,7 +3182,102 @@ def public_tariffs():
     lines, totals, _ = _store_cart()
     return render_template("public_tariffs.html", tariffs=_tariff_settings(), items=items,
         cart_count=sum(line["qty"] for line in lines), categories=sorted({i.category for i in items}),
-        store_mode=_store_mode())
+        store_mode=_store_mode(), **_catalog_context(items))
+
+
+def _catalog_context(items):
+    ids=[item.id for item in items]
+    stocks={stock.item_id:stock for stock in CatalogStock.query.filter(CatalogStock.item_id.in_(ids)).all()}
+    photos={}
+    for photo in db.session.query(CatalogPhoto.id,CatalogPhoto.item_id).filter(CatalogPhoto.item_id.in_(ids)).order_by(CatalogPhoto.sort_order,CatalogPhoto.id):
+        photos.setdefault(photo.item_id,[]).append(photo.id)
+    return {"stocks":stocks,"photos":photos}
+
+
+def _catalog_admin_page(status=200):
+    items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all()
+    return render_template("public_catalog_admin.html",items=items,**_catalog_context(items),
+        alerts=CatalogStockAlert.query.order_by(CatalogStockAlert.id.desc()).limit(30).all(),
+        movements=CatalogStockMovement.query.order_by(CatalogStockMovement.id.desc()).limit(50).all()),status
+
+
+def _catalog_photo_data(upload):
+    raw=upload.stream.read(8*1024*1024+1)
+    if len(raw)>8*1024*1024: raise ValueError("Photo trop volumineuse (8 Mo maximum).")
+    with Image.open(BytesIO(raw),formats=["JPEG","PNG","WEBP"]) as photo:
+        if photo.width*photo.height>24000000: raise ValueError("Dimensions trop importantes.")
+        photo=ImageOps.exif_transpose(photo).convert("RGB")
+        photo.thumbnail((1400,1400))
+        buffer=BytesIO()
+        photo.save(buffer,format="JPEG",quality=84,optimize=True)
+        return buffer.getvalue()
+
+
+@app.get("/boutique/photo/<int:photo_id>")
+def catalog_photo(photo_id):
+    photo=db.session.get(CatalogPhoto,photo_id)
+    if not photo: abort(404)
+    item=db.session.get(PublicCatalogItem,photo.item_id)
+    if not item or (not item.published and not (session.get("admin_authenticated") and _module_access("finances"))): abort(404)
+    response=send_file(BytesIO(photo.data),mimetype="image/jpeg",max_age=0)
+    response.headers["Cache-Control"]="no-store"
+    response.headers["X-Content-Type-Options"]="nosniff"
+    return response
+
+
+def _catalog_stock_notice(stock):
+    if stock.on_hand>stock.threshold or not stock.alert_email:
+        stock.low_alerted=False
+        return
+    if not stock.low_alerted:
+        stock.low_alerted=True
+        db.session.add(CatalogStockAlert(item_id=stock.item_id,email=stock.alert_email,
+            balance=stock.on_hand,threshold=stock.threshold))
+
+
+def _catalog_send_alerts(item_ids):
+    # Atomic claim prevents concurrent duplicate sends. Failed sends remain visible for manual retry.
+    pending=CatalogStockAlert.query.filter(CatalogStockAlert.item_id.in_(item_ids),CatalogStockAlert.state=="pending").all()
+    for alert in pending:
+        alert_id=alert.id
+        claimed=CatalogStockAlert.query.filter_by(id=alert_id,state="pending").update({"state":"sending"},synchronize_session=False)
+        db.session.commit()
+        if not claimed: continue
+        alert=db.session.get(CatalogStockAlert,alert_id)
+        item=db.session.get(PublicCatalogItem,alert.item_id)
+        ok=_send_member_email(alert.email,"PUNA DIGITAL - Alerte de stock",
+            f"Produit : {item.name}\nStock restant : {alert.balance}\nSeuil : {alert.threshold}\nVeuillez vérifier le réapprovisionnement.",None,None)
+        alert.state="sent" if ok else "failed"
+        db.session.commit()
+
+
+def _catalog_reserve(order,lines):
+    for line in sorted(lines,key=lambda line:line["id"]):
+        item=PublicCatalogItem.query.filter_by(id=line["id"]).with_for_update().populate_existing().first()
+        if not item or not item.published or not item.available or str(item.amount)!=line["price"] or item.currency!=line["currency"]:
+            raise ValueError("Le catalogue a changé.")
+        stock=CatalogStock.query.filter_by(item_id=item.id).with_for_update().populate_existing().first()
+        if not stock or stock.on_hand-stock.reserved<line["qty"]:
+            raise ValueError("Quantité indisponible.")
+        stock.reserved+=line["qty"]
+        db.session.add(CatalogReservation(order_id=order.id,item_id=item.id,quantity=line["qty"]))
+
+
+def _catalog_finalize(order,paid):
+    affected=[]
+    holds=CatalogReservation.query.filter_by(order_id=order.id,state="held").order_by(CatalogReservation.item_id).all()
+    for hold in holds:
+        stock=CatalogStock.query.filter_by(item_id=hold.item_id).with_for_update().populate_existing().one()
+        if stock.reserved<hold.quantity or (paid and stock.on_hand<hold.quantity):
+            raise ValueError("Réservation incohérente.")
+        stock.reserved-=hold.quantity
+        if paid:
+            stock.on_hand-=hold.quantity
+            db.session.add(CatalogStockMovement(item_id=stock.item_id,delta=-hold.quantity,balance=stock.on_hand,reason=order.reference))
+            _catalog_stock_notice(stock)
+            affected.append(stock.item_id)
+        hold.state="sold" if paid else "released"
+    return affected
 
 
 def _store_mode():
@@ -3161,6 +3300,10 @@ def _store_cart():
         item = db.session.get(PublicCatalogItem,int(key))
         if not item or not item.published or not item.available:
             removed = True
+            continue
+        stock=db.session.get(CatalogStock,item.id)
+        if stock and stock.on_hand-stock.reserved<qty:
+            removed=True
             continue
         total = item.amount * qty
         lines.append({"id":item.id,"name":item.name,"category":item.category,"qty":qty,
@@ -3188,7 +3331,12 @@ def store_cart_change():
         if not item or not item.published or not item.available: abort(404)
         if not 1<=qty<=20: abort(400)
         if key not in cart and len(cart)>=30: abort(400)
-        cart[key] = min(20,cart.get(key,0)+qty) if action=="add" else qty
+        desired=min(20,cart.get(key,0)+qty) if action=="add" else qty
+        stock=db.session.get(CatalogStock,item_id)
+        if stock and desired>stock.on_hand-stock.reserved:
+            flash("Quantité indisponible.","warning")
+            return redirect(url_for("store_cart_view"))
+        cart[key]=desired
     session["store_cart"]=cart
     if action=="add":
         flash("Article ajouté au panier.","success")
@@ -3242,7 +3390,14 @@ def store_checkout():
         customer_name=name,email=email,phone=phone,network=network,mode=mode)
     db.session.add(order)
     from sqlalchemy.exc import IntegrityError
-    try: db.session.commit()
+    try:
+        db.session.flush()
+        if mode=="live": _catalog_reserve(order,lines)
+        db.session.commit()
+    except ValueError:
+        db.session.rollback()
+        flash("Stock insuffisant ou article modifié. Vérifiez votre panier.","warning")
+        return redirect(url_for("store_cart_view"))
     except IntegrityError:
         db.session.rollback()
         existing=StoreOrder.query.filter_by(checkout_key=key).first()
@@ -3272,18 +3427,23 @@ def _store_apply_charge(order,charge):
     if type(charge.get("amount")) is not int or charge["amount"]!=int(order.amount) or charge.get("currency")!=order.currency:
         raise ValueError("Montant ou devise incohérent")
     order=StoreOrder.query.filter_by(id=order.id).with_for_update().populate_existing().one()
-    if order.status=="paid": return
+    if order.status in {"paid","failed"}: return
+    affected=[]
     status=str(charge.get("status","")).lower()
     if status in {"succeeded","paid","completed"}:
         order.status="paid"
         if order.mode=="live":
+            affected=_catalog_finalize(order,True)
             ref="VENTE-"+order.reference
             if not FinanceEntry.query.filter_by(reference=ref).first():
                 db.session.add(FinanceEntry(entry_type="income",category="Vente articles",description="Commande "+order.reference,
                     amount=order.amount,currency=order.currency,reference=ref,payment_method=order.network))
-    elif status in {"failed","declined","expired","cancelled","canceled"}: order.status="failed"
+    elif status in {"failed","declined","expired","cancelled","canceled"}:
+        if order.mode=="live": _catalog_finalize(order,False)
+        order.status="failed"
     else: order.status="pending"
     db.session.commit()
+    if affected: _catalog_send_alerts(affected)
 
 
 @app.get("/commande/<token>")
@@ -3329,8 +3489,23 @@ def manage_public_catalog():
     if request.method == "POST":
         action = request.form.get("action","save")
         item_id = request.form.get("item_id", type=int)
-        item = db.session.get(PublicCatalogItem,item_id) if item_id is not None else None
+        item = PublicCatalogItem.query.filter_by(id=item_id).with_for_update().populate_existing().first() if item_id is not None else None
         if item_id is not None and item is None: abort(404)
+        if action=="retry_alert":
+            alert=CatalogStockAlert.query.filter_by(id=request.form.get("alert_id",type=int),state="failed").first_or_404()
+            alert.state="pending"
+            db.session.commit()
+            _catalog_send_alerts([alert.item_id])
+            return redirect(url_for("manage_public_catalog"))
+        if action in {"photo_delete","photo_primary"}:
+            if not item: abort(400)
+            photo=CatalogPhoto.query.filter_by(id=request.form.get("photo_id",type=int),item_id=item.id).first_or_404()
+            if action=="photo_delete": db.session.delete(photo)
+            else:
+                for index,row in enumerate(CatalogPhoto.query.filter_by(item_id=item.id).order_by(CatalogPhoto.sort_order,CatalogPhoto.id)):
+                    row.sort_order=0 if row.id==photo.id else index+1
+            db.session.commit()
+            return redirect(url_for("manage_public_catalog"))
         if action == "archive":
             if item is None: abort(400)
             item.published = False
@@ -3350,7 +3525,7 @@ def manage_public_catalog():
             if not (0 < len(name) <= 120 and 0 < len(category) <= 80 and len(description) <= 500
                     and currency in {"USD","CDF"} and valid_amount and 0 <= order <= 100000):
                 flash("Vérifiez le nom, la catégorie, la devise et le montant de l’article.","error")
-                return render_template("public_catalog_admin.html", items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all()),400
+                return _catalog_admin_page(400)
             if item is None:
                 item = PublicCatalogItem()
                 db.session.add(item)
@@ -3359,13 +3534,44 @@ def manage_public_catalog():
             item.published = request.form.get("published") == "1"
             item.available = request.form.get("available") == "1"
             db.session.flush()
+            stock=CatalogStock.query.filter_by(item_id=item.id).with_for_update().populate_existing().first()
+            if "stock_quantity" in request.form:
+                quantity=request.form.get("stock_quantity",type=int)
+                threshold=request.form.get("stock_threshold",type=int)
+                email=request.form.get("stock_email","").strip()
+                if (quantity is None or threshold is None or not 0<=quantity<=10000000 or not 0<=threshold<=10000000
+                        or (email and (len(email)>180 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email)))
+                        or (stock and quantity<stock.reserved)):
+                    db.session.rollback()
+                    flash("Stock, seuil ou e-mail invalide. Le stock doit couvrir les réservations.","error")
+                    return _catalog_admin_page(400)
+                if not stock:
+                    stock=CatalogStock(item_id=item.id,on_hand=0,reserved=0,threshold=0,alert_email="",low_alerted=False)
+                    db.session.add(stock)
+                delta=quantity-stock.on_hand
+                if delta: db.session.add(CatalogStockMovement(item_id=item.id,delta=delta,balance=quantity,reason="Ajustement administratif"))
+                if stock.alert_email!=email or stock.threshold!=threshold: stock.low_alerted=False
+                stock.on_hand,stock.threshold,stock.alert_email=quantity,threshold,email
+                _catalog_stock_notice(stock)
+            uploads=[upload for upload in request.files.getlist("photos") if upload.filename]
+            if uploads:
+                count=CatalogPhoto.query.filter_by(item_id=item.id).count()
+                try:
+                    if count+len(uploads)>6: raise ValueError("Six photos maximum par article.")
+                    for index,upload in enumerate(uploads):
+                        db.session.add(CatalogPhoto(item_id=item.id,data=_catalog_photo_data(upload),sort_order=count+index))
+                except (ValueError,OSError,Image.DecompressionBombError):
+                    db.session.rollback()
+                    flash("Photo invalide : JPEG, PNG ou WebP, 8 Mo maximum, six photos par article.","error")
+                    return _catalog_admin_page(400)
             _audit("enregistrement article","catalogue",item.id,item.name)
         else:
             abort(400)
         db.session.commit()
+        if action=="save": _catalog_send_alerts([item.id])
         flash("Catalogue enregistré.","success")
         return redirect(url_for("manage_public_catalog"))
-    return render_template("public_catalog_admin.html", items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all())
+    return _catalog_admin_page()
 
 
 def _email_api_is_configured():
