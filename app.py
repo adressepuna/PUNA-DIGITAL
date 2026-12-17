@@ -4491,10 +4491,11 @@ def manage_inventory():
         return redirect(url_for("manage_inventory"))
     items=InventoryItem.query.filter_by(is_archived=False).order_by(InventoryItem.category,InventoryItem.name).all()
     movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(100).all()
+    inventory_item_labels={row.id:f"{row.asset_code} · {row.name}" for row in InventoryItem.query.all()}
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.name).all()
     return render_template("module.html",module="inventory",title="Intendance & inventaire",
         description="Suivi du mobilier, des équipements, des affectations et des mouvements de patrimoine. Ce module ne gère pas l’argent.",
-        inventory_items=items,inventory_movements=movements,inventory_units=units,
+        inventory_items=items,inventory_movements=movements,inventory_units=units,inventory_item_labels=inventory_item_labels,
         inventory_categories=INVENTORY_CATEGORIES,inventory_conditions=INVENTORY_CONDITIONS,
         inventory_movement_types=INVENTORY_MOVEMENT_TYPES)
 
@@ -4505,6 +4506,7 @@ def update_inventory_item(item_id):
     if not _admin_has_permission("inventory.update"):
         abort(403)
     item=db.session.get(InventoryItem,item_id) or abort(404)
+    if item.is_archived: abort(404)
     name=request.form.get("name","").strip()[:180]
     category=request.form.get("category","").strip()
     quantity=request.form.get("quantity",1,type=int)
@@ -4542,6 +4544,7 @@ def inventory_movement(item_id):
     if not _admin_has_permission("inventory.update"):
         abort(403)
     item=db.session.get(InventoryItem,item_id) or abort(404)
+    if item.is_archived: abort(404)
     movement_type=request.form.get("movement_type","").strip()
     to_location=request.form.get("to_location","").strip()[:180]
     responsible=request.form.get("responsible","").strip()[:140]
