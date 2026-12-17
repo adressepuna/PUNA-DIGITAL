@@ -1313,10 +1313,12 @@ with app.app_context():
     db.session.flush()
     for role_slug,(role_name,role_description,role_modules) in ROLE_SEED.items():
         role_record=AdminRole.query.filter_by(slug=role_slug).first()
-        if role_record is None:
+        is_new_role=role_record is None
+        if is_new_role:
             role_record=AdminRole(slug=role_slug,name=role_name,description=role_description,is_system=(role_slug in ADMIN_ROLES))
             db.session.add(role_record); db.session.flush()
-        if role_slug!="super_admin":
+        # Les permissions initiales ne sont créées qu'une seule fois : les choix de l'administrateur ne sont jamais réécrasés au redémarrage.
+        if is_new_role and role_slug!="super_admin":
             for permission in AdminPermission.query.filter(AdminPermission.module.in_(role_modules)).all():
                 if role_slug=="lecture" and permission.action!="read":
                     continue
@@ -1324,9 +1326,7 @@ with app.app_context():
                     continue
                 if role_slug=="informaticien" and permission.action not in {"read","update"}:
                     continue
-                exists=AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first()
-                if not exists:
-                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+                db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
     db.session.flush()
     for existing_user in AdminUser.query.all():
         legacy_role=AdminRole.query.filter_by(slug=existing_user.role).first()
