@@ -112,6 +112,7 @@ img{max-width:100%}
 </style>
 <link rel="stylesheet" href="/static/puna-access.css">
 <link rel="stylesheet" href="/static/fixed-navigation.css?v=1">
+<link rel="stylesheet" href="/static/puna-common.css?v=1">
 </head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
@@ -148,15 +149,7 @@ img{max-width:100%}
     <nav class="footer-navigation" aria-label="Navigation de pied de page">
       <a href="/">{{ tr('Accueil') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
     </nav>
-    <div class="footer-social"><h2>{{ tr('Retrouvez le PUNA') }}</h2><div class="footer-social-links">
-      {% if social_links.facebook %}<a href="{{ social_links.facebook|e }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg></a>{% endif %}
-      {% if social_links.instagram %}<a href="{{ social_links.instagram|e }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="1.2"/></svg></a>{% endif %}
-      {% if social_links.youtube %}<a href="{{ social_links.youtube|e }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.5v-7l6 3.5z"/></svg></a>{% endif %}
-      {% if social_links.tiktok %}<a href="{{ social_links.tiktok|e }}" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24"><path d="M16.6 3c.3 2 1.4 3.2 3.4 3.4v3.2a8.4 8.4 0 0 1-3.4-1v6.8a6.3 6.3 0 1 1-6.3-6.3c.4 0 .8 0 1.2.1v3.4a3 3 0 1 0 1.7 2.8V3z"/></svg></a>{% endif %}
-      {% if social_links.x %}<a href="{{ social_links.x|e }}" target="_blank" rel="noopener noreferrer" aria-label="X" title="X"><svg viewBox="0 0 24 24"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.3l7.3-8.4L1.8 2h6.5l4.5 6.8zm-1.1 18h1.7L7.2 3.9H5.4z"/></svg></a>{% endif %}
-      {% if social_links.linkedin %}<a href="{{ social_links.linkedin|e }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M5.2 3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM3.3 9h3.8v12H3.3zm6.2 0h3.6v1.6h.1A4 4 0 0 1 16.8 8c3.9 0 4.6 2.5 4.6 5.7V21h-3.8v-6.5c0-1.6 0-3.6-2.2-3.6s-2.5 1.7-2.5 3.5V21H9.5z"/></svg></a>{% endif %}
-      {% if social_links.whatsapp %}<a href="{{ social_links.whatsapp|e }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6a11.8 11.8 0 0 0 14-18.4ZM12 21a9 9 0 0 1-4.6-1.3l-.3-.2-3.5.9.9-3.4-.2-.4A9 9 0 1 1 12 21Z"/></svg></a>{% endif %}
-    </div></div>
+    {% include "_puna_social.html" %}
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. {{ tr('Tous droits réservés.') }}</p>{% if request.path == "/" %}<a href="#top">↑ Aller en haut</a>{% else %}<a href="/connexion">Administration</a>{% endif %}</div>
   </div>
 </footer>
@@ -197,9 +190,10 @@ img{max-width:100%}
  .puna-assist-panel{left:12px!important;right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-height:min(72dvh,620px)!important}
 }
 </style>
-<button class="puna-assist-launch" id="punaAssistLaunch" type="button" aria-expanded="false">✦ Assistant du Parti</button>
+<button class="puna-assist-launch" id="punaAssistLaunch" aria-label="Assistant du Parti" type="button" aria-expanded="false">✦ Assistant du Parti</button>
 <section class="puna-assist-panel" id="punaAssistPanel" aria-label="Assistant du Parti de l’Unité Nationale">
  <header class="puna-assist-head"><div><strong>Assistant du Parti</strong><small>Parti de l’Unité Nationale · Aide numérique</small></div><div class="puna-assist-head-actions"><button class="puna-assist-new" id="punaAssistNew" type="button">Nouvelle conversation</button><button class="puna-assist-close" id="punaAssistClose" type="button" aria-label="Fermer">×</button></div></header>
+ <div class="puna-modes"><select id="punaMode" aria-label="Type de réponse"><option value="public">Informations PUNA</option><option value="general">Question générale · OpenAI</option></select><small id="punaNotice" hidden>Seule la question saisie sera envoyée à OpenAI. Évitez les données personnelles ou confidentielles.</small></div>
  <div class="puna-assist-messages" id="punaAssistMessages"><div class="puna-assist-msg">Bonjour ! Je suis l’assistant numérique du Parti de l’Unité Nationale. Posez-moi une question sur l’adhésion, les structures, les activités, les actualités ou l’utilisation du site.</div></div>
  <form class="puna-assist-form" id="punaAssistForm"><textarea id="punaAssistInput" rows="2" maxlength="1600" autocomplete="off" placeholder="Écrivez votre question ici…" aria-label="Votre question"></textarea><button type="submit">Envoyer</button></form>
 </section>
@@ -209,8 +203,10 @@ img{max-width:100%}
  if(!launch||!panel||!form||!input||!messages)return;
  const STORAGE_KEY='puna-assistant-conversation-v1';
  const WELCOME='Bonjour ! Je suis l’assistant numérique du Parti de l’Unité Nationale. Posez-moi une question sur l’adhésion, les structures, les activités, les actualités ou l’utilisation du site.';
- let history=[],busy=false;
- const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(history.slice(-80)))}catch(e){}};
+ const mode=document.getElementById('punaMode'),notice=document.getElementById('punaNotice');
+ mode.addEventListener('change',()=>{notice.hidden=mode.value!=='general'});
+ let history=[],busy=false,controller=null;
+ const save=()=>{};
  const add=(v,c='')=>{const e=document.createElement('div');e.className='puna-assist-msg '+c;e.textContent=v;messages.appendChild(e);messages.scrollTop=messages.scrollHeight;return e};
  const renderReply=(target,data)=>{
   target.replaceChildren();
@@ -246,15 +242,15 @@ img{max-width:100%}
  };
  const show=()=>{panel.classList.add('open');launch.setAttribute('aria-expanded','true');setTimeout(()=>input.focus(),80)};
  const hide=()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false');resetConversation()};
- const resetConversation=()=>{if(busy)return;history=[];try{localStorage.removeItem(STORAGE_KEY)}catch(e){}messages.replaceChildren();add(WELCOME);};
+ const resetConversation=()=>{controller?.abort();mode.value='public';notice.hidden=true;history=[];try{localStorage.removeItem(STORAGE_KEY)}catch(e){}messages.replaceChildren();add(WELCOME);};
  const startNew=()=>{if(busy){alert('Veuillez attendre la fin de la réponse avant de commencer une nouvelle conversation.');return}if(!history.length)return;if(!confirm('Effacer cette conversation et commencer une nouvelle discussion ?'))return;resetConversation();};
- restore();
+ resetConversation();
  launch.addEventListener('click',()=>panel.classList.contains('open')?hide():show());close.addEventListener('click',hide);if(newBtn)newBtn.addEventListener('click',startNew);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
- form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});save();const wait=add('Je prépare une réponse…');const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
- try{const r=await fetch('/api/assistant',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({message:q}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Accès refusé par le serveur (HTTP '+r.status+'). Réessayez dans un instant.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');renderReply(wait,d);history.push({role:'assistant',content:d.answer,sources:Array.isArray(d.sources)?d.sources:[]});save()}
- catch(err){const message=err.name==='AbortError'?'La recherche dépasse 20 secondes. Réessayez.':(err.message||'Service IA indisponible.');wait.textContent=message;history.push({role:'error',content:message});save()}
- finally{clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Envoyer';input.disabled=false;messages.scrollTop=messages.scrollHeight;input.focus()}
+ form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});save();const wait=add('Je prépare une réponse…');const ctl=controller=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+ try{const r=await fetch('/api/assistant',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({message:q,mode:mode.value}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Accès refusé par le serveur (HTTP '+r.status+'). Réessayez dans un instant.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');renderReply(wait,d);history.push({role:'assistant',content:d.answer,sources:Array.isArray(d.sources)?d.sources:[]});save()}
+ catch(err){if(!panel.classList.contains("open"))return;const message=err.name==='AbortError'?'La recherche dépasse 20 secondes. Réessayez.':(err.message||'Service IA indisponible.');wait.textContent=message;history.push({role:'error',content:message});save()}
+ finally{clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Envoyer';controller=null;input.disabled=false;messages.scrollTop=messages.scrollHeight;if(panel.classList.contains("open"))input.focus()}
  });
 })();;
 </script>

@@ -13,6 +13,7 @@
 <div><dt>Fédération</dt><dd>{{ member.federation or 'Non renseignée' }}</dd></div>
 <div><dt>Province</dt><dd>{{ member.province or 'Non renseignée' }}</dd></div>
 <div><dt>Statut</dt><dd>Approuvé</dd></div>
+<div><dt>Validité de la carte</dt><dd>{% if issue_date %}{{ issue_date }} au {{ valid_until }} · {{ "Expirée" if expired else "En cours" }}{% else %}Délivrance non enregistrée{% endif %}</dd></div>
 </dl>
 <p class="muted">Cette vérification confirme uniquement la présence d’un dossier approuvé dans le registre numérique. Elle ne remplace pas les signatures et le cachet officiels.</p>
 {% else %}

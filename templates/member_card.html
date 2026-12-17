@@ -9,14 +9,15 @@
 <button class="btn-primary" type="button" disabled id="pv-print">Imprimer recto-verso</button></div>
 {% for category,message in get_flashed_messages(with_categories=true) %}<div class="form-alert {{ category }}" role="alert">{{ message }}</div>{% endfor %}
 {% if not doc.signature or not doc.stamp or not photo_uri or not issued_at %}
-<p role="status">À vérifier avant impression · {% if not photo_uri %}Photo absente. {% endif %}{% if not doc.signature %}Signature absente. {% endif %}{% if not doc.stamp %}Cachet absent. {% endif %}{% if not issued_at %}Délivrance en attente.{% endif %}</p>
+<p role="status">À vérifier avant impression · {% if not photo_uri %}Photo absente. {% endif %}{% if not doc.signature %}Signature absente. {% endif %}{% if not doc.stamp %}Cachet absent. {% endif %}{% if not issued_at %}Aperçu des dates pour une première impression aujourd’hui.{% endif %}</p>
 {% endif %}
+{% if not issued_at %}<style>@media print{.pv-pair{display:none!important}body:has(.pv-page)::after{display:block!important;content:"Utilisez le bouton Délivrer et imprimer."!important}}</style>{% endif %}
 <div class="pv-pair">
 <svg class="pv-face" viewBox="0 0 955 1536" preserveAspectRatio="none" role="img" aria-label="Recto de la carte de membre">
 <rect width="955" height="1536" fill="white"/>
 <image href="/static/puna-recto.webp" width="955" height="872"/>
 <defs><clipPath id="portrait"><circle cx="465" cy="406" r="193"/></clipPath></defs>
-{% if photo_uri %}<image href="{{ photo_uri }}" x="272" y="213" width="386" height="386" preserveAspectRatio="xMidYMid slice" clip-path="url(#portrait)"/>
+{% if photo_uri %}<image href="{{ photo_uri }}" x="272" y="213" width="386" height="386" preserveAspectRatio="xMidYMin slice" clip-path="url(#portrait)"/>
 {% else %}<circle cx="465" cy="406" r="193" fill="#edf3ff"/><text x="465" y="422" text-anchor="middle" font-size="46">PHOTO</text>{% endif %}
 <g text-anchor="middle" font-weight="700">
 <text x="478" y="923" font-size="60" data-max="905">{{ member.first_name }} {{ member.post_nom or '' }} {{ member.last_name }}</text>
@@ -26,10 +27,13 @@
 <text x="312" y="1140" font-size="40" font-style="italic" data-max="620">{{ doc.sg_title }}</text>
 {% if doc.signature %}<image href="{{ doc.signature }}" x="240" y="1140" width="420" height="171"/>{% endif %}
 <g text-anchor="middle" font-size="40">
-<text x="562" y="1349" fill="#d62a0b" data-max="745">N° Carte: {{ member.member_number or member.reference }}</text>
-<rect x="227" y="1378" width="529" height="49" fill="#00bd20"/>
-<text x="492" y="1416" fill="white" font-style="italic">{% if issued_at %}Délivrée le {{ issued_at[8:10] }}/{{ issued_at[5:7] }}/{{ issued_at[:4] }}{% else %}Non délivrée{% endif %}</text>
-<text x="478" y="1477" font-size="35" data-max="905">Siège National : {{ doc.sg_address.rsplit(',',1)[0] }}</text>
+<text x="478" y="1339" fill="#d62a0b" data-max="745">N° Carte: {{ member.member_number or member.reference }}</text>
+<rect x="65" y="1355" width="825" height="96" rx="20" fill="{{ '#9b3021' if expired else '#063884' }}"/>
+<path d="M478 1370v66" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>
+<g fill="#ffdb52" font-size="25" font-weight="700" letter-spacing="2">
+<text x="272" y="1389">DÉLIVRÉE LE</text><text x="682" y="1389">{{ 'EXPIRÉE LE' if expired else 'VALABLE JUSQU’AU' }}</text></g>
+<g fill="#fff" font-weight="700"><text x="272" y="1433">{{ issue_date }}</text><text x="682" y="1433">{{ valid_until }}</text></g>
+<text x="478" y="1482" font-size="35" data-max="905">Siège National : {{ doc.sg_address.rsplit(',',1)[0] }}</text>
 {% if ',' in doc.sg_address %}<text x="478" y="1516" font-size="35" data-max="905">{{ doc.sg_address.rsplit(',',1)[1].strip() }}</text>{% endif %}</g>
 <path stroke="#00cd27" stroke-width="16" d="M0 1536H291"/><path stroke="#002f96" stroke-width="16" d="M291 1536H610"/><path stroke="#ffef00" stroke-width="16" d="M610 1536H955"/>
 </svg>
@@ -38,7 +42,10 @@
 <image class="member-card-qr" href="{{ url_for('carte_membre_qr',reference=member.reference) }}" x="372" y="1170" width="250" height="250" style="image-rendering:pixelated"/>
 </svg>
 </div>
- <div class="card-issue-panel"><div><b>Suivi de délivrance</b><p>{% if issued_at %}Carte délivrée le {{ issued_at[:10] }}. Validité annuelle jusqu’au {{ valid_until or "date à vérifier" }}.{% else %}Carte prête à être contrôlée avant délivrance. La validité annuelle commence à la date de délivrance.{% endif %}</p></div><form method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-gold" type="submit">{{ 'Enregistrer une nouvelle délivrance' if issued_at else 'Confirmer la délivrance de la carte' }}</button></form></div>
+ <div class="card-issue-panel"><div><b>Validité annuelle · {{ issue_date }} au {{ valid_until }}</b>
+ <p>{{ "La réimpression conserve les dates initiales." if issued_at else "Confirmer la délivrance de la carte lance l’impression et enregistre la date de Kinshasa, même si vous annulez ensuite la boîte de dialogue." }}</p></div>
+ <form id="pv-issue" method="post" action="{{ url_for('issue_member_card',reference=member.reference) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ {% if expired %}<button class="btn-gold" name="renew" value="yes" type="submit">Renouveler pour un an</button>{% endif %}</form></div>
 </section>
 <script>
 async function prepareCard(){
@@ -53,7 +60,16 @@ async function prepareCard(){
    const img=new Image(); img.src=el.href.baseVal;return img.decode();
   }));
   button.disabled=false;
+  {% if issued_at %}
   button.onclick=()=>window.print();
+  {% if request.args.get("imprimer")=="1" %}
+  history.replaceState(null,"",location.pathname);
+  window.print();
+  {% endif %}
+  {% else %}
+  button.textContent="Délivrer et imprimer recto-verso";
+  button.onclick=()=>document.querySelector('#pv-issue').requestSubmit();
+  {% endif %}
  }catch{button.textContent='Image indisponible · Actualisez la page'}
 }
 prepareCard();
