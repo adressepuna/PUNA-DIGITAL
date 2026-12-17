@@ -233,12 +233,32 @@
  const launch=document.getElementById('punaAssistLaunch'),panel=document.getElementById('punaAssistPanel'),close=document.getElementById('punaAssistClose'),form=document.getElementById('punaAssistForm'),input=document.getElementById('punaAssistInput'),messages=document.getElementById('punaAssistMessages');
  if(!launch||!panel||!form||!input||!messages)return;let history=[],busy=false;
  const add=(v,c='')=>{const e=document.createElement('div');e.className='puna-assist-msg '+c;e.textContent=v;messages.appendChild(e);messages.scrollTop=messages.scrollHeight;return e};
+ const renderReply=(target,data)=>{
+  target.replaceChildren();
+  const text=document.createElement('div');text.className='puna-assist-answer-text';text.textContent=data.answer||'Je n’ai pas reçu de réponse.';target.appendChild(text);
+  const items=Array.isArray(data.sources)?data.sources:[];
+  const valid=items.filter(x=>x&&typeof x.url==='string'&&x.url.startsWith('/')&&!x.url.startsWith('//')&&x.title);
+  if(valid.length){
+   const heading=document.createElement('strong');heading.className='puna-assist-links-heading';heading.textContent='Ressources utiles';target.appendChild(heading);
+   const list=document.createElement('div');list.className='puna-assist-links';
+   valid.slice(0,8).forEach(item=>{
+    const card=document.createElement('a');card.className='puna-assist-link-card';card.href=item.url;
+    const title=document.createElement('strong');title.textContent=item.title;card.appendChild(title);
+    if(item.type){const type=document.createElement('span');type.className='puna-assist-link-type';type.textContent=item.type;card.appendChild(type)}
+    if(item.excerpt){const desc=document.createElement('span');desc.className='puna-assist-link-excerpt';desc.textContent=item.excerpt;card.appendChild(desc)}
+    const action=document.createElement('span');action.className='puna-assist-link-action';action.textContent='Ouvrir la ressource →';card.appendChild(action);
+    list.appendChild(card);
+   });
+   target.appendChild(list);
+  }
+  messages.scrollTop=messages.scrollHeight;
+ };
  const show=()=>{panel.classList.add('open');launch.setAttribute('aria-expanded','true');setTimeout(()=>input.focus(),80)};
  const hide=()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false')};
  launch.addEventListener('click',()=>panel.classList.contains('open')?hide():show());close.addEventListener('click',hide);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
  form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});const wait=add('Je prépare une réponse…');const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
- try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Votre session a expiré. Reconnectez-vous puis réessayez.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu. Vérifiez la route API.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');wait.textContent=d.answer;history.push({role:'assistant',content:d.answer})}
+ try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Votre session a expiré. Reconnectez-vous puis réessayez.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu. Vérifiez la route API.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');renderReply(wait,d);history.push({role:'assistant',content:d.answer})}
  catch(err){wait.textContent=err.name==='AbortError'?'La recherche dépasse 12 secondes. Réessayez avec des mots plus simples ou contactez le support.':(err.message||'Service IA indisponible.')}
  finally{clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Envoyer';input.disabled=false;messages.scrollTop=messages.scrollHeight;input.focus()}
  });
@@ -375,6 +395,19 @@
   #punaGlobalSearchResults .puna-search-result-title{font-size:15px!important}
   #punaGlobalSearchResults .puna-search-result-meta{font-size:13px!important}
 }
+</style>
+
+<style id="puna-assistant-clickable-resources">
+.puna-assist-msg .puna-assist-answer-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.puna-assist-links-heading{display:block;margin:13px 0 8px;color:#18366b;font-size:13px;font-weight:900}
+.puna-assist-links{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:6px}
+.puna-assist-link-card{display:flex!important;flex-direction:column!important;gap:5px!important;padding:12px 13px!important;border:1px solid #d7e0ee!important;border-left:4px solid #dfb83e!important;border-radius:12px!important;background:#fff!important;color:#172f56!important;text-decoration:none!important;box-shadow:0 2px 8px rgba(15,35,70,.08)!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.puna-assist-link-card strong{font-size:14px!important;line-height:1.35!important;color:#142d56!important}
+.puna-assist-link-type{font-size:11px!important;font-weight:800!important;color:#586b86!important}
+.puna-assist-link-excerpt{font-size:12px!important;line-height:1.45!important;color:#43536b!important}
+.puna-assist-link-action{align-self:flex-end!important;margin-top:3px!important;font-size:12px!important;font-weight:900!important;color:#1745a5!important}
+.puna-assist-link-card:focus-visible{outline:3px solid #e4bd43!important;outline-offset:2px!important}
+@media(max-width:520px){.puna-assist-link-card{padding:11px!important}.puna-assist-link-card strong{font-size:14px!important}}
 </style>
 </body>
 </html>
