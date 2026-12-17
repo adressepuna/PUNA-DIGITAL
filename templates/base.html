@@ -70,6 +70,7 @@
     <header class="topbar">
       <div class="crumb"><a href="/gestion" aria-label="Retour au centre de pilotage">PUNA</a><span>/</span><a href="/gestion">{{ tr("Espace numérique") }}</a></div>
       <div class="page-history-controls" aria-label="Navigation entre les pages"><button type="button" data-page-history="back" aria-label="Page précédente" title="Page précédente">←</button><button type="button" data-page-history="forward" aria-label="Page suivante" title="Page suivante">→</button></div>
+<form class="puna-global-search" id="punaGlobalSearch" role="search"><input id="punaGlobalSearchInput" placeholder="Rechercher un membre, une structure, une activité…" autocomplete="off" aria-label="Recherche globale"><button type="submit" class="btn-small">Rechercher</button></form><div class="puna-search-results" id="punaGlobalSearchResults"></div>
       <div class="top-actions"><label class="language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
         <a class="top-profile-link" href="{{ url_for('admin_profile') }}" aria-label="Ouvrir mon profil" title="Mon profil">
           <span class="top-profile-avatar">
@@ -148,6 +149,60 @@
   <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-leopard-run.svg') }}" alt="Léopard courant vers la droite"><div class="puna-loader-fill"></div></div>
   <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
  </div>
+<style>
+.puna-assist-launch{position:fixed;right:22px;bottom:22px;z-index:10050;border:0;border-radius:999px;padding:14px 19px;background:linear-gradient(135deg,#102b67,#1e559b);color:#fff;font-weight:800;box-shadow:0 12px 34px #102b6744;cursor:pointer}
+.puna-assist-panel{position:fixed;right:22px;bottom:86px;width:min(390px,calc(100vw - 28px));max-height:min(590px,78vh);z-index:10051;background:#fff;color:#17243d;border:1px solid #dce4ef;border-radius:20px;box-shadow:0 20px 70px #102b6733;display:none;overflow:hidden;font:14px/1.5 'DM Sans',sans-serif}
+.puna-assist-panel.open{display:flex;flex-direction:column}.puna-assist-head{background:linear-gradient(120deg,#102b67,#245b9e);color:white;padding:16px 18px;display:flex;justify-content:space-between;align-items:center}.puna-assist-head small{display:block;opacity:.8}.puna-assist-close{background:transparent;color:white;border:0;font-size:23px}
+.puna-assist-messages{padding:15px;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:150px}.puna-assist-msg{padding:11px 13px;border-radius:14px;background:#f1f5fa;max-width:94%;white-space:pre-wrap}.puna-assist-msg.user{background:#e5edff;align-self:flex-end}.puna-assist-results a{display:block;color:#17417e;padding:7px 0;font-weight:700}
+.puna-assist-form{display:flex;gap:8px;padding:12px;border-top:1px solid #e7edf4}.puna-assist-form input{min-width:0;flex:1;border:1px solid #d4deea;border-radius:12px;padding:12px}.puna-assist-form button{border:0;border-radius:12px;background:#c49a2c;color:#17243d;padding:0 16px;font-weight:800}
+.puna-global-search{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:12px;max-width:390px;flex:1}.puna-global-search input{width:100%;border:1px solid #dce4ef;border-radius:12px;padding:10px 13px;background:#f8faff}
+.puna-search-results{position:absolute;right:190px;top:68px;width:min(420px,90vw);max-height:55vh;overflow:auto;background:white;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 12px 34px #102b6722;z-index:10040;display:none}.puna-search-results.open{display:block}.puna-search-results a{display:block;padding:10px 14px;color:#17336d;text-decoration:none;border-bottom:1px solid #eef2f7}.puna-search-results small{display:block;color:#64748b}
+@media(max-width:700px){.puna-global-search{max-width:none;margin:8px 0;width:100%;order:3}.topbar{flex-wrap:wrap}.puna-search-results{right:12px;top:110px}.puna-assist-launch{right:14px;bottom:14px}.puna-assist-panel{right:14px;bottom:76px}}
+</style>
+<button class="puna-assist-launch" id="punaAssistLaunch" type="button" aria-expanded="false">✦ Assistant du Parti</button>
+<section class="puna-assist-panel" id="punaAssistPanel" aria-label="Assistant du Parti de l’Unité Nationale">
+ <header class="puna-assist-head"><div><strong>Assistant du Parti</strong><small>Parti de l’Unité Nationale · Aide numérique</small></div><button class="puna-assist-close" id="punaAssistClose" type="button" aria-label="Fermer">×</button></header>
+ <div class="puna-assist-messages" id="punaAssistMessages"><div class="puna-assist-msg">Bonjour ! Je suis l’assistant numérique du Parti de l’Unité Nationale. Posez-moi une question sur l’adhésion, les structures, les activités, les actualités ou l’utilisation du site.</div></div>
+ <form class="puna-assist-form" id="punaAssistForm"><input id="punaAssistInput" autocomplete="off" placeholder="Écrivez votre question…" aria-label="Votre question"><button type="submit">Envoyer</button></form>
+</section>
+<script>
+(()=> {
+ const launch=document.getElementById('punaAssistLaunch'),panel=document.getElementById('punaAssistPanel'),close=document.getElementById('punaAssistClose'),form=document.getElementById('punaAssistForm'),input=document.getElementById('punaAssistInput'),messages=document.getElementById('punaAssistMessages');
+ if(!launch||!panel||!form)return;
+ const admin={{ 'true' if session.get('admin_user_id') else 'false' }};
+ const add=(text,cls='')=>{const el=document.createElement('div');el.className='puna-assist-msg '+cls;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el};
+ const show=()=>{panel.classList.add('open');launch.setAttribute('aria-expanded','true');input.focus()};
+ launch.addEventListener('click',()=>panel.classList.contains('open')?(panel.classList.remove('open'),launch.setAttribute('aria-expanded','false')):show());
+ close.addEventListener('click',()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false')});
+ form.addEventListener('submit',async ev=>{
+  ev.preventDefault();const q=input.value.trim();if(!q)return;input.value='';add(q,'user');const wait=add('Je recherche les informations utiles…');
+  try{
+   if(admin){
+    const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'assistant'})});
+    if(!r.ok)throw new Error('Recherche indisponible');const data=await r.json();wait.textContent=data.answer||'Je n’ai pas trouvé de réponse fiable dans les données accessibles.';
+    (data.results||[]).slice(0,5).forEach(item=>{const a=document.createElement('a');a.href=item.url;a.textContent=item.title+' — '+item.detail;const wrap=document.createElement('div');wrap.className='puna-assist-results';wrap.appendChild(a);messages.appendChild(wrap)});
+    (data.suggestions||[]).forEach(item=>{const a=document.createElement('a');a.href=item.url;a.textContent='Ouvrir : '+item.label;const wrap=document.createElement('div');wrap.className='puna-assist-results';wrap.appendChild(a);messages.appendChild(wrap)});
+   }else{
+    const ql=q.toLocaleLowerCase();let answer='Je peux vous orienter vers les services du Parti de l’Unité Nationale. Consultez les rubriques Adhésion, Suivi, Actualités et Activités. Pour une décision officielle, contactez le Secrétariat général.';
+    if(ql.includes('adh'))answer='Pour rejoindre le Parti de l’Unité Nationale, ouvrez la rubrique Adhésion, remplissez le formulaire et transmettez les pièces demandées. Votre dossier reste soumis à validation.';
+    else if(ql.includes('suivi'))answer='La rubrique Suivi vous permet de vérifier l’état de votre demande avec votre référence de dépôt.';
+    else if(ql.includes('cotis')||ql.includes('paiement'))answer='La rubrique Cotisation présente les moyens et les étapes de contribution. Vérifiez toujours la confirmation officielle du paiement.';
+    else if(ql.includes('contact'))answer='Pour une demande officielle ou une question sur votre dossier, utilisez les coordonnées institutionnelles publiées sur le site.';
+    wait.textContent=answer;
+   }
+  }catch(err){wait.textContent='Le service de recherche est momentanément indisponible. Réessayez dans un instant.'}
+ });
+})();
+</script>
+<script>
+(()=>{const f=document.getElementById('punaGlobalSearch'),i=document.getElementById('punaGlobalSearchInput'),box=document.getElementById('punaGlobalSearchResults');if(!f||!i||!box)return;let timer;
+const run=async()=>{const q=i.value.trim();if(q.length<2){box.classList.remove('open');return}try{const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'quick'})});const d=await r.json();box.replaceChildren();(d.results||[]).forEach(x=>{const a=document.createElement('a');a.href=x.url;a.textContent=x.title;const small=document.createElement('small');small.textContent=x.type+' · '+x.detail;a.appendChild(small);box.appendChild(a)});if(!box.childElementCount){const p=document.createElement('p');p.textContent='Aucun résultat trouvé.';p.style.padding='12px';box.appendChild(p)}box.classList.add('open')}catch(e){box.classList.remove('open')}};
+i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,250)});f.addEventListener('submit',e=>{e.preventDefault();run()});document.addEventListener('click',e=>{if(!f.contains(e.target)&&!box.contains(e.target))box.classList.remove('open')});
+})();
+</script>
+<script>
+(()=>{const msg=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(msg.includes('déconnecté de l’espace de gestion')){const speak=()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Vous êtes déconnecté de votre espace de gestion du Parti de l’Unité Nationale. Merci de votre visite et à bientôt.');u.lang='fr-FR';u.rate=.94;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)};setTimeout(speak,500)}})();
+</script>
 </div>
 </body>
 </html>
