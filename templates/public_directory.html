@@ -1,0 +1,23 @@
+{% extends "base_public.html" %}
+{% block title %}Répertoire des représentants | PUNA{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='puna-home.css') }}">
+<section class="edition">
+<a class="archive-link" href="{{ url_for('public_home') }}#representants">← Retour à l’accueil</a>
+<h1>Répertoire des représentants</h1>
+<p>{{ officials.total }} représentant(s)</p>
+<div class="portraits">
+{% for p in officials.items %}
+<a class="portrait" href="{{ url_for('public_official_detail',official_id=p.id) }}">
+<div class="portrait-frame">{% if p.portrait_data or p.portrait_url %}<img loading="lazy" src="{{ url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url }}" alt="Portrait de {{ p.full_name }}">{% else %}<span class="leader-photo-placeholder">{{ p.full_name[:1] }}</span>{% endif %}</div>
+<div class="portrait-caption"><strong>{{ p.full_name }}</strong><span>{{ p.title }}</span><b>Voir la fiche →</b></div>
+</a>
+{% else %}<p>Aucun représentant publié.</p>{% endfor %}
+</div>
+<nav aria-label="Pagination">
+{% if officials.has_prev %}<a class="archive-link" href="{{ url_for('public_officials_directory',page=officials.prev_num) }}">← Précédent</a>{% endif %}
+<span>Page {{ officials.page }} / {{ officials.pages or 1 }}</span>
+{% if officials.has_next %}<a class="archive-link" href="{{ url_for('public_officials_directory',page=officials.next_num) }}">Suivant →</a>{% endif %}
+</nav>
+</section>
+{% endblock %}
