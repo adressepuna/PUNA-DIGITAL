@@ -29,6 +29,39 @@ app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
 app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=55*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+# Limit authenticated sessions independently of the rolling Flask cookie.
+app.config.update(SESSION_IDLE_SECONDS=30 * 60, SESSION_ABSOLUTE_SECONDS=8 * 60 * 60)
+
+def _start_authenticated_session():
+    now = int(datetime.now(timezone.utc).timestamp())
+    session["auth_started_at"] = now
+    session["auth_last_activity_at"] = now
+    session.permanent = True
+
+@app.before_request
+def enforce_authenticated_session_expiry():
+    if not (session.get("admin_authenticated") or session.get("member_account_id")):
+        return
+    now = int(datetime.now(timezone.utc).timestamp())
+    started = session.get("auth_started_at")
+    last = session.get("auth_last_activity_at")
+    if (not isinstance(started, int) or not isinstance(last, int)
+            or not started <= last <= now
+            or now - started >= app.config["SESSION_ABSOLUTE_SECONDS"]
+            or now - last >= app.config["SESSION_IDLE_SECONDS"]):
+        is_admin = bool(session.get("admin_authenticated"))
+        selected_language = session.get("language", "fr")
+        session.clear()
+        session["language"] = selected_language
+        if request.endpoint == "static" or request.path == "/health":
+            return
+        flash("Votre session a expiré. Veuillez vous reconnecter.", "error")
+        if request.path.startswith("/api/") or request.is_json:
+            return jsonify(error="session_expired"), 401
+        return redirect(url_for("admin_login" if is_admin else "member_login"), code=303)
+    if request.endpoint != "static" and request.path != "/health" and not request.path.startswith("/api/"):
+        session["auth_last_activity_at"] = now
+
 csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -867,7 +900,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/api/assistant", "/api/gestion/", "/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
+    if session.get("admin_authenticated") or session.get("member_account_id") or request.path.startswith(("/api/assistant", "/api/gestion/", "/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
@@ -1932,7 +1965,7 @@ def admin_login():
         role_names={"super_admin":"Administrateur général","secretariat":"Secrétariat","organisation":"Responsable de l’organisation","communication":"Responsable de la communication","finances":"Responsable financier","lecture":"Consultation"}
         session["welcome_voice"]={"name":(getattr(db_user,"display_name",None) or username).split()[0],"function":role_names.get(db_user.role,"Membre de l’administration"),"token":secrets.token_urlsafe(10)}
         db_user.last_seen_at = datetime.now(timezone.utc)
-        session.permanent = True
+        _start_authenticated_session()
         _audit("connexion","administrateur",db_user.id if db_match else "env","Connexion réussie")
         db.session.commit()
         target = request.form.get("next", "")
@@ -2289,7 +2322,7 @@ def member_login():
             session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti","token":secrets.token_urlsafe(10)}
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
-            session.permanent = True
+            _start_authenticated_session()
             if account.must_change_password:
                 return redirect(url_for("member_change_password"))
             return redirect(url_for("member_portal"))
