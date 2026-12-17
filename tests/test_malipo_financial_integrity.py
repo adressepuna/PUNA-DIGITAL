@@ -95,3 +95,45 @@ def test_legacy_gateway_requires_review(monkeypatch, records):
     with pytest.raises(ValueError):
         module._malipo_apply_charge(gateway, charge())
     assert contribution.status == "test_pending"
+
+
+def test_retry_reuses_same_key_and_body_after_timeout(monkeypatch, records):
+    from flask import session
+    _, contribution, gateway = records
+    ref = contribution.reference
+    gateway.provider_charge_id = None
+    module.db.session.commit()
+    monkeypatch.setenv("MALIPO_API_KEY", "sk_test_example")
+    monkeypatch.setenv("MALIPO_WEBHOOK_SECRET", "a" * 64)
+    monkeypatch.setattr(module, "_module_access", lambda section: True)
+    attempts = []
+    def simulate(method, path, payload, idempotency_key):
+        attempts.append((method, path, payload, idempotency_key))
+        if len(attempts) == 1:
+            raise TimeoutError()
+        return {"id": "ch_test_retried", "status": "pending"}
+    monkeypatch.setattr(module, "_malipo_api_request", simulate)
+    for _ in range(2):
+        with module.app.test_request_context("/cotisation/paiement/"+ref, method="POST"):
+            session["admin_authenticated"] = True
+            assert module.malipo_start(ref).status_code == 302
+    assert len(attempts) == 2
+    assert attempts[0] == attempts[1]
+    assert attempts[0][-1] == "key_original"
+    assert module.GatewayTransaction.query.count() == 1
+    assert module.FinanceEntry.query.count() == 0
+
+
+def test_sandbox_cannot_launch_real_pending_contribution(monkeypatch, records):
+    from flask import session
+    from werkzeug.exceptions import Conflict
+    _, contribution, _ = records
+    contribution.status = "pending"
+    module.db.session.commit()
+    monkeypatch.setenv("MALIPO_API_KEY", "sk_test_example")
+    monkeypatch.setenv("MALIPO_WEBHOOK_SECRET", "a" * 64)
+    monkeypatch.setattr(module, "_module_access", lambda section: True)
+    with module.app.test_request_context("/cotisation/paiement/"+contribution.reference, method="POST"):
+        session["admin_authenticated"] = True
+        with pytest.raises(Conflict):
+            module.malipo_start(contribution.reference)
