@@ -5385,6 +5385,13 @@ def edit_module_record(entity,item_id):
         member=db.session.get(MembershipApplication,member_id) if member_id else None
         unit_id=form.get("unit_id",type=int) or None
         unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        scope=_admin_scope_record()
+        if scope and scope.scope_type!="national" and (
+            (unit_id and (not unit or not _admin_scope_allows_unit(unit_id))) or
+            (member_id and (not member or not _admin_scope_allows_member(member))) or
+            (not unit_id and not member_id)
+        ):
+            abort(404)
         if not title or (member_id and (not member or member.status!="approved")) or (not name and not member):
             flash("Sélectionnez un membre validé ou conservez un nom historique, et indiquez la fonction.","error"); return redirect(url_for("responsables_module"))
         if member and unit and unit.province and member.province!=unit.province:
