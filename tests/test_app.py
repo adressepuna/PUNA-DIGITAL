@@ -1035,6 +1035,15 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
             .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
             .filter(AdminRolePermission.role_id==intendance.id,AdminPermission.module=="finances").all()}
         assert not finance_codes
+        intendant_user=AdminUser(username="intendant_"+suffix,password_hash=generate_password_hash("Test-Password-123!"),
+            role="intendance",active=True)
+        db.session.add(intendant_user); db.session.flush()
+        db.session.add(AdminUserRole(user_id=intendant_user.id,role_id=intendance.id,assigned_by="test"))
+        finance_read=AdminPermission.query.filter_by(code="finances.read").first()
+        db.session.add(AdminUserPermission(user_id=intendant_user.id,permission_id=finance_read.id,
+            allowed=True,assigned_by="test"))
+        db.session.commit()
+        intendant_user_id=intendant_user.id
 
     client=app.test_client()
     with client.session_transaction() as sess:
@@ -1052,4 +1061,9 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
         db.session.add(AdminUserPermission(user_id=user_id,permission_id=permission.id,
             allowed=False,assigned_by="test"))
         db.session.commit()
+    assert client.get("/finances").status_code==403
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_user_id"]=intendant_user_id
+        sess["admin_username"]="intendant-test"
     assert client.get("/finances").status_code==403
