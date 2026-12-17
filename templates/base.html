@@ -409,5 +409,99 @@
 .puna-assist-link-card:focus-visible{outline:3px solid #e4bd43!important;outline-offset:2px!important}
 @media(max-width:520px){.puna-assist-link-card{padding:11px!important}.puna-assist-link-card strong{font-size:14px!important}}
 </style>
+
+<style id="puna-assistant-mobile-fullscreen-fix">
+/* Mobile: open a large chat window and keep the composer fully usable */
+@media(max-width:700px){
+  body:has(#punaAssistPanel.open) #punaAssistLaunch{display:none!important}
+  #punaAssistPanel.puna-assist-panel,
+  #punaAssistPanel.puna-assist-panel.open{
+    position:fixed!important;
+    top:max(10px,env(safe-area-inset-top,0px))!important;
+    left:10px!important;
+    right:10px!important;
+    bottom:max(10px,env(safe-area-inset-bottom,0px))!important;
+    width:auto!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    margin:0!important;
+    border-radius:20px!important;
+    display:flex!important;
+    flex-direction:column!important;
+    overflow:hidden!important;
+    z-index:60000!important;
+    box-sizing:border-box!important;
+  }
+  #punaAssistPanel:not(.open){display:none!important}
+  #punaAssistPanel .puna-assist-head{
+    flex:0 0 auto!important;
+    min-height:68px!important;
+    padding:16px!important;
+  }
+  #punaAssistMessages.puna-assist-messages{
+    display:flex!important;
+    flex:1 1 0!important;
+    flex-direction:column!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    padding:14px!important;
+    box-sizing:border-box!important;
+  }
+  #punaAssistForm.puna-assist-form{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) 92px!important;
+    align-items:stretch!important;
+    flex:0 0 auto!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+    padding:10px!important;
+    margin:0!important;
+    background:#fff!important;
+    border-top:1px solid #e1e7ef!important;
+    box-sizing:border-box!important;
+  }
+  #punaAssistForm #punaAssistInput{
+    display:block!important;
+    grid-column:1!important;
+    flex:none!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:76px!important;
+    min-height:76px!important;
+    max-height:120px!important;
+    padding:12px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+    border:1px solid #aebed3!important;
+    border-radius:13px!important;
+    background:#fff!important;
+    color:#17243d!important;
+    font:16px/1.45 'DM Sans',sans-serif!important;
+    opacity:1!important;
+  }
+  #punaAssistForm button{
+    grid-column:2!important;
+    flex:none!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:none!important;
+    height:76px!important;
+    min-height:76px!important;
+    padding:8px!important;
+    margin:0!important;
+    white-space:normal!important;
+    font-size:14px!important;
+    border-radius:13px!important;
+  }
+}
+@media(max-width:380px){
+  #punaAssistForm.puna-assist-form{grid-template-columns:minmax(0,1fr) 82px!important}
+}
+</style>
 </body>
 </html>
