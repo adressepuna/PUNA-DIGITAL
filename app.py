@@ -3906,8 +3906,10 @@ def gestion_membres():
     if commune_filter: query=query.filter(MembershipApplication.current_commune==commune_filter)
     applications=query.order_by(MembershipApplication.created_at.desc()).limit(500).all()
     geo_data=json.load(open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8"))
-    origin_pockets=db.session.query(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
-    residence_pockets=db.session.query(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
+    origin_query=_admin_scope_member_query(MembershipApplication.query)
+    residence_query=_admin_scope_member_query(MembershipApplication.query)
+    origin_pockets=origin_query.with_entities(MembershipApplication.origin_province,db.func.count(MembershipApplication.id)).filter(MembershipApplication.origin_province.isnot(None),MembershipApplication.origin_province!="").group_by(MembershipApplication.origin_province).all()
+    residence_pockets=residence_query.with_entities(MembershipApplication.province,db.func.count(MembershipApplication.id)).group_by(MembershipApplication.province).all()
     origin_counts={name:count for name,count in origin_pockets}
     residence_counts={name:count for name,count in residence_pockets}
     references=[item.reference for item in applications]
@@ -4359,6 +4361,10 @@ def _module_access(section):
     module=modules.get(section)
     if not module:
         return False
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national" and module in {"activities","news","documents","media","finances","administration"}:
+        # Ces registres ne portent pas encore de rattachement territorial fiable : refus plutôt que fuite interprovinciale.
+        return False
     action="read" if request.method=="GET" else _permission_action_for_request(request.endpoint or "")
     return _admin_has_permission(f"{module}.{action}") or _admin_has_permission(f"{module}.manage")
 
@@ -4736,6 +4742,8 @@ def structures_module():
         if level=="comite_urbain": valid_parent=bool(parent and parent.level=="comite_executif_provincial" and parent.province==province)
         elif level=="comite_communal_territorial": valid_parent=bool(parent and parent.level in {"comite_urbain","comite_executif_provincial"} and parent.province==province)
         elif level in {"comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}: valid_parent=bool(parent and parent.province==province)
+        scope=_admin_scope_record()
+        if scope and scope.scope_type=="unit" and (not parent_id or not _admin_scope_allows_unit(parent_id)): valid_parent=False
         if not name or level not in allowed_levels or not valid_parent:
             flash("Vérifiez le nom, le niveau et le rattachement hiérarchique de la structure.","error")
         else:
@@ -5321,7 +5329,11 @@ def edit_module_record(entity,item_id):
         if not name or level not in {"national","province","federation","section","cellule","comite_executif_provincial","comite_urbain","comite_communal_territorial","comite_secteurs_cites","comite_groupements_quartiers_localites"} or parent_id==item.id:
             flash("Vérifiez le nom, le niveau et le rattachement de la structure.","error")
             return redirect(url_for("structures_module"))
-        item.name=name; item.level=level; item.province=form.get("province","").strip()[:100]
+        new_province=form.get("province","").strip()[:100]
+        if not _admin_scope_allows_province(new_province) or (parent_id and not _admin_scope_allows_unit(parent_id)): abort(403)
+        scope=_admin_scope_record()
+        if scope and scope.scope_type=="unit" and not parent_id: abort(403)
+        item.name=name; item.level=level; item.province=new_province
         item.location=form.get("location","").strip()[:180]; item.description=form.get("description","").strip()[:2000]; item.parent_id=parent_id
     elif entity=="responsables":
         name=form.get("full_name","").strip(); title=form.get("title","").strip()
