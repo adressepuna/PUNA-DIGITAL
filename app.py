@@ -3657,6 +3657,7 @@ def manage_member_cards():
 @role_required("super_admin","secretariat","organisation")
 def issue_member_card(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     key="card_issued_"+str(member.id)
     setting=ApplicationSetting.query.filter_by(key=key).first()
     issued=datetime.now(timezone.utc).isoformat()
@@ -3672,6 +3673,7 @@ def issue_member_card(reference):
 @role_required("super_admin","secretariat","organisation")
 def carte_membre(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     _audit("consultation carte","adhésion",member.id,member.member_number or member.reference)
     db.session.commit()
     photo_uri=None
@@ -3700,6 +3702,7 @@ def _member_qr_serializer():
 @role_required("super_admin","secretariat","organisation")
 def carte_membre_qr(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     token=_member_qr_serializer().dumps({"reference":member.reference,"number":member.member_number})
     verification_url=url_for("verifier_carte_membre",token=token,_external=True)
     qr=qrcode.QRCode(version=None,error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=3)
