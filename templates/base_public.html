@@ -21,11 +21,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=6">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=3"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=10"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=11"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-public-colors.css') }}?v=1">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261216-1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='public-navigation-premium.css') }}?v=1">
 <style>
 .language-switch{display:inline-flex;align-items:center;gap:6px;margin:0 10px;padding:7px 10px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:rgba(255,255,255,.92);color:#17336d;font:600 12px/1.2 inherit;white-space:nowrap}
 .language-switch select{max-width:112px;border:0;background:transparent;color:inherit;font:inherit;outline:none;cursor:pointer}
@@ -38,8 +39,23 @@
 <header class="public-header">
   <a class="public-brand" href="/" aria-label="PUNA — Accueil"><img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA"><div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div></a>
   <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="public-navigation"><span></span><span></span><span></span></button>
-  <nav class="public-nav" id="public-navigation" aria-label="Navigation principale"><a href="/#parti">{{ tr('Le parti') }}</a><a href="/#axes">{{ tr('Vision & identité') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a><a href="/#contact">{{ tr('Contact') }}</a><label class="language-switch public-language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label></nav>
-  <a class="header-admin-login" href="/connexion" aria-label="Accéder à l’administration" title="Connexion à l’administration"><img src="{{ url_for('brand_logo', key='admin') }}" alt="" width="42" height="42"><span class="login-link-label">{{ tr('Administration') }}</span></a>
+<nav class="public-nav" id="public-navigation" aria-label="Navigation principale">
+    <a href="/">{{ tr('Accueil') }}</a>
+    <details class="public-nav-group"><summary>{{ tr('Le parti') }}</summary><div class="public-nav-dropdown">
+      <a href="/#parti">{{ tr('Présentation du PUNA') }}</a><a href="/#representants">{{ tr('Dirigeants & représentants') }}</a><a href="/#axes">{{ tr('Vision & identité') }}</a>
+    </div></details>
+    <details class="public-nav-group"><summary>{{ tr('Actualités & médias') }}</summary><div class="public-nav-dropdown">
+      <a href="/#actualites">{{ tr('Actualités') }}</a><a href="/#a-la-une">{{ tr('Revue de presse') }}</a><a href="/#medias">{{ tr('Photos & vidéos') }}</a><a href="/#agenda">{{ tr('Agenda') }}</a>
+    </div></details>
+    <details class="public-nav-group"><summary>{{ tr('Ressources') }}</summary><div class="public-nav-dropdown">
+      <a href="/#documents">{{ tr('Documents officiels') }}</a><a href="/#contact">{{ tr('Contact institutionnel') }}</a>
+    </div></details>
+    <details class="public-nav-group"><summary>{{ tr('Adhésion & services') }}</summary><div class="public-nav-dropdown">
+      <a href="/adhesion">{{ tr('Adhérer au PUNA') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a>
+    </div></details>
+    <label class="language-switch public-language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
+  </nav>
+  <a class="header-admin-login" href="/connexion" aria-label="Connexion à l’administration" title="Connexion à l’administration"><span class="login-link-label">{{ tr('Connexion') }}</span></a>
 </header>
 <main id="contenu-principal">
 {% block content %}{% endblock %}
