@@ -106,6 +106,7 @@
   <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-leopard-run.svg') }}" alt="Léopard courant vers la droite"><div class="puna-loader-fill"></div></div>
   <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
  </div>
+</div>
 <style>
 .puna-assist-launch{position:fixed;right:22px;bottom:22px;z-index:10050;border:0;border-radius:999px;padding:14px 19px;background:linear-gradient(135deg,#102b67,#1e559b);color:#fff;font-weight:800;box-shadow:0 12px 34px #102b6744;cursor:pointer}
 .puna-assist-panel{position:fixed;right:22px;bottom:86px;width:min(390px,calc(100vw - 28px));max-height:min(590px,78vh);z-index:10051;background:#fff;color:#17243d;border:1px solid #dce4ef;border-radius:20px;box-shadow:0 20px 70px #102b6733;display:none;overflow:hidden;font:14px/1.5 'DM Sans',sans-serif}
@@ -115,6 +116,20 @@
 .puna-global-search{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:12px;max-width:390px;flex:1}.puna-global-search input{width:100%;border:1px solid #dce4ef;border-radius:12px;padding:10px 13px;background:#f8faff}
 .puna-search-results{position:absolute;right:190px;top:68px;width:min(420px,90vw);max-height:55vh;overflow:auto;background:white;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 12px 34px #102b6722;z-index:10040;display:none}.puna-search-results.open{display:block}.puna-search-results a{display:block;padding:10px 14px;color:#17336d;text-decoration:none;border-bottom:1px solid #eef2f7}.puna-search-results small{display:block;color:#64748b}
 @media(max-width:700px){.puna-global-search{max-width:none;margin:8px 0;width:100%;order:3}.topbar{flex-wrap:wrap}.puna-search-results{right:12px;top:110px}.puna-assist-launch{right:14px;bottom:14px}.puna-assist-panel{right:14px;bottom:76px}}
+</style>
+<style>
+
+/* Correctif PUNA — assistant détaché de l’écran de chargement */
+.puna-assist-launch{position:fixed!important;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:5001!important}
+.puna-assist-panel{position:fixed!important;right:22px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5002!important;max-height:min(620px,72vh);box-sizing:border-box}
+.puna-assist-messages{flex:1 1 auto;min-height:0;overflow-y:auto}
+.puna-assist-form{display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;box-sizing:border-box!important}
+.puna-assist-form input{display:block!important;flex:1 1 0!important;width:100%!important;min-width:0!important;max-width:none!important;height:48px!important;box-sizing:border-box!important}
+.puna-assist-form button{flex:0 0 auto!important;min-width:88px!important;min-height:48px!important;white-space:nowrap!important}
+@media(max-width:760px){
+ .puna-assist-launch{right:14px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+ .puna-assist-panel{left:12px!important;right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-height:min(72dvh,620px)!important}
+}
 </style>
 <button class="puna-assist-launch" id="punaAssistLaunch" type="button" aria-expanded="false">✦ Assistant du Parti</button>
 <section class="puna-assist-panel" id="punaAssistPanel" aria-label="Assistant du Parti de l’Unité Nationale">
@@ -139,7 +154,6 @@
 <script>
 (()=>{const msg=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(msg.includes('déconnecté de votre espace membre')){const u=new SpeechSynthesisUtterance('Vous êtes déconnecté de votre espace membre du Parti de l’Unité Nationale. Merci de votre confiance et à bientôt.');u.lang='fr-FR';u.rate=.94;setTimeout(()=>{if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(u)}},500)}})();
 </script>
-</div>
 <script>
 (()=>{const w={{ session.get('welcome_voice')|tojson }};if(!w||!w.name)return;const key='puna-welcome-member-'+w.name+'-'+w.function;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');window.addEventListener('load',()=>setTimeout(()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction ou qualité est : '+w.function+'. Nous sommes heureux de vous accueillir et vous souhaitons une excellente session.');u.lang='fr-FR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u)},1000),{once:true})})();
 </script>
