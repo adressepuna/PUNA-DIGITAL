@@ -123,31 +123,16 @@
  <form class="puna-assist-form" id="punaAssistForm"><input id="punaAssistInput" autocomplete="off" placeholder="Écrivez votre question…" aria-label="Votre question"><button type="submit">Envoyer</button></form>
 </section>
 <script>
-(()=> {
+(()=>{
  const launch=document.getElementById('punaAssistLaunch'),panel=document.getElementById('punaAssistPanel'),close=document.getElementById('punaAssistClose'),form=document.getElementById('punaAssistForm'),input=document.getElementById('punaAssistInput'),messages=document.getElementById('punaAssistMessages');
- if(!launch||!panel||!form)return;
- const admin={{ 'true' if session.get('admin_user_id') else 'false' }};
+ if(!launch||!panel||!form)return;let history=[];
  const add=(text,cls='')=>{const el=document.createElement('div');el.className='puna-assist-msg '+cls;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el};
  const show=()=>{panel.classList.add('open');launch.setAttribute('aria-expanded','true');input.focus()};
  launch.addEventListener('click',()=>panel.classList.contains('open')?(panel.classList.remove('open'),launch.setAttribute('aria-expanded','false')):show());
  close.addEventListener('click',()=>{panel.classList.remove('open');launch.setAttribute('aria-expanded','false')});
- form.addEventListener('submit',async ev=>{
-  ev.preventDefault();const q=input.value.trim();if(!q)return;input.value='';add(q,'user');const wait=add('Je recherche les informations utiles…');
-  try{
-   if(admin){
-    const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'assistant'})});
-    if(!r.ok)throw new Error('Recherche indisponible');const data=await r.json();wait.textContent=data.answer||'Je n’ai pas trouvé de réponse fiable dans les données accessibles.';
-    (data.results||[]).slice(0,5).forEach(item=>{const a=document.createElement('a');a.href=item.url;a.textContent=item.title+' — '+item.detail;const wrap=document.createElement('div');wrap.className='puna-assist-results';wrap.appendChild(a);messages.appendChild(wrap)});
-    (data.suggestions||[]).forEach(item=>{const a=document.createElement('a');a.href=item.url;a.textContent='Ouvrir : '+item.label;const wrap=document.createElement('div');wrap.className='puna-assist-results';wrap.appendChild(a);messages.appendChild(wrap)});
-   }else{
-    const ql=q.toLocaleLowerCase();let answer='Je peux vous orienter vers les services du Parti de l’Unité Nationale. Consultez les rubriques Adhésion, Suivi, Actualités et Activités. Pour une décision officielle, contactez le Secrétariat général.';
-    if(ql.includes('adh'))answer='Pour rejoindre le Parti de l’Unité Nationale, ouvrez la rubrique Adhésion, remplissez le formulaire et transmettez les pièces demandées. Votre dossier reste soumis à validation.';
-    else if(ql.includes('suivi'))answer='La rubrique Suivi vous permet de vérifier l’état de votre demande avec votre référence de dépôt.';
-    else if(ql.includes('cotis')||ql.includes('paiement'))answer='La rubrique Cotisation présente les moyens et les étapes de contribution. Vérifiez toujours la confirmation officielle du paiement.';
-    else if(ql.includes('contact'))answer='Pour une demande officielle ou une question sur votre dossier, utilisez les coordonnées institutionnelles publiées sur le site.';
-    wait.textContent=answer;
-   }
-  }catch(err){wait.textContent='Le service de recherche est momentanément indisponible. Réessayez dans un instant.'}
+ form.addEventListener('submit',async ev=>{ev.preventDefault();const q=input.value.trim();if(!q)return;input.value='';add(q,'user');history.push({role:'user',content:q});const wait=add('Je prépare une réponse…');
+ try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Service IA indisponible');wait.textContent=data.answer;history.push({role:'assistant',content:data.answer})}
+ catch(err){wait.textContent=err.message||'Le service IA est momentanément indisponible.'}
  });
 })();
 </script>
@@ -155,4 +140,7 @@
 (()=>{const msg=[...document.querySelectorAll('.flash,.alert,.flash-message,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(msg.includes('déconnecté de votre espace membre')){const u=new SpeechSynthesisUtterance('Vous êtes déconnecté de votre espace membre du Parti de l’Unité Nationale. Merci de votre confiance et à bientôt.');u.lang='fr-FR';u.rate=.94;setTimeout(()=>{if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(u)}},500)}})();
 </script>
 </div>
+<script>
+(()=>{const w={{ session.get('welcome_voice')|tojson }};if(!w||!w.name)return;const key='puna-welcome-member-'+w.name+'-'+w.function;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');window.addEventListener('load',()=>setTimeout(()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction ou qualité est : '+w.function+'. Nous sommes heureux de vous accueillir et vous souhaitons une excellente session.');u.lang='fr-FR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u)},1000),{once:true})})();
+</script>
 </body></html>
