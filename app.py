@@ -3724,6 +3724,34 @@ def public_home():
     return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items,public_gallery_officials=public_gallery_officials,press_items=PUNA_PRESS_ITEMS)
 
 
+@app.route("/representants")
+def public_officials_directory():
+    page = max(1, request.args.get("page", 1, type=int))
+    officials = PartyOfficial.query.filter_by(active=True).order_by(
+        PartyOfficial.full_name.asc(), PartyOfficial.id.asc()
+    ).paginate(page=page, per_page=24, error_out=False)
+    return render_template("public_directory.html", officials=officials)
+
+
+@app.route("/galerie")
+def public_gallery():
+    page = max(1, request.args.get("page", 1, type=int))
+    kind = request.args.get("type", "")
+    album = request.args.get("album", "").strip()[:120]
+    query = _public_media_query()
+    if kind in {"image", "video"}:
+        query = query.filter_by(media_type=kind)
+    else:
+        kind = ""
+    if album:
+        query = query.filter_by(album=album)
+    albums = [row[0] for row in db.session.query(PartyMedia.album).filter_by(
+        is_public=True, is_archived=False
+    ).distinct().order_by(PartyMedia.album).all() if row[0]]
+    items = query.paginate(page=page, per_page=24, error_out=False)
+    return render_template("public_gallery.html", items=items, kind=kind, album=album, albums=albums)
+
+
 @app.route("/representants/fiche/<int:official_id>")
 def public_official_detail(official_id):
     official=db.session.get(PartyOfficial,official_id) or abort(404)
