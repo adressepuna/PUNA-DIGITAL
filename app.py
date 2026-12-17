@@ -5462,7 +5462,7 @@ def edit_module_record(entity,item_id):
     if entity not in models or not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
-    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
+    if entity=="responsables" and _admin_scope_record() and _admin_scope_record().scope_type!="national" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     form=request.form
     if entity=="structures":
         name=form.get("name","").strip(); level=form.get("level","").strip()
@@ -5563,7 +5563,7 @@ def archive_module_record(entity,item_id):
     if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
-    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
+    if entity=="responsables" and _admin_scope_record() and _admin_scope_record().scope_type!="national" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     label=(getattr(item,"name",None) or getattr(item,"title",None) or getattr(item,"full_name",None) or str(item_id))[:240]
     if not AdminTrashEntry.query.filter_by(entity=entity,item_id=item_id).first():
         db.session.add(AdminTrashEntry(entity=entity,item_id=item_id,label=label,deleted_by=session.get("admin_username","administrateur")))
@@ -5587,7 +5587,7 @@ def restore_module_record(entity,item_id):
     if not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
     if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
-    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
+    if entity=="responsables" and _admin_scope_record() and _admin_scope_record().scope_type!="national" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     if entity in {"structures","responsables"}: item.active=True
     elif entity=="activites":
         if item.status=="cancelled": item.status="planned"
