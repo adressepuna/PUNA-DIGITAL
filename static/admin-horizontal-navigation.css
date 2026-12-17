@@ -69,3 +69,40 @@
 .inventory-admin-card details input,.inventory-admin-card details select,.inventory-admin-card details textarea{width:100%;min-width:0;padding:8px 10px;border:1px solid #dbe3ed;border-radius:8px;font:13px 'DM Sans',sans-serif}
 .inventory-admin-card>form{margin-top:10px}
 @media(max-width:900px){.inventory-admin-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Correctifs navigation bureau : barre persistante et menus au survol */
+@media (min-width: 761px) {
+  .admin-top-navigation {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1250 !important;
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(255,255,255,.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 5px 18px rgba(15,35,75,.07);
+  }
+  .admin-top-navigation .admin-top-menu {
+    display: block !important;
+    visibility: visible !important;
+  }
+  .admin-top-navigation .admin-top-menu > summary {
+    display: inline-flex !important;
+    visibility: visible !important;
+  }
+  .admin-top-navigation .admin-top-dropdown {
+    display: none;
+  }
+  .admin-top-navigation .admin-top-menu[open] > .admin-top-dropdown {
+    display: grid !important;
+  }
+  .admin-top-navigation .admin-top-menu > .admin-top-dropdown a {
+    display: flex !important;
+    visibility: visible !important;
+  }
+}
