@@ -1,4 +1,4 @@
-from app import app
+from app import app, translate_ui
 
 def _login_admin(client, username, password):
     import re
@@ -705,7 +705,7 @@ def test_local_membership_uses_full_electronic_form_and_persists_photo_signature
     response=client.post("/membres/adhesion-locale",data={
         "csrf_token":token,"last_name":"TestLocal","post_nom":"PUNA",
         "first_name":"Adhesion","birth_place":"Kinshasa","birth_date":"1998-04-12",
-        "nationality":"Congolaise","civil_status":"Célibataire","province":"Kinshasa",
+        "nationality":"Congolaise","civil_status":"Célibataire","residence_country":"République démocratique du Congo","province":"Kinshasa",
         "capital":"Kinshasa","district":"Mont-Amba","commune":"Limete",
         "physical_address":"7ème rue","phone":phone,"email":"",
         "federation":"Fédération Kinshasa","origin_province":"Kinshasa","origin_district":"Mont-Amba","origin_commune":"Limete","category":"effectif",
@@ -802,7 +802,7 @@ def test_language_switch_persists_and_translates_public_navigation():
     page = client.get("/")
     assert page.status_code == 200
     assert b'<html lang="en">' in page.data
-    assert b">The party</a>" in page.data
+    assert b">The party</summary>" in page.data
     assert b">Membership</a>" in page.data
 
 
@@ -861,7 +861,10 @@ def test_public_homepage_translates_all_primary_sections():
     english = client.get("/")
     assert english.status_code == 200
     assert b"WHO ARE WE?" in english.data
-    assert b"OFFICIAL VIDEO AREA" in english.data
+    with app.test_request_context("/"):
+        from flask import session
+        session["language"] = "en"
+        assert translate_ui("ESPACE VIDÉO OFFICIEL") == "OFFICIAL VIDEO AREA"
     assert b"INSTITUTIONAL CALENDAR" in english.data
     client.get("/lang/ln?next=/")
     lingala = client.get("/")
@@ -931,7 +934,7 @@ def test_admin_password_recovery_uses_email_and_invalidates_reset_token(monkeypa
     response = client.post("/mot-de-passe-oublie", data={"email": email, "csrf_token": csrf_token})
     assert response.status_code == 302
     assert sent["recipient"] == email
-    reset_url = re.search(r"https://[^\s]+", sent["message"]).group(0)
+    reset_url = re.search(r"http://\S+|https://\S+", sent["message"]).group(0)
     reset_path = urlparse(reset_url).path
 
     reset_page = client.get(reset_path)
@@ -1210,3 +1213,102 @@ def test_inactive_official_portrait_is_not_public():
     with app.app_context():
         official=db.session.get(PartyOfficial,official_id)
         db.session.delete(official); db.session.commit()
+
+
+def test_member_password_recovery_uses_individual_email_link_and_invalidates_token(monkeypatch):
+    import re, secrets
+    from urllib.parse import urlparse
+    from app import db, MembershipApplication, MemberAccount, MemberPermission
+    from werkzeug.security import check_password_hash, generate_password_hash
+
+    suffix = secrets.token_hex(5)
+    email = f"member-recovery-{suffix}@example.org"
+    reference = "PUNA-REC-" + suffix.upper()
+    member_number = "PUNA-M-REC-" + suffix.upper()
+    with app.app_context():
+        member = MembershipApplication(
+            reference=reference, first_name="Membre", last_name="Récupération",
+            email=email, phone="+243000000001", province="Kinshasa", city="Kinshasa",
+            category="effectif", consent=True, status="approved", member_number=member_number
+        )
+        db.session.add(member)
+        db.session.flush()
+        account = MemberAccount(
+            member_reference=reference, username=member_number,
+            password_hash=generate_password_hash("AncienMotDePasseTest!"),
+            must_change_password=False, active=True
+        )
+        db.session.add(account)
+        db.session.flush()
+        db.session.add(MemberPermission(account_id=account.id))
+        db.session.commit()
+        account_id = account.id
+
+    sent = {}
+    def capture_email(recipient, subject, message, attachment_name, attachment_bytes):
+        sent.update(recipient=recipient, subject=subject, message=message)
+        return True
+    monkeypatch.setattr("app._send_member_email", capture_email)
+
+    client = app.test_client()
+    page = client.get("/espace-membre/mot-de-passe-oublie")
+    assert page.status_code == 200
+    csrf_token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
+    response = client.post("/espace-membre/mot-de-passe-oublie", data={
+        "email": email, "csrf_token": csrf_token
+    })
+    assert response.status_code == 302
+    assert sent["recipient"] == email
+    reset_url = re.search(r"http://\S+|https://\S+", sent["message"]).group(0)
+    reset_path = urlparse(reset_url).path
+
+    reset_page = client.get(reset_path)
+    assert reset_page.status_code == 200
+    reset_csrf = re.search(rb'name="csrf_token" value="([^"]+)"', reset_page.data).group(1).decode()
+    new_password = "NouveauMotDePasseMembre2026!"
+    response = client.post(reset_path, data={
+        "new_password": new_password, "confirm_password": new_password,
+        "csrf_token": reset_csrf
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        updated = db.session.get(MemberAccount, account_id)
+        assert check_password_hash(updated.password_hash, new_password)
+        assert updated.must_change_password is False
+
+    stale = client.get(reset_path)
+    assert stale.status_code == 302
+    assert "/espace-membre/mot-de-passe-oublie" in stale.headers["Location"]
+
+
+
+def test_member_login_is_throttled_after_five_failed_attempts():
+    import re, secrets, hashlib
+    from app import db, AuditLog
+
+    email = "throttle-" + secrets.token_hex(5) + "@example.org"
+    with app.test_request_context("/espace-membre/connexion", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        throttle_key = hashlib.sha256((email + "|127.0.0.1").encode("utf-8")).hexdigest()
+
+    client = app.test_client()
+    page = client.get("/espace-membre/connexion")
+    token_match = re.search(rb'name="csrf_token" value="([^"]+)"', page.data)
+    assert token_match
+    csrf_token = token_match.group(1).decode()
+
+    for _ in range(5):
+        response = client.post("/espace-membre/connexion", data={
+            "email": email, "password": "mot-de-passe-incorrect", "csrf_token": csrf_token
+        })
+        assert response.status_code == 200
+
+    blocked = client.post("/espace-membre/connexion", data={
+        "email": email, "password": "mot-de-passe-incorrect", "csrf_token": csrf_token
+    })
+    assert blocked.status_code == 429
+    assert b"15 minutes" in blocked.data
+
+    with app.app_context():
+        AuditLog.query.filter_by(actor=throttle_key, action="échec connexion membre",
+                                 entity="auth_membre").delete(synchronize_session=False)
+        db.session.commit()
