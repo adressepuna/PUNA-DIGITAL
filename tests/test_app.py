@@ -1194,3 +1194,19 @@ def test_admin_territorial_scopes_limit_member_records_and_unit_descendants():
         AdminUserScope.query.filter_by(user_id=account.id).delete(synchronize_session=False)
         db.session.delete(allowed); db.session.delete(denied); db.session.delete(child)
         db.session.delete(province_unit); db.session.delete(account); db.session.commit()
+
+
+def test_inactive_official_portrait_is_not_public():
+    import secrets
+    from app import db, PartyOfficial
+    suffix=secrets.token_hex(4)
+    with app.app_context():
+        official=PartyOfficial(full_name="Responsable test "+suffix,title="Test",
+            active=False,portrait_data=b"\xff\xd8\xfftest",portrait_mimetype="image/jpeg")
+        db.session.add(official); db.session.commit()
+        official_id=official.id
+    response=app.test_client().get(f"/responsables/{official_id}/portrait")
+    assert response.status_code==404
+    with app.app_context():
+        official=db.session.get(PartyOfficial,official_id)
+        db.session.delete(official); db.session.commit()
