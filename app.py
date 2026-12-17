@@ -4614,6 +4614,10 @@ def assign_admin_user_roles(user_id):
         flash("Un compte doit conserver au moins un rôle actif.","error")
         return redirect(url_for("administration_module"))
     AdminUserRole.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    selected_slugs={role.slug for role in selected}
+    if "intendance" in selected_slugs and "finances" in selected_slugs:
+        flash("Un même compte ne peut pas cumuler Intendance et Finances. Attribuez ces fonctions à des comptes distincts.","error")
+        return redirect(url_for("administration_module"))
     for role in selected:
         db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by=session.get("admin_username","administrateur")))
     user.role=selected[0].slug[:32]
@@ -4634,6 +4638,9 @@ def set_admin_user_permission(user_id):
     permission=AdminPermission.query.filter_by(code=code).first()
     if not permission or permission.module=="administration" or effect not in {"allow","deny","inherit"}:
         abort(400)
+    if permission.module=="finances" and effect=="allow" and db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id).filter(AdminUserRole.user_id==user.id,AdminRole.slug=="intendance").first():
+        flash("L’Intendance ne peut pas recevoir d’autorisation financière individuelle.","error")
+        return redirect(url_for("administration_module"))
     existing=AdminUserPermission.query.filter_by(user_id=user.id,permission_id=permission.id).first()
     if effect=="inherit":
         if existing: db.session.delete(existing)
