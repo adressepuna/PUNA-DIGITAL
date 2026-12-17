@@ -4874,6 +4874,13 @@ def official_portrait(official_id):
         abort(404)
     return send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=3600)
 
+# Compatibilité avec les anciens liens de gestion utilisés dans certains profils.
+@app.route("/gestion/responsables")
+@app.route("/gestion/responsables/")
+@admin_required
+def responsables_management_compat():
+    return redirect(url_for("responsables_module"))
+
 @app.route("/responsables",methods=["GET","POST"])
 @admin_required
 def responsables_module():
