@@ -1014,6 +1014,20 @@ class ApplicationSetting(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class PublicCatalogItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    category = db.Column(db.String(80), nullable=False)
+    description = db.Column(db.String(500), nullable=False, default="")
+    amount = db.Column(db.Numeric(12,2), nullable=False)
+    currency = db.Column(db.String(3), nullable=False)
+    available = db.Column(db.Boolean, nullable=False, default=True)
+    published = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 class BrandAsset(db.Model):
     __tablename__ = "brand_asset"
     id = db.Column(db.Integer, primary_key=True)
@@ -1826,7 +1840,7 @@ def _permission_module_for_endpoint(endpoint):
       "manage_contributions":"finances","record_local_contribution":"finances",
       "contribution_receipt":"finances","finance_entry_receipt":"finances",
       "manage_home_carousel":"settings","manage_notification_settings":"settings",
-      "manage_brand_identity":"settings","manage_tariffs":"finances",
+      "manage_brand_identity":"settings","manage_tariffs":"finances","manage_public_catalog":"finances",
       "manage_media":"media","update_media":"media","toggle_media_publication":"media","archive_media":"media",
       "manage_inventory":"inventory","update_inventory_item":"inventory","inventory_movement":"inventory","archive_inventory_item":"inventory",
       "manage_broadcasts":"communications","broadcast_detail":"communications",
@@ -1851,7 +1865,7 @@ def _permission_action_for_request(endpoint):
         return "validate"
     if endpoint in {"broadcast_send","email_campaign_send","manage_member_publications"}:
         return "publish"
-    if endpoint in {"edit_finance_entry","edit_membership_application","manage_tariffs","manage_brand_identity","manage_notification_settings","manage_home_carousel"}:
+    if endpoint in {"edit_finance_entry","edit_membership_application","manage_tariffs","manage_public_catalog","manage_brand_identity","manage_notification_settings","manage_home_carousel"}:
         return "update"
     if endpoint in {"toggle_media_publication"}:
         return "publish"
@@ -3074,7 +3088,7 @@ def manage_tariffs():
                     amount = Decimal(raw)
                 except (InvalidOperation, TypeError):
                     amount = Decimal("-1")
-                if amount <= 0 or amount > Decimal("999999999"):
+                if not amount.is_finite() or amount <= 0 or amount > Decimal("999999999") or amount != amount.quantize(Decimal("0.01")):
                     flash("Chaque montant doit être un nombre positif valide.", "error")
                     return render_template("tariffs_admin.html", tariffs=_tariff_settings()), 400
                 updates[key] = format(amount.normalize(), "f")
@@ -3096,6 +3110,60 @@ def manage_tariffs():
     return render_template("tariffs_admin.html", tariffs=_tariff_settings())
 
 
+
+
+@app.get("/tarifs")
+def public_tariffs():
+    items = PublicCatalogItem.query.filter_by(published=True).order_by(
+        PublicCatalogItem.sort_order, PublicCatalogItem.category, PublicCatalogItem.name,
+        PublicCatalogItem.id).all()
+    return render_template("public_tariffs.html", tariffs=_tariff_settings(), items=items)
+
+
+@app.route("/parametres/catalogue", methods=["GET","POST"])
+@role_required("super_admin","finances")
+def manage_public_catalog():
+    if not _module_access("finances"): abort(403)
+    if request.method == "POST":
+        action = request.form.get("action","save")
+        item_id = request.form.get("item_id", type=int)
+        item = db.session.get(PublicCatalogItem,item_id) if item_id is not None else None
+        if item_id is not None and item is None: abort(404)
+        if action == "archive":
+            if item is None: abort(400)
+            item.published = False
+            _audit("archivage article","catalogue",item.id,item.name)
+        elif action == "save":
+            name = request.form.get("name","").strip()
+            category = request.form.get("category","").strip()
+            description = request.form.get("description","").strip()
+            currency = request.form.get("currency","").strip().upper()
+            order = request.form.get("sort_order",0,type=int)
+            try:
+                amount = Decimal(request.form.get("amount","").strip().replace(",","."))
+                valid_amount = (amount.is_finite() and 0 < amount <= Decimal("999999999")
+                    and amount == amount.quantize(Decimal("0.01")))
+            except (InvalidOperation, ValueError):
+                valid_amount = False
+            if not (0 < len(name) <= 120 and 0 < len(category) <= 80 and len(description) <= 500
+                    and currency in {"USD","CDF"} and valid_amount and 0 <= order <= 100000):
+                flash("Vérifiez le nom, la catégorie, la devise et le montant de l’article.","error")
+                return render_template("public_catalog_admin.html", items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all()),400
+            if item is None:
+                item = PublicCatalogItem()
+                db.session.add(item)
+            item.name, item.category, item.description = name, category, description
+            item.amount, item.currency, item.sort_order = amount, currency, order
+            item.published = request.form.get("published") == "1"
+            item.available = request.form.get("available") == "1"
+            db.session.flush()
+            _audit("enregistrement article","catalogue",item.id,item.name)
+        else:
+            abort(400)
+        db.session.commit()
+        flash("Catalogue enregistré.","success")
+        return redirect(url_for("manage_public_catalog"))
+    return render_template("public_catalog_admin.html", items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all())
 
 
 def _email_api_is_configured():
