@@ -8,6 +8,7 @@ def test_mark_rotation_and_access(monkeypatch):
     client = app.test_client()
     with client.session_transaction() as session:
         session.update(admin_authenticated=True, admin_role="finances", admin_username="test")
+        session["auth_started_at"] = session["auth_last_activity_at"] = int(__import__("time").time())
     url = "/parametres/cartes"
     assert client.get(url).status_code == 403
     with client.session_transaction() as session:
