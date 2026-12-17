@@ -1584,8 +1584,10 @@ def _admin_scope_allows_member(member, user_id=None):
     if scope.scope_type=="unit":
         unit_ids=_admin_scope_unit_ids(scope)
         if not unit_ids: return False
-        return bool(OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(unit_ids),
-            db.func.lower(OrganizationalUnit.province)==(member.province or "").strip().lower()).first())
+        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+        # Une unité locale n'est pas assimilée à toute sa province : seul un rattachement explicite à sa fédération/unité est admis.
+        return bool(unit and (member.province or "").strip().casefold()==(unit.province or "").strip().casefold()
+            and (member.federation or "").strip().casefold()==(unit.name or "").strip().casefold())
     return False
 
 
@@ -1598,7 +1600,8 @@ def _admin_scope_member_query(query=None):
     if scope.scope_type=="unit":
         unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
         if not unit: return query.filter(db.false())
-        return query.filter(db.func.lower(MembershipApplication.province)==(unit.province or "").strip().lower())
+        return query.filter(db.func.lower(MembershipApplication.province)==(unit.province or "").strip().lower(),
+            db.func.lower(MembershipApplication.federation)==(unit.name or "").strip().lower())
     return query.filter(db.false())
 
 
@@ -4587,7 +4590,9 @@ def manage_inventory():
         if scope.scope_type=="province": items=[x for x in items if (x.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
         else:
             allowed_ids=_admin_scope_unit_ids(scope); items=[x for x in items if x.unit_id in allowed_ids]
-    movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(100).all()
+    movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(500).all()
+    visible_item_ids={x.id for x in items}
+    movements=[m for m in movements if m.item_id in visible_item_ids][:100]
     inventory_item_labels={row.id:f"{row.asset_code} · {row.name}" for row in InventoryItem.query.all()}
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.name).all()
     scope=_admin_scope_record()
@@ -4741,6 +4746,11 @@ def structures_module():
                 flash("Structure enregistrée.","success")
         return redirect(url_for("structures_module"))
     units=OrganizationalUnit.query.order_by(OrganizationalUnit.level,OrganizationalUnit.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
     try:
         with open(os.path.join(app.root_path,"static","data","rdc-administrative.json"),encoding="utf-8") as geo_file: provinces=[p["name"] for p in json.load(geo_file)["provinces"]]
     except Exception: provinces=[]
@@ -4805,6 +4815,11 @@ def responsables_module():
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
     officials=[p for p in officials if (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
     members=_admin_scope_member_query(MembershipApplication.query.filter_by(status="approved")).order_by(MembershipApplication.province,MembershipApplication.last_name).all()
     return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
