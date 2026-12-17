@@ -130,7 +130,7 @@ img{max-width:100%}
       <a href="/#documents">{{ tr('Documents officiels') }}</a><a href="/#contact">{{ tr('Contact institutionnel') }}</a>
     </div></details>
     <details class="public-nav-group"><summary>{{ tr('Adhésion & services') }}</summary><div class="public-nav-dropdown">
-      <a href="/adhesion">{{ tr('Adhérer au PUNA') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a>
+      <a href="/adhesion">{{ tr('Adhérer au PUNA') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="{{ url_for('public_tariffs') }}">Tarifs et catalogue</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a>
     </div></details>
     <a class="public-mobile-login" href="/connexion">↪ {{ tr('Connexion') }}</a>
     <label class="language-switch public-language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
@@ -147,7 +147,7 @@ img{max-width:100%}
       <div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div>
     </a>
     <nav class="footer-navigation" aria-label="Navigation de pied de page">
-      <a href="/">{{ tr('Accueil') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
+      <a href="/">{{ tr('Accueil') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="{{ url_for('public_tariffs') }}">Tarifs</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
     </nav>
     {% include "_puna_social.html" %}
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. {{ tr('Tous droits réservés.') }}</p>{% if request.path == "/" %}<a href="#top">↑ Aller en haut</a>{% else %}<a href="/connexion">Administration</a>{% endif %}</div>
