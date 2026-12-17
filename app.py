@@ -1481,6 +1481,11 @@ def _admin_has_permission(code):
     return code in _admin_permission_codes(session.get("admin_user_id"))
 
 
+@app.context_processor
+def inject_admin_permission_helper():
+    return {"admin_can":_admin_has_permission}
+
+
 def _permission_module_for_endpoint(endpoint):
     mapping={
       "member_permissions_admin":"members","manage_member_publications":"publications",
