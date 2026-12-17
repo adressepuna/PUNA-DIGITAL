@@ -1189,8 +1189,8 @@ def test_admin_territorial_scopes_limit_member_records_and_unit_descendants():
             assert _admin_scope_allows_unit(child.id)
             assert _admin_scope_allows_member(allowed)
             assert not _admin_scope_allows_member(denied)
-            visible = _admin_scope_member_query(MembershipApplication.query.filter_by(reference=allowed.reference).union(
-                MembershipApplication.query.filter_by(reference=denied.reference))).all()
+            visible = _admin_scope_member_query(MembershipApplication.query.filter(MembershipApplication.reference.in_([allowed.reference, denied.reference]))).all()
             assert [m.reference for m in visible] == [allowed.reference]
+        AdminUserScope.query.filter_by(user_id=account.id).delete(synchronize_session=False)
         db.session.delete(allowed); db.session.delete(denied); db.session.delete(child)
         db.session.delete(province_unit); db.session.delete(account); db.session.commit()
