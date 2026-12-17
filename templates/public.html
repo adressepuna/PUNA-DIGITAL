@@ -14,9 +14,6 @@
  </div>
  {% if home_slides|length > 1 %}<div class="home-showcase-controls"><button type="button" data-home-prev aria-label="Image précédente">‹</button><div class="home-showcase-dots">{% for slide in home_slides %}<button type="button" data-home-dot="{{ loop.index0 }}" class="{{ 'is-current' if loop.first else '' }}" aria-label="Afficher l’image {{ loop.index }}"></button>{% endfor %}</div><button type="button" data-home-next aria-label="Image suivante">›</button></div>{% endif %}
 </section>
-<script>
-(()=>{const root=document.querySelector('[data-home-carousel]');if(!root)return;const slides=[...root.querySelectorAll('[data-home-slide]')],dots=[...root.querySelectorAll('[data-home-dot]')];let index=0,timer;const show=n=>{index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('is-current',i===index));dots.forEach((d,i)=>d.classList.toggle('is-current',i===index));};const stop=()=>{if(timer)clearInterval(timer)};const start=()=>{stop();if(slides.length>1)timer=setInterval(()=>show(index+1),6500)};root.querySelector('[data-home-prev]')?.addEventListener('click',()=>{show(index-1);start()});root.querySelector('[data-home-next]')?.addEventListener('click',()=>{show(index+1);start()});dots.forEach(d=>d.addEventListener('click',()=>{show(Number(d.dataset.homeDot));start()}));root.addEventListener('mouseenter',stop);root.addEventListener('mouseleave',start);root.addEventListener('focusin',stop);root.addEventListener('focusout',start);start()})();
-</script>
 {% else %}
 <section class="home-showcase" aria-label="Présentation du PUNA" data-home-carousel>
  <div class="home-showcase-track">
@@ -37,110 +34,53 @@
  </div>
  {% if default_index.value > 1 %}<div class="home-showcase-controls"><button type="button" data-home-prev aria-label="Image précédente">‹</button><div class="home-showcase-dots">{% for i in range(default_index.value) %}<button type="button" data-home-dot="{{ i }}" class="{{ 'is-current' if i == 0 else '' }}" aria-label="Afficher l’image {{ i + 1 }}"></button>{% endfor %}</div><button type="button" data-home-next aria-label="Image suivante">›</button></div>{% endif %}
 </section>
-<script>
-(()=>{const root=document.querySelector('[data-home-carousel]');if(!root)return;const slides=[...root.querySelectorAll('[data-home-slide]')],dots=[...root.querySelectorAll('[data-home-dot]')];let index=0,timer;const show=n=>{index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('is-current',i===index));dots.forEach((d,i)=>d.classList.toggle('is-current',i===index));};const stop=()=>{if(timer)clearInterval(timer)};const start=()=>{stop();if(slides.length>1)timer=setInterval(()=>show(index+1),6500)};root.querySelector('[data-home-prev]')?.addEventListener('click',()=>{show(index-1);start()});root.querySelector('[data-home-next]')?.addEventListener('click',()=>{show(index+1);start()});dots.forEach(d=>d.addEventListener('click',()=>{show(Number(d.dataset.homeDot));start()}));root.addEventListener('mouseenter',stop);root.addEventListener('mouseleave',start);root.addEventListener('focusin',stop);root.addEventListener('focusout',start);start()})();
-</script>
 {% endif %}
 <div class="public-strip"><span>{{ tr('PLATEFORME INSTITUTIONNELLE') }}</span><i></i><span>{{ tr('INFORMATION · ORGANISATION · TRANSPARENCE') }}</span><i></i><span>RDC</span></div>
-<section class="public-section intro-section" id="parti"><div class="section-kicker">{{ tr('QUI SOMMES-NOUS ?') }}</div><div class="intro-grid"><div><h2>{{ tr('Le Parti de') }}<br><em>{{ tr('l’Unité Nationale') }}</em></h2></div><div class="intro-text"><p>{{ tr('Le PUNA est un parti politique de la République démocratique du Congo. Cet espace numérique a vocation à présenter son identité institutionnelle, ses textes de référence, son organisation et ses activités.') }}</p><p>{{ tr('Les informations historiques, les orientations officielles et les responsabilités seront publiées après vérification et validation des documents du parti.') }}</p><a class="text-link" href="#documents">{{ tr('Consulter les espaces d’information') }} <span>→</span></a></div></div></section>
-<style id="puna-leadership-premium">
-/* Présentation institutionnelle des responsables : version premium responsive */
-.leadership-section{background:linear-gradient(180deg,#f7f9fe 0%,#fff 100%)}
-.leadership-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:30px}
-.leader-card{position:relative;display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);min-height:250px;overflow:hidden;border:1px solid #e2e8f2;border-radius:20px;background:#fff;text-decoration:none;box-shadow:0 12px 34px rgba(12,35,82,.08);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
-.leader-card:before{content:"";position:absolute;top:0;left:34%;right:0;height:4px;background:linear-gradient(90deg,#f0d34f,#d8b33e 55%,#123b86)}
-.leader-card:hover{transform:translateY(-4px);border-color:#d6c27a;box-shadow:0 20px 44px rgba(12,35,82,.14)}
-.leader-photo-wrap{position:relative;min-height:250px;overflow:hidden;background:linear-gradient(145deg,#e7edf7,#f8faff)}
-.leader-photo{display:block;width:100%;height:100%;min-height:250px;object-fit:cover;object-position:center 22%;transition:transform .45s ease}
-.leader-card:hover .leader-photo{transform:scale(1.035)}
-.leader-info{min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:24px 22px 20px;border:0}
-.leader-role{display:inline-flex;align-items:center;gap:8px;margin:2px 0 13px;color:#9a7920;font-size:11px;line-height:1.45;font-weight:900;letter-spacing:.11em;text-transform:uppercase}
-.leader-role-mark{width:8px;height:8px;flex:0 0 8px;border-radius:2px;background:#e4bf43;box-shadow:0 0 0 4px #f8f1d9;transform:rotate(45deg)}
-.leader-name{display:flex;flex-direction:column;gap:7px;width:100%;margin:0 0 13px;padding:0;border:0}
-.leader-name-label{display:inline-flex;align-items:center;align-self:flex-start;padding:4px 8px;border-radius:5px;background:#edf2fb;color:#31518a;font-size:8px;line-height:1.2;font-weight:900;letter-spacing:.16em}
-.leader-name-text{display:block;color:#102d68;font:900 clamp(16px,1.5vw,21px)/1.22 'Manrope',Arial,sans-serif;letter-spacing:.015em;overflow-wrap:anywhere}
-.leader-info p{margin:0 0 16px;color:#64738c;font-size:13px;line-height:1.65}
-.leader-more{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:4px;color:#17469b;font-size:13px;font-weight:900}
-.leader-more span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#eef3fc;transition:transform .2s ease}
-.leader-card:hover .leader-more span{transform:translate(2px,-2px)}
-@media(max-width:760px){.leadership-grid{grid-template-columns:1fr;gap:18px}.leader-card{grid-template-columns:minmax(104px,33%) minmax(0,1fr);min-height:220px;border-radius:17px}.leader-card:before{left:33%}.leader-photo-wrap,.leader-photo{min-height:220px}.leader-info{padding:20px 16px 17px}.leader-role{font-size:10px;letter-spacing:.08em;margin-bottom:11px}.leader-name-text{font-size:clamp(15px,4.3vw,19px)}.leader-info p{font-size:12px;line-height:1.6}.leader-more{font-size:12px}}
-@media(max-width:380px){.leader-card{grid-template-columns:100px minmax(0,1fr)}.leader-card:before{left:100px}.leader-info{padding:17px 12px 15px}.leader-role{font-size:9px}.leader-name-label{font-size:7px}}
-@media(prefers-reduced-motion:reduce){.leader-card,.leader-photo,.leader-more span{transition:none!important}}
-</style>
 
-<section class="public-section leadership-section" id="representants"><div class="section-kicker">{{ tr('RESPONSABILITÉS & REPRÉSENTATION') }}</div><div class="section-title-row"><h2>{{ tr('Les représentants du PUNA') }}</h2><p>Un espace dédié à la présentation des responsables et représentants officiellement désignés, avec leurs fonctions et portraits validés.</p></div><div class="leadership-grid">
-{% for p in public_representatives %}
-<a class="leader-card leader-card-link" href="{{ url_for('public_official_detail', official_id=p.id) }}" aria-label="Lire la biographie de {{ p.full_name }}">
-<div class="leader-photo-wrap">{% if p.portrait_data %}<img class="leader-photo" src="{{ url_for('official_portrait', official_id=p.id) }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% elif p.portrait_url %}<img class="leader-photo" src="{{ p.portrait_url }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% else %}<div class="leader-photo-placeholder">{{ p.full_name[:1] }}</div>{% endif %}</div>
-<div class="leader-info"><span class="leader-role"><span class="leader-role-mark" aria-hidden="true"></span>{{ p.title }}</span><h3 class="leader-name"><span class="leader-name-label">RESPONSABLE NATIONAL</span><span class="leader-name-text">{{ p.full_name|upper }}</span></h3><p>{{ (p.biography or 'Biographie en cours de publication.')[:180] }}{% if p.biography and p.biography|length > 180 %}…{% endif %}</p><span class="leader-more">Découvrir sa biographie <span aria-hidden="true">↗</span></span></div></a>
-{% else %}<p class="muted">Les représentants seront affichés après leur enregistrement dans l’espace de gestion.</p>{% endfor %}
-</div></section>
-
-<section class="public-section featured-section" id="a-la-une"><div class="section-kicker">{{ tr('À LA UNE · REVUE DE PRESSE') }}</div><div class="section-title-row"><h2>{{ tr('Le PUNA en mouvement') }}</h2><p>Une sélection de publications médiatiques concernant le parti. Les articles externes restent la propriété de leurs éditeurs.</p></div><div class="news-carousel" data-carousel><div class="carousel-track">
-<article class="carousel-slide active"><div class="slide-index">01 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">30 JUIN 2026 · ACTUALITÉ POLITIQUE</span><h3>Le conclave du PUNA à Kinshasa</h3><p>Des médias ont rendu compte du conclave organisé à Kinshasa et des décisions annoncées à son issue.</p><a href="https://actualite.cd/2026/06/30/kinshasa-le-puna-du-vice-ministre-du-budget-soutient-la-reforme-constitutionnelle-pour" target="_blank" rel="noopener">Lire l’article sur Actualité.cd ↗</a></div></article>
-<article class="carousel-slide"><div class="slide-index">02 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">18 SEPTEMBRE 2026 · KINSHASA</span><h3>Nomination du président du comité exécutif de Kinshasa</h3><p>Un article de presse rapporte la nomination de Christian Iyeni Engulu et ses priorités annoncées pour la capitale.</p><a href="https://actu30.cd/2026/09/kinshasa-apres-sa-nomination-christian-iyeni-engulu-promet-de-renforcer-limplantation-du-puna-dans-la-capitale/" target="_blank" rel="noopener">Lire l’article sur Actu30 ↗</a></div></article>
-<article class="carousel-slide"><div class="slide-index">03 / REVUE DE PRESSE</div><div class="slide-content"><span class="slide-date">29 MARS 2026 · KWILU</span><h3>Activité du PUNA dans la province du Kwilu</h3><p>DeskNews revient sur une activité et un déplacement rapportés à Bandundu.</p><a href="https://desknews.cd/2026/03/29/kwilu-le-puna-demontre-sa-vitalite-lors-de-larrivee-de-son-president/" target="_blank" rel="noopener">Lire l’article sur DeskNews ↗</a></div></article>
-</div><div class="carousel-controls"><div class="carousel-dots"><button class="dot active" aria-label="Afficher la publication 1" data-slide="0"></button><button class="dot" aria-label="Afficher la publication 2" data-slide="1"></button><button class="dot" aria-label="Afficher la publication 3" data-slide="2"></button></div><div class="carousel-arrows"><button data-prev aria-label="Publication précédente">←</button><button data-next aria-label="Publication suivante">→</button></div></div></div></section>
-<section class="public-section media-section" id="medias"><div class="section-kicker">{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</div><div class="section-title-row"><h2>{{ tr('Le PUNA en images') }}</h2><p>{{ tr('Un espace prêt à accueillir les vidéos, directs et publications des comptes officiels du parti.') }}</p></div>
-<style>
-/* Galerie publique : vignettes compactes, jamais d'image pleine largeur. */
-.media-section .media-gallery-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(145px,1fr))!important;gap:14px!important;align-items:start}
-.media-section .media-gallery-card{width:100%!important;min-width:0!important;max-width:230px!important;overflow:hidden;border-radius:12px}
-.media-section .media-gallery-preview{display:block!important;position:relative!important;width:100%!important;height:145px!important;max-height:145px!important;overflow:hidden!important;border-radius:10px}
-.media-section .media-gallery-preview img{display:block!important;width:100%!important;height:100%!important;max-height:145px!important;object-fit:cover!important;object-position:center!important}
-.media-section .media-gallery-copy{padding:8px 2px 4px!important}
-.media-section .media-gallery-copy h3{font-size:.9rem!important;line-height:1.25!important;margin:4px 0!important}
-.media-section .media-gallery-copy p{font-size:.78rem!important;line-height:1.35!important;margin:4px 0!important}
-@media(max-width:480px){.media-section .media-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.media-section .media-gallery-card{max-width:none!important}.media-section .media-gallery-preview{height:125px!important;max-height:125px!important}.media-section .media-gallery-preview img{max-height:125px!important}}
-
-/* Cartes de revue de presse intégrées à la galerie et aux actualités. */
-.media-section .press-gallery-preview{height:145px!important;max-height:145px!important;text-decoration:none}
-.media-section .press-thumb{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;padding:16px;background:linear-gradient(135deg,#0c2455 0%,#17468c 62%,#d4ad3d 150%);color:#fff}
-.media-section .press-thumb-brand{font-size:9px;font-weight:800;letter-spacing:.13em;color:#f3d77d}
-.media-section .press-thumb strong{font-size:23px;line-height:1.1;font-weight:800}
-.media-section .press-thumb small{font-size:11px;color:#e6edf8}
-.media-section .press-thumb-link{margin-top:4px;font-size:9px;letter-spacing:.12em;font-weight:800}
-.press-news-heading{margin:34px 0 16px}.press-news-heading h3{margin:8px 0;color:#142544;font-size:clamp(20px,3vw,26px)}.press-news-heading p{margin:0;color:#64748b;line-height:1.6}
-.press-news-grid{align-items:stretch}.press-news-card{display:flex;flex-direction:column;gap:8px;animation:punaGalleryReveal .6s ease both}
-.press-news-card:nth-child(2){animation-delay:.07s}.press-news-card:nth-child(3){animation-delay:.14s}.press-news-card:nth-child(4){animation-delay:.21s}.press-news-card:nth-child(5){animation-delay:.28s}.press-news-card:nth-child(6){animation-delay:.35s}
-.press-news-source{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:#f1f5fb;color:#17366d;font-weight:800;font-size:12px}.press-news-source small{color:#68778d;font-weight:600;white-space:nowrap}
-.press-news-card a{margin-top:auto;color:#17468c;font-weight:800;text-decoration:none;padding-top:8px}.press-news-card a:hover{text-decoration:underline}
-@media(max-width:560px){.media-section .press-gallery-preview{height:135px!important;max-height:135px!important}.media-section .press-thumb{padding:12px}.media-section .press-thumb strong{font-size:20px}}
-</style>
-<div class="media-gallery-grid">
-{% if public_media_items or public_gallery_officials %}
-{% for m in public_media_items %}
-<article class="media-gallery-card">
-<a class="media-gallery-preview" href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener noreferrer" aria-label="Consulter {{ m.title|e }}">
-{% if m.thumbnail_data %}<img src="{{ url_for('public_media_thumbnail',media_id=m.id) }}" alt="{{ m.title|e }}" loading="lazy">{% else %}<div class="media-gallery-placeholder"><span>▶</span><b>VIDÉO</b></div>{% endif %}
-<span class="media-gallery-kind">{{ 'VIDÉO' if m.media_type=='video' else 'PHOTO' }}</span>
-</a>
-<div class="media-gallery-copy"><small>{{ m.album }}</small><h3>{{ m.title }}</h3>{% if m.description %}<p>{{ m.description }}</p>{% endif %}</div>
-</article>
-{% endfor %}
-{% for official in public_gallery_officials %}
-<article class="media-gallery-card">
-<a class="media-gallery-preview" href="{{ url_for('public_official_detail',official_id=official.id) }}" target="_blank" rel="noopener noreferrer" aria-label="Voir le profil de {{ official.full_name|e }}">
-{% if official.portrait_data %}<img src="{{ url_for('official_portrait',official_id=official.id) }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% else %}<img src="{{ official.portrait_url }}" alt="Portrait {{ official.full_name|e }}" loading="lazy">{% endif %}
-<span class="media-gallery-kind">RESPONSABLE</span>
-</a>
-<div class="media-gallery-copy"><small>{{ official.title }}</small><h3>{{ official.full_name }}</h3><p>Responsable du Parti de l’Unité Nationale</p></div>
-</article>
-{% endfor %}
-{% for item in press_items %}
-<article class="media-gallery-card press-gallery-card"><a class="media-gallery-preview press-gallery-preview" href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="Lire l’article {{ item.title|e }}"><div class="press-thumb"><span class="press-thumb-brand">PUNA · REVUE DE PRESSE</span><strong>{{ item.source }}</strong><small>{{ item.date }}</small><span class="press-thumb-link">LIRE L’ARTICLE ↗</span></div><span class="media-gallery-kind">PRESSE</span></a><div class="media-gallery-copy"><small>{{ item.category }} · {{ item.source }}</small><h3>{{ item.title }}</h3><p>{{ item.summary }}</p></div></article>
-{% endfor %}
-{% else %}
-<article class="media-feature"><div class="media-screen"><div class="play-symbol">▶</div><span>{{ tr('ESPACE VIDÉO OFFICIEL') }}</span></div><h3>{{ tr('Vidéos et reportages') }}</h3><p>{{ tr('Les vidéos officielles seront intégrées depuis les chaînes et pages authentifiées du PUNA.') }}</p><span class="resource-status">{{ tr('En attente du lien officiel') }}</span></article>
-<article class="social-feature"><div class="social-top"><span class="social-icon">f</span><div><b>{{ tr('Facebook & publications') }}</b><small>{{ tr('Flux officiel du parti') }}</small></div></div><p>{{ tr('Les publications Facebook publiques pourront être affichées après confirmation de l’adresse exacte de la page officielle.') }}</p><span class="resource-status">{{ tr('Page à confirmer') }}</span></article>
-<article class="social-feature"><div class="social-top"><span class="social-icon">▶</span><div><b>{{ tr('YouTube & autres médias') }}</b><small>{{ tr('Chaînes et contenus vidéo') }}</small></div></div><p>{{ tr('Les liens YouTube, vidéos d’activités et albums photo seront ajoutés sans intégrer de comptes tiers non vérifiés.') }}</p><span class="resource-status">{{ tr('Chaîne à confirmer') }}</span></article>
-{% endif %}
-</div><div class="press-links"><b>{{ tr('Autres sources de presse :') }}</b><a href="https://www.radiookapi.net/mot-cle/puna" target="_blank" rel="noopener">Radio Okapi</a><a href="https://7sur7.cd/2026/06/30/conclave-du-puna-elysee-bokumwana-appelle-les-membres-de-son-parti-intensifier-la" target="_blank" rel="noopener">7sur7.cd</a><a href="https://totaleinfo.cd/rdc-politique-cloture-du-conclave-du-puna-a-kinshasa/" target="_blank" rel="noopener">Totale Info</a></div></section>
-<section class="public-section" id="documents"><div class="section-kicker">{{ tr('RESSOURCES INSTITUTIONNELLES') }}</div><div class="section-title-row"><h2>{{ tr('Comprendre le PUNA') }}</h2><p>{{ tr('Les publications officielles seront mises à disposition après leur intégration et validation.') }}</p></div>{% if public_documents %}<div class="public-doc-grid">{% for d in public_documents %}<article class="public-doc-card"><span class="public-meta">{{ d.category }}</span><h3>{{ d.title }}</h3><p>{{ d.description or 'Document institutionnel du PUNA.' }}</p><a href="{{ url_for('download_public_document',document_id=d.id) }}">Consulter le document ↗</a></article>{% endfor %}</div>{% else %}<div class="resource-grid"><article class="resource-card"><div class="resource-icon">01</div><h3>{{ tr('Statuts du parti') }}</h3><p>{{ tr('Texte fondateur et dispositions statutaires.') }}</p><span class="resource-status">{{ tr('Publication à venir') }}</span></article><article class="resource-card"><div class="resource-icon">02</div><h3>{{ tr('Règlement intérieur') }}</h3><p>{{ tr('Règles de fonctionnement et procédures internes.') }}</p><span class="resource-status">Publication à venir</span></article><article class="resource-card"><div class="resource-icon">03</div><h3>{{ tr('Programme politique') }}</h3><p>{{ tr('Vision, priorités et propositions du parti.') }}</p><span class="resource-status">Publication à venir</span></article></div>{% endif %}</section>
-<section class="public-section news-section" id="actualites"><div class="section-kicker">{{ tr('VIE DU PARTI') }}</div><div class="section-title-row"><h2>{{ tr('Actualités & communiqués') }}</h2><p>{{ tr('Un espace dédié aux communications institutionnelles, événements et annonces officielles.') }}</p></div>{% if published_news %}<div class="public-news-grid">{% for n in published_news %}<article class="public-news-card">{% if n.image_data %}<img src="{{ url_for('news_image',news_id=n.id) }}" alt="Illustration : {{ n.title|e }}" loading="lazy">{% elif n.image_url %}<img src="{{ n.image_url }}" alt="" loading="lazy">{% endif %}<span class="public-meta">{{ n.category }} · {{ n.published_at.strftime('%d/%m/%Y') if n.published_at else n.created_at.strftime('%d/%m/%Y') }}</span><h3><a href="{{ url_for('public_news_detail',news_id=n.id) }}">{{ n.title }}</a></h3><p>{{ n.summary }}</p><a class="text-link" href="{{ url_for('public_news_detail',news_id=n.id) }}">Lire la publication ↗</a></article>{% endfor %}</div>{% else %}<div class="news-placeholder"><div class="news-date">{{ tr('ESPACE DE PUBLICATION') }}</div><div><h3>{{ tr('Les actualités officielles du PUNA seront publiées ici.') }}</h3><p>{{ tr('Les contenus apparaîtront après validation et publication par les responsables habilités.') }}</p></div><span>{{ tr('À VENIR') }}</span></div>{% endif %}
-{% if press_items %}<div class="press-news-heading"><span class="section-kicker">REVUE DE PRESSE</span><h3>Ce que les médias publient sur le PUNA</h3><p>Articles externes sélectionnés et résumés. Les liens ouvrent les publications originales des médias.</p></div><div class="public-news-grid press-news-grid">{% for item in press_items %}<article class="public-news-card press-news-card"><div class="press-news-source"><span>{{ item.source }}</span><small>{{ item.date }}</small></div><span class="public-meta">{{ item.category }}</span><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Lire l’article original ↗</a></article>{% endfor %}</div>{% endif %}
+<link rel="stylesheet" href="/static/puna-home.css?v=1">
+<script defer src="/static/puna-home.js?v=1"></script>
+<section class="edition" id="parti"><small>{{ tr('QUI SOMMES-NOUS ?') }}</small>
+<h2>{{ tr('Le Parti de') }} {{ tr('l’Unité Nationale') }}</h2>
+<p>Le PUNA est un parti politique de la République démocratique du Congo fondé par Jean Didier Bolikango. Retrouvez ici ses dirigeants, les actualités des provinces et les documents publiés par le parti.</p>
 </section>
-<section class="join-band"><div><div class="section-kicker light">{{ tr('RESTONS EN CONTACT') }}</div><h2>{{ tr('Une question sur le PUNA ?') }}</h2><p>{{ tr('Contactez le canal institutionnel du projet pour obtenir des informations vérifiées.') }}</p></div><a class="btn-gold" href="#contact">{{ tr('Voir les coordonnées') }} <span>→</span></a></section>
-<section class="public-section" id="agenda"><div class="section-kicker">{{ tr('AGENDA INSTITUTIONNEL') }}</div><div class="section-title-row"><h2>{{ tr('Prochaines activités') }}</h2><p>{{ tr('Les réunions et événements publiés par les services habilités apparaîtront dans cet agenda.') }}</p></div><p><a class="text-link" href="{{ url_for('public_events_archive') }}">Consulter les archives des activités passées ↗</a></p>{% if upcoming_events %}<div class="public-event-grid">{% for e in upcoming_events %}<article class="public-event-card"><span class="public-meta">{{ e.starts_at.strftime('%d/%m/%Y · %H:%M') }} · {{ e.category }}</span><h3><a href="{{ url_for('public_event_detail',event_id=e.id) }}">{{ e.title }}</a></h3><p>{{ e.description }}</p><a class="text-link" href="{{ url_for('public_event_detail',event_id=e.id) }}">Détails ↗</a> · <a class="text-link" href="{{ url_for('public_share_poster',kind='activite',item_id=e.id) }}">Visuel à partager ↗</a><p><strong>{{ tr('Lieu') }} :</strong> {{ e.location or 'À confirmer' }}</p></article>{% endfor %}</div>{% else %}<div class="social-embed-note">{{ tr('Aucune activité publique n’a encore été publiée dans l’agenda.') }}</div>{% endif %}</section>
-<section class="public-section contact-section" id="contact"><div><div class="section-kicker">{{ tr('CONTACT INSTITUTIONNEL') }}</div><h2>{{ tr('Restons connectés.') }}</h2><p>{{ tr('Pour toute demande d’information institutionnelle :') }}</p><strong class="contact-email">{{ tr('Coordonnées officielles à confirmer') }}</strong><small>{{ tr('Les numéros et adresses seront publiés après validation par le Secrétariat général.') }}</small></div><div class="contact-side"><b>PUNA DIGITAL</b><span>{{ tr('Plateforme institutionnelle en cours de mise en place') }}</span><a href="/gestion">{{ tr('Accès espace de gestion réservé') }} ↗</a></div></section>
+<section class="edition" id="representants"><small>{{ tr('RESPONSABILITÉS & REPRÉSENTATION') }}</small><h2>{{ tr('Les représentants du PUNA') }}</h2>
+<div class="portraits">
+{% for p in public_representatives if p.portrait_data or p.portrait_url %}
+<a class="portrait" href="{{ url_for('public_official_detail', official_id=p.id) }}">
+<div class="portrait-frame"><img loading="lazy" src="{{ url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url }}" alt="Portrait de {{ p.full_name }}"></div>
+<div class="portrait-caption"><strong>{{ p.full_name }}</strong><span>{{ p.title }}</span><b>Lire la biographie ↗</b></div></a>
+{% endfor %}</div></section>
+<section class="edition" id="actualites">
+<small>{{ tr('VIE DU PARTI') }}</small><h2>{{ tr('Actualités') }}</h2>
+{% if published_news %}<div class="stories">
+{% for n in published_news %}
+<a class="story" href="{{ url_for('public_news_detail',news_id=n.id) }}"><img src="{{ url_for('news_image',news_id=n.id) if n.image_data else n.image_url }}" loading="lazy" alt="{{ n.title }}">
+<div><small>{{ n.category }} · {{ (n.published_at or n.created_at).strftime('%d/%m/%Y') }}</small><h3>{{ n.title }}</h3><p>{{ n.summary|truncate(180) }}</p><b>Lire la publication →</b></div></a>
+{% endfor %}</div>{% endif %}
+<h3 id="a-la-une">Le PUNA dans la presse</h3>
+<div class="stories">
+{% for item in press_items %}
+<a class="story" href="{{ item.url }}" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="{{ item.image }}" alt="{{ item.title }}">
+<div><small>{{ item.source }} · {{ item.date }}</small><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><b>Lire sur {{ item.source }} ↗</b></div></a>
+{% endfor %}</div></section>
+{% if public_media_items %}
+<section class="edition" id="medias"><small>{{ tr('VIDÉOS & RÉSEAUX SOCIAUX') }}</small><h2>{{ tr('Le PUNA en images') }}</h2>
+<div class="stories">
+{% for m in public_media_items %}
+<article class="story">
+{% if m.media_type=='video' %}
+<video controls muted playsinline preload="none" {% if m.thumbnail_data %}poster="{{ url_for('public_media_thumbnail',media_id=m.id) }}"{% endif %} src="{{ url_for('public_media_file',media_id=m.id) }}"></video>
+{% else %}<a href="{{ url_for('public_media_file',media_id=m.id) }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ url_for('public_media_thumbnail' if m.thumbnail_data else 'public_media_file',media_id=m.id) }}" alt="{{ m.title }}"></a>{% endif %}
+<div><small>{{ m.album }}</small><h3>{{ m.title }}</h3>{% if m.description %}<p>{{ m.description }}</p>{% endif %}</div>
+</article>{% endfor %}</div></section>
+{% endif %}
+{% if public_documents %}<section class="public-section" id="documents"><div class="section-kicker">{{ tr('RESSOURCES INSTITUTIONNELLES') }}</div><div class="section-title-row"><h2>{{ tr('Comprendre le PUNA') }}</h2></div><div class="public-doc-grid">{% for d in public_documents %}<article class="public-doc-card"><span class="public-meta">{{ d.category }}</span><h3>{{ d.title }}</h3><p>{{ d.description or 'Document institutionnel du PUNA.' }}</p><a href="{{ url_for('download_public_document',document_id=d.id) }}">Consulter le document ↗</a></article>{% endfor %}</div></section>{% endif %}
+<section class="edition" id="agenda"><small>{{ tr('AGENDA INSTITUTIONNEL') }}</small>
+{% for e in upcoming_events %}<p><a href="{{ url_for('public_event_detail',event_id=e.id) }}">{{ e.starts_at.strftime('%d/%m/%Y · %H:%M') }} · {{ e.title }}</a></p>{% endfor %}
+<a class="archive-link" href="{{ url_for('public_events_archive') }}">Archives des activités ↗</a></section>
+<section class="edition" id="contact"><small>{{ tr('RESTONS EN CONTACT') }}</small><h2>Siège national du PUNA</h2>
+<p>{{ contact_info.address or '46, avenue Sendwe, quartier Matonge, commune de Kalamu, Kinshasa' }}</p>
+{% if contact_info.email %}<a href="mailto:{{ contact_info.email }}">{{ contact_info.email }}</a>{% endif %}
+{% if contact_info.phone %}<a href="tel:{{ contact_info.phone }}">{{ contact_info.phone }}</a>{% endif %}
+</section>
 {% endblock %}

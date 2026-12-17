@@ -1,5 +1,5 @@
 import os, secrets, base64, re, json, html, urllib.parse, urllib.request
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from PIL import Image, ImageOps
@@ -859,7 +859,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.path.startswith(("/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
+    if request.path.startswith(("/api/assistant", "/api/gestion/", "/parametres/cartes", "/gestion", "/connexion", "/membres", "/finances", "/administration", "/espace-membre", "/mot-de-passe-oublie", "/mot-de-passe-reinitialiser")):
         response.headers["Cache-Control"] = "no-store, private"
     return response
 
@@ -1780,7 +1780,7 @@ def _permission_module_for_endpoint(endpoint):
 
 
 def _permission_action_for_request(endpoint):
-    if request.method=="GET":
+    if request.method=="GET" or endpoint in ("dashboard_search_api","intelligent_assistant_api"):
         return "read"
     if endpoint in {"manage_contributions","bulk_membership_actions","gestion_membres","issue_member_card"}:
         return "validate"
@@ -3519,7 +3519,7 @@ def sitemap_xml():
         ))
 
     # Pages individuelles des actualités publiées.
-    for item in PartyNews.query.filter_by(is_published=True).order_by(PartyNews.id.asc()).all():
+    for item in _illustrated_news().order_by(PartyNews.id.asc()).all():
         public_urls.append((
             url_for("public_news_detail", news_id=item.id),
             item.published_at.date().isoformat() if item.published_at else
@@ -3571,25 +3571,61 @@ def healthcheck():
         return {"status": "error", "service": "PUNA DIGITAL", "database": "unavailable"}, 503
 
 PUNA_PRESS_ITEMS = [
-    {"title":"Le PUNA clôture son conclave et désigne Joséphine Lukumu secrétaire générale",
-     "summary":"Le compte rendu du conclave tenu à Kinshasa présente les décisions de restructuration de la direction du parti et les recommandations adoptées.",
-     "source":"Actu30","date":"30 juin 2026","url":"https://actu30.cd/2026/06/puna-la-famille-politique-delysee-bokumwana-designe-josephine-lukumu-comme-secretaire-generale/","category":"Organisation du parti"},
-    {"title":"Le PUNA présente les recommandations de son conclave de Kinshasa",
-     "summary":"Retour sur les travaux du conclave, la nouvelle équipe dirigeante et les orientations annoncées par l’autorité morale du parti.",
-     "source":"Actualité.cd","date":"30 juin 2026","url":"https://actualite.cd/index.php/2026/06/30/kinshasa-le-puna-du-vice-ministre-du-budget-soutient-la-reforme-constitutionnelle-pour","category":"Vie politique"},
-    {"title":"La Ligue des jeunes du PUNA publie une déclaration de soutien à son autorité morale",
-     "summary":"La déclaration rendue publique par la Ligue des jeunes expose sa position face aux propos visant Élysé Bokumwana Maposo.",
-     "source":"Actualité en Bref","date":"23 mai 2026","url":"https://actualiteenbref.cd/puna-la-ligue-des-jeunes-denonce-des-attaques-contre-elyse-bokumwana-maposo-et-affiche-son-soutien-au-vice-ministre-du-budget/","category":"Jeunesse"},
-    {"title":"Christian Iyeni Engulu annonce ses priorités pour l’implantation du PUNA à Kinshasa",
-     "summary":"Après sa nomination à la tête du comité exécutif provincial, il évoque le renforcement de l’organisation, le recrutement et la proximité.",
-     "source":"Actu30","date":"18 septembre 2026","url":"https://actu30.cd/2026/09/kinshasa-apres-sa-nomination-christian-iyeni-engulu-promet-de-renforcer-limplantation-du-puna-dans-la-capitale/","category":"Implantation"},
-    {"title":"Le conclave du PUNA à Kinshasa : les décisions et recommandations",
-     "summary":"Un autre compte rendu médiatique revient sur la clôture du conclave et les responsables désignés à l’issue des travaux.",
-     "source":"Totale Info","date":"30 juin 2026","url":"https://totaleinfo.cd/rdc-politique-cloture-du-conclave-du-puna-a-kinshasa/","category":"Événement"},
-    {"title":"Élysée Bokumwana de retour à Kinshasa après une mission dans le Grand Équateur",
-     "summary":"E-Journal Kinshasa rapporte l’accueil de l’autorité morale du PUNA par des membres et sympathisants après une mission gouvernementale liée au PDL-145.",
-     "source":"E-Journal Kinshasa","date":"12 février 2026","url":"https://e-journal.info/2026/02/apres-un-periple-jalonne-de-satisfecit-dans-le-cadre-du-projet-pdl-145-dans-le-grand-equateur-elysee-bokumwana-enfin-de-retour-a-kinshasa/","category":"Activité et représentation"}
+    {
+        "source": "Actu30",
+        "date": "18 septembre 2026",
+        "title": "Christian Iyeni Engulu prend la tête du comité de Kinshasa",
+        "summary": "Le nouveau président provincial présente ses priorités pour les structures locales du parti dans la capitale.",
+        "image": "https://actu30.cd/app/uploads/2026/09/d01ecce2-207b-41c4-be73-b0736d007523.jpeg",
+        "url": "https://actu30.cd/2026/09/kinshasa-apres-sa-nomination-christian-iyeni-engulu-promet-de-renforcer-limplantation-du-puna-dans-la-capitale/"
+    },
+    {
+        "source": "Actu30",
+        "date": "30 juin 2026",
+        "title": "Le conclave désigne une nouvelle secrétaire générale",
+        "summary": "Réunis à Kinshasa du 27 au 30 juin, les délégués ont confié le secrétariat général à Joséphine Pacifique Lokumu.",
+        "image": "https://actu30.cd/app/uploads/2026/06/IMG-20260701-WA0008.jpg",
+        "url": "https://actu30.cd/2026/06/puna-la-famille-politique-delysee-bokumwana-designe-josephine-lukumu-comme-secretaire-generale/"
+    },
+    {
+        "source": "Actualité.cd",
+        "date": "30 juin 2026",
+        "title": "Les recommandations du conclave sur la Constitution",
+        "summary": "Le compte rendu présente les arguments avancés par le parti en faveur d’une réforme constitutionnelle.",
+        "image": "https://actualite.cd/sites/default/files/styles/1200_630/public/2026-06/IMG-20260630-WA0152.jpg?itok=U_-hZLSA",
+        "url": "https://actualite.cd/index.php/2026/06/30/kinshasa-le-puna-du-vice-ministre-du-budget-soutient-la-reforme-constitutionnelle-pour"
+    },
+    {
+        "source": "Actualité en Bref",
+        "date": "23 mai 2026",
+        "title": "La Ligue des jeunes s’exprime sur les critiques visant Élysé Bokumwana",
+        "summary": "Dans une déclaration publiée en mai, la Ligue des jeunes prend position et rappelle son soutien au vice-ministre du Budget.",
+        "image": "https://actualiteenbref.cd/wp-content/uploads/2026/05/IMG-20260523-WA0038.jpg",
+        "url": "https://actualiteenbref.cd/puna-la-ligue-des-jeunes-denonce-des-attaques-contre-elyse-bokumwana-maposo-et-affiche-son-soutien-au-vice-ministre-du-budget/"
+    },
+    {
+        "source": "DeskNews",
+        "date": "29 mars 2026",
+        "title": "Au Kwilu, les membres du PUNA se réunissent à Bandundu",
+        "summary": "DeskNews revient sur l’accueil réservé à Élysé Bokumwana Maposo lors de son déplacement dans le chef-lieu du Kwilu.",
+        "image": "https://desknews.cd/app/uploads/2026/03/IMG-20260329-WA0014.jpg",
+        "url": "https://desknews.cd/2026/03/29/kwilu-le-puna-demontre-sa-vitalite-lors-de-larrivee-de-son-president/"
+    },
+    {
+        "source": "Actualité en Bref",
+        "date": "16 mai 2022",
+        "title": "Archives du Kwilu · Une mission de la direction nationale",
+        "summary": "En mai 2022, une délégation du PUNA se rend dans la province pour y relancer les activités du parti.",
+        "image": "https://actualiteenbref.cd/wp-content/uploads/2022/05/IMG-20220515-WA0096.jpg",
+        "url": "https://actualiteenbref.cd/redynamisation-du-puna-une-equipe-en-mission-officielle/"
+    }
 ]
+
+
+def _illustrated_news():
+    return PartyNews.query.filter(PartyNews.is_published.is_(True), db.or_(
+        PartyNews.image_data.isnot(None), PartyNews.image_url.like("https://%")))
+
 
 @app.route("/")
 def public_home():
@@ -3599,10 +3635,10 @@ def public_home():
     defaults = [
         ("Jean Didier Bolikango", "Fondateur du PUNA",
          "PRÉSENTATION\nEnseignant, journaliste, écrivain et homme politique congolais, Jean Didier Bolikango appartient à la génération des pionniers de l’indépendance de la République démocratique du Congo.\n\nORIGINES ET FORMATION\nJean Bolikango est né à Léopoldville, aujourd’hui Kinshasa, le 4 février 1909. Les notices historiques le présentent comme un intellectuel formé dans l’environnement éducatif des missionnaires de Scheut. Les détails supplémentaires de sa formation initiale seront complétés après validation par les archives familiales ou institutionnelles.\n\nENSEIGNEMENT ET CULTURE\nIl a enseigné au Collège Saint-Joseph de Kinshasa de 1926 à 1958. Selon l’Agence Fides, il a contribué à la formation de plus de 1 300 élèves durant cette période. Il a également représenté l’enseignement catholique à l’Exposition universelle de Bruxelles en 1958 et a travaillé sur les langues bantu à l’Université de Gand.\n\nENGAGEMENT POLITIQUE ET INDÉPENDANCE\nEngagé dans la vie politique à la veille de l’indépendance, il a participé aux conférences de la Table ronde de Bruxelles. Il a dirigé le Parti de l’Unité Nationale (PUNA), dont il est reconnu comme le fondateur, et a pris part aux institutions de la jeune République. Il a notamment exercé des responsabilités ministérielles et vice-premières ministérielles dans les gouvernements de la Première République.\n\nHÉRITAGE AU SEIN DU PUNA\nLe PUNA porte l’héritage politique de Jean Didier Bolikango. Son parcours rappelle l’importance de l’éducation, de la participation politique et de l’unité nationale dans l’histoire du Congo. Le parti lui rend régulièrement hommage comme à son président fondateur.\n\nSOURCES DOCUMENTAIRES\nAgence Fides (24 février 2007) ; Actu30 (1er juillet 2025) ; Musée royal de l’Afrique centrale ; Historical Dictionary of the Democratic Republic of the Congo.",
-         "1909-02-04", "1982-02-17", "https://raw.githubusercontent.com/adressepuna/PUNA-DIGITAL/main/static/images/jean-didier-bolikango.jpg"),
+         "1909-02-04", "1982-02-17", "/static/images/jean-didier-bolikango.jpg"),
         ("Élysé Bokumwana Maposo", "Autorité morale du PUNA",
          "PRÉSENTATION\nÉlysé Bokumwana Maposo est un homme politique congolais originaire du territoire de Bongandanga, dans la province de la Mongala. Il est présenté par le PUNA comme son autorité morale.\n\nORIGINES ET FORMATION\nSelon la notice biographique publiée par le ministère du Budget, Élysé Bokumwana Maposo est né le 5 juin 1962 à Pimu, dans le secteur de Boso Djanoa, territoire de Bongandanga, province de la Mongala. Il est licencié en sciences économiques, option gestion financière, de l’Université Libre de Kinshasa.\n\nPARCOURS PROFESSIONNEL ET EXPERTISE\nIl a travaillé au ministère de la Santé publique, notamment comme conseiller financier. Son parcours de formation comprend des programmes en finances publiques, gestion de projets, suivi et évaluation, ainsi que des formations organisées avec l’appui de la Banque mondiale. Ces expériences sont rapportées dans sa notice institutionnelle publiée par le ministère du Budget.\n\nPARCOURS POLITIQUE ET RESPONSABILITÉS PUBLIQUES\nIl a été élu député national dans la circonscription de Bongandanga lors des législatures de 2011 et de 2018. Il a exercé des responsabilités au sein de la commission économique et financière de l’Assemblée nationale. Il a ensuite été nommé vice-ministre du Budget. Les notices institutionnelles consultées permettent de documenter ces étapes de son parcours.\n\nRESPONSABILITÉ AU SEIN DU PUNA\nÉlysé Bokumwana Maposo est présenté comme l’autorité morale du Parti de l’Unité Nationale. À l’occasion de la commémoration de l’indépendance, le 30 juin 2025, il a rendu hommage à Jean Didier Bolikango, fondateur du PUNA, et a appelé à la valorisation de son héritage historique.\n\nSOURCES DOCUMENTAIRES\nMinistère du Budget ; Assemblée nationale ; 7sur7.cd (30 juin 2025).",
-         "1962-06-05", "", "https://raw.githubusercontent.com/adressepuna/PUNA-DIGITAL/main/static/images/elysee-bokumwana-maposo.jpg"),
+         "1962-06-05", "", "/static/images/elysee-bokumwana-maposo.jpg"),
         ("Joséphine Pacifique Lokumu Esemoti", "Secrétaire générale du PUNA · Députée nationale de Basankusu",
          "PRÉSENTATION\nJoséphine Pacifique Lokumu Esemoti est une femme politique congolaise et députée nationale élue dans la circonscription de Basankusu, province de l’Équateur. Depuis la restructuration du Parti de l’Unité Nationale (PUNA) annoncée à l’issue du conclave de juin 2026, elle exerce les fonctions de Secrétaire générale du parti.\n\nPARCOURS PARLEMENTAIRE\nÉlue députée nationale pour Basankusu, dans la province de l’Équateur, elle siège à l’Assemblée nationale au cours de la législature 2024-2028. La fiche officielle de l’Assemblée nationale indique son mandat en cours et son appartenance à la commission permanente « Égalité de chances, famille et enfant ».\n\nRESPONSABILITÉS AU SEIN DE LA COMMISSION\nLa page officielle de la commission parlementaire la répertorie comme vice-présidente du bureau de la commission « Égalité de chances, famille et enfant ». Cette responsabilité porte sur les questions relatives à l’égalité des chances, à la famille et à la protection de l’enfant.\n\nRESPONSABILITÉ AU SEIN DU PUNA\nLe 30 juin 2026, à l’issue du conclave du PUNA tenu à Kinshasa, Joséphine Pacifique Lokumu Esemoti a été désignée Secrétaire générale du parti. À ce titre, elle participe à la coordination et au suivi de l’administration politique et organisationnelle du PUNA, sous l’autorité des organes dirigeants du parti.\n\nSOURCES DOCUMENTAIRES\nAssemblée nationale de la RDC – fiche de la députée Joséphine Pacifique Lokumu Esemoti.\nAssemblée nationale de la RDC – Commission permanente « Égalité de chances, famille et enfant ».\nActu30 – « PUNA : la famille politique d’Elysée Bokumwana désigne Josephine Lukumu comme secrétaire générale », 30 juin 2026.\nCENI – Liste définitive des élus à la députation nationale, province de l’Équateur, circonscription de Basankusu.",
          "", "", ""),
@@ -3638,7 +3674,7 @@ def public_home():
     additional_officials.sort(key=lambda item: (item.full_name or "").casefold())
     officials.extend(additional_officials)
     db.session.commit()
-    news=PartyNews.query.filter_by(is_published=True).order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
+    news=_illustrated_news().order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
@@ -3656,7 +3692,7 @@ def public_official_detail(official_id):
 
 @app.route("/actualites/<int:news_id>")
 def public_news_detail(news_id):
-    item=db.session.get(PartyNews,news_id) or abort(404)
+    item=_illustrated_news().filter_by(id=news_id).first_or_404()
     if not item.is_published:
         abort(404)
     canonical = url_for("public_news_detail",news_id=item.id,_external=True)
@@ -3689,7 +3725,7 @@ def public_events_archive():
 @app.route("/communication/<kind>/<int:item_id>")
 def public_share_poster(kind,item_id):
     if kind=="actualite":
-        item=db.session.get(PartyNews,item_id) or abort(404)
+        item=_illustrated_news().filter_by(id=item_id).first_or_404()
         if not item.is_published: abort(404)
         canonical=url_for("public_news_detail",news_id=item.id,_external=True)
         image=(url_for("news_image",news_id=item.id,_external=True) if item.image_data
@@ -4069,20 +4105,34 @@ def manage_member_cards():
     return render_template("member_cards_admin.html", doc=doc)
 
 
+def _card_period(value=None):
+    from datetime import timedelta
+    kin = timezone(timedelta(hours=1))
+    start = datetime.fromisoformat(value.replace("Z","+00:00")) if value else datetime.now(kin)
+    start = start.replace(tzinfo=start.tzinfo or timezone.utc).astimezone(kin).date()
+    try:
+        end = start.replace(year=start.year+1)
+    except ValueError:
+        end = start.replace(year=start.year+1,day=28)
+    return dict(issue_date=start.strftime("%d/%m/%Y"),valid_until=end.strftime("%d/%m/%Y"),
+                expired=datetime.now(kin).date()>end)
+
+
 @app.route("/membres/<reference>/carte/delivrer",methods=["POST"])
 @role_required("super_admin","secretariat","organisation")
 def issue_member_card(reference):
     member=MembershipApplication.query.filter_by(reference=reference,status="approved").first_or_404()
     if not _admin_scope_allows_member(member): abort(404)
+    db.session.query(MembershipApplication.id).filter_by(id=member.id).with_for_update().one()
     key="card_issued_"+str(member.id)
     setting=ApplicationSetting.query.filter_by(key=key).first()
-    issued=datetime.now(timezone.utc).isoformat()
-    if setting is None: db.session.add(ApplicationSetting(key=key,value=issued))
-    else: setting.value=issued
-    _audit("délivrance carte membre","adhésion",member.id,member.member_number or member.reference)
-    db.session.commit()
-    flash("La délivrance de la carte a été enregistrée dans le registre.","success")
-    return redirect(url_for("carte_membre",reference=reference))
+    if not setting or (request.form.get("renew")=="yes" and _card_period(setting.value)["expired"]):
+        issued=datetime.now(timezone.utc).isoformat()
+        if setting is None: db.session.add(ApplicationSetting(key=key,value=issued))
+        else: setting.value=issued
+        _audit("délivrance carte membre","adhésion",member.id,member.member_number or member.reference)
+        db.session.commit()
+    return redirect(url_for("carte_membre",reference=reference,imprimer=1))
 
 
 @app.route("/membres/<reference>/carte")
@@ -4096,20 +4146,11 @@ def carte_membre(reference):
     if member.photo_data and member.photo_mimetype in {"image/jpeg","image/png","image/webp"}:
         photo_uri="data:"+member.photo_mimetype+";base64,"+base64.b64encode(member.photo_data).decode("ascii")
     issued=ApplicationSetting.query.filter_by(key="card_issued_"+str(member.id)).first()
-    valid_until=None
-    if issued:
-        try:
-            issued_dt=datetime.fromisoformat(issued.value.replace("Z","+00:00"))
-            try: valid_dt=issued_dt.replace(year=issued_dt.year+1)
-            except ValueError: valid_dt=issued_dt.replace(year=issued_dt.year+1,day=28)
-            valid_until=valid_dt.strftime("%d/%m/%Y")
-        except (ValueError,TypeError):
-            valid_until=None
     office = PartyOfficial.query.filter_by(member_id=member.id,active=True).order_by(PartyOfficial.id.desc()).first()
     position = office.title if office else {"effectif":"Membre effectif", "fondateur":"Membre fondateur",
         "honneur":"Membre d’honneur", "sympathisant":"Membre sympathisant"}.get(member.category, "Membre")
     return render_template("member_card.html",member=member,photo_uri=photo_uri,
-        doc=_document_settings(), position=position,issued_at=issued.value if issued else None,valid_until=valid_until)
+        doc=_document_settings(), position=position,issued_at=issued.value if issued else None,**_card_period(issued.value if issued else None))
 
 
 
@@ -4140,7 +4181,9 @@ def verifier_carte_membre(token):
     member=MembershipApplication.query.filter_by(reference=payload.get("reference"),status="approved").first()
     if not member or not member.member_number or member.member_number != payload.get("number"):
         return render_template("card_verification.html",valid=False,member=None),404
-    return render_template("card_verification.html",valid=True,member=member)
+    issued=ApplicationSetting.query.filter_by(key="card_issued_"+str(member.id)).first()
+    return render_template("card_verification.html",valid=True,member=member,
+                           **(_card_period(issued.value) if issued else {}))
 
 
 @app.route("/suivi", methods=["GET","POST"])
@@ -4320,6 +4363,8 @@ def gestion_membres():
     commune_filter=request.args.get("residence_commune","").strip()
     status_filter=request.args.get("status","").strip().lower()
     query=_admin_scope_member_query()
+    if request.args.get("reference"):
+        query=query.filter_by(reference=request.args["reference"][:24])
     if status_filter in {"pending","approved","rejected"}:
         query=query.filter(MembershipApplication.status==status_filter)
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
@@ -4395,14 +4440,87 @@ def cotisation():
     return render_template("cotisation.html",malipo_enabled=_malipo_enabled())
 
 
+from threading import Lock
+from collections import deque
+
+_general_lock = Lock()
+_general_calls = deque()
+
+
+def _general_question(question):
+    """Only the explicitly submitted general question leaves the application."""
+    import time
+    key=os.getenv("OPENAI_API_KEY","").strip()
+    if not key:
+        return jsonify(error="Le service de questions générales n’est pas configuré. La recherche PUNA reste disponible."),503
+    if re.search(r"(?i)([\w.+-]+@[\w.-]+|PUNA-[\w-]+|\d{8,}|mot de passe\s*[:=])",question):
+        return jsonify(error="Retirez les identifiants et coordonnées ou choisissez la recherche PUNA."),400
+    now=time.monotonic()
+    remote=request.remote_addr or ""
+    with _general_lock:
+        while _general_calls and now-_general_calls[0][0]>3600:
+            _general_calls.popleft()
+        if len(_general_calls)>=90 or sum(1 for t,ip in _general_calls if ip==remote and now-t<60)>=6:
+            return jsonify(error="Limite temporaire des questions générales atteinte. La recherche PUNA reste disponible."),429
+        _general_calls.append((now,remote))
+    body={"model":os.getenv("OPENAI_MODEL") or "gpt-4.1-mini","store":False,
+          "instructions":"Réponds clairement dans la langue de la question. Tu ne représentes pas le parti. Tu ne peux ni consulter ni modifier les dossiers de PUNA. Pour une information officielle, oriente vers la recherche PUNA. Indique les incertitudes et ne fabrique pas de sources.",
+          "input":question,"max_output_tokens":600}
+    req=urllib.request.Request("https://api.openai.com/v1/responses",data=json.dumps(body).encode(),
+                               headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
+    try:
+        with urllib.request.urlopen(req,timeout=14) as reply:
+            data=json.load(reply)
+        result="\n".join(c["text"] for entry in data.get("output",[]) if entry.get("type")=="message"
+                        for c in entry.get("content",[]) if c.get("type")=="output_text")
+        if result.strip():
+            return jsonify(answer=result,sources=[],mode="general")
+    except (OSError,ValueError,KeyError,TypeError):
+        app.logger.warning("Assistant général indisponible")
+    return jsonify(error="Réponse IA indisponible pour le moment. Utilisez la recherche PUNA ou réessayez."),503
+
+
+def _public_guidance(question, norm):
+    terms=set(re.findall(r"[a-z0-9]{3,}",question))-set("bonjour bonsoir salut merci comment quelle quel quelles quels est les des une qui du dans vous pour sur mon voir avec parti puna sont ou trouver recherche cherche pouvez moi donne".split())
+    if terms & {"carte","cartes","badge","validite","delivrance"}:
+        return "La carte est valable un an à compter de la première demande d’impression. Une réimpression conserve les dates. Scannez le QR du verso pour contrôler la période de validité.",[{"title":"Suivre mon adhésion","url":"/suivi"}]
+    if terms & {"siege","adresse","contact","telephone"}:
+        values={s.key:s.value for s in ApplicationSetting.query.filter(ApplicationSetting.key.in_(["contact_address","contact_phone","contact_email","sg_address"]))}
+        return " · ".join(filter(None,[values.get("contact_address") or values.get("sg_address") or DOCUMENT_DEFAULTS["sg_address"],values.get("contact_phone"),values.get("contact_email")])),[{"title":"Contact","url":"/#contact"}]
+    if not terms:
+        return None
+    profiles=[]
+    for person in PartyOfficial.query.filter_by(active=True).with_entities(PartyOfficial.id,PartyOfficial.title,PartyOfficial.full_name):
+        score=len(terms & set(re.findall(r"[a-z0-9]+",norm(person.title+" "+person.full_name))))
+        if score:
+            profiles.append((score,person))
+    if profiles and (max(v for v,_ in profiles)>1 or terms & {"fondateur","secretaire","president","autorite"} or any(terms & set(norm(p.full_name).split()) for _,p in profiles)):
+        people=[p for score,p in profiles if score==max(v for v,_ in profiles)][:4]
+        return "\n".join(p.full_name+" — "+p.title for p in people),[{"title":p.full_name,"type":p.title,"url":url_for("public_official_detail",official_id=p.id)} for p in people]
+    if terms & {"video","videos","galerie","photo","photos","medias"} and _public_media_query().first():
+        return "Les photographies et vidéos publiées sont regroupées dans la galerie.",[{"title":"Galerie du PUNA","url":"/#medias"}]
+    if terms & {"agenda","evenement","evenements","activites","reunions"}:
+        return "Consultez les activités programmées et les archives du parti.",[{"title":"Agenda","url":"/#agenda"},{"title":"Archives","url":url_for("public_events_archive")}]
+    matches=[]
+    for article in PUNA_PRESS_ITEMS:
+        score=len(terms & set(re.findall(r"[a-z0-9]+",norm(article["title"]+" "+article["summary"]))))
+        if score or terms & {"presse","articles"}:
+            matches.append((score,article))
+    if matches and (max(v for v,_ in matches)>=2 or terms & {"presse","articles","conclave","kwilu","bandundu","engulu"}):
+        article=max(matches,key=lambda x:x[0])[1]
+        return article["source"]+" · "+article["date"]+"\n"+article["summary"],[{"title":article["title"],"url":"/#a-la-une"}]
+    return None
+
+
 @app.route("/api/assistant", methods=["POST"])
 @csrf.exempt
 def intelligent_assistant_api():
-    """Assistant PUNA gratuit : FAQ locale + recherche dans les contenus publics, sans API externe."""
+    """Recherche PUNA et mode général sur demande."""
     import time
     import unicodedata
 
     payload=request.get_json(silent=True) or {}
+    if not isinstance(payload,dict): return jsonify(error="Requête invalide."),400
     question=str(payload.get("message") or "").strip()[:1600]
     if len(question)<2:
         return jsonify({"error":"Écrivez une question plus précise."}),400
@@ -4414,17 +4532,24 @@ def intelligent_assistant_api():
         value=unicodedata.normalize("NFKD",str(value or "").casefold())
         return "".join(ch for ch in value if not unicodedata.combining(ch))
 
+    if payload.get("mode")=="general":
+        return _general_question(question)
+    if payload.get("mode")=="gestion":
+        return dashboard_search_api()
     q=norm(question)
+    match=_public_guidance(q,norm)
+    if match:
+        return jsonify(answer=match[0],sources=match[1],mode="public")
     words=[w for w in re.findall(r"[a-z0-9]{3,}",q)
            if w not in {"bonjour","comment","pourquoi","estce","avec","dans","pour","quoi","quel","quelle","quels","quelles","vous","nous","faire","etre","avoir","monde","parti","puna"}]
     answer=""
     sources=[]
 
-    if any(x in q for x in ("bonjour","bonsoir","salut","hello","mbote","merci")):
+    if q.strip(" !,.?") in ("bonjour","bonsoir","salut","hello","mbote","merci"):
         answer="Bonjour et bienvenue sur PUNA DIGITAL, la plateforme numérique du Parti de l’Unité Nationale. Je peux vous orienter sur l’adhésion, les cotisations, les actualités et les documents publics. Que souhaitez-vous savoir ?"
     elif any(x in q for x in ("qui es tu","qui etes vous","ton role","votre role","assistant")):
-        answer="Je suis l’assistant numérique gratuit de PUNA DIGITAL. Je fonctionne directement sur le site, sans appel à une API payante. Je peux expliquer les démarches et retrouver les informations publiées sur la plateforme. Pour une décision officielle ou une information non publiée, veuillez contacter le Secrétariat général."
-    elif any(x in q for x in ("adhesion","adherer","devenir membre","inscription","inscrire","membre")):
+        answer="Je suis l’assistant de PUNA DIGITAL. La recherche PUNA utilise les contenus du site. Le mode général transmet votre question à OpenAI. Je peux expliquer les démarches et retrouver les informations publiées sur la plateforme. Pour une décision officielle ou une information non publiée, veuillez contacter le Secrétariat général."
+    elif any(x in q for x in ("adhesion","adherer","devenir membre","inscription","inscrire")) or q=="membre":
         answer="Pour demander votre adhésion au Parti de l’Unité Nationale, ouvrez le formulaire, remplissez les informations demandées et envoyez votre demande. Conservez la référence communiquée pour le suivi. L’envoi du formulaire ne signifie pas que l’adhésion est déjà approuvée."
         sources.append({"title":"Formulaire de demande d’adhésion","type":"Démarche en ligne","url":"/adhesion","excerpt":"Remplir et envoyer une demande d’adhésion."})
     elif any(x in q for x in ("cotisation","cotiser","payer","paiement","contribution","frais")):
@@ -4462,7 +4587,7 @@ def intelligent_assistant_api():
             for term in terms:
                 like="%"+term.replace("%","\\%").replace("_","\\_")+"%"
                 news_filters.extend([PartyNews.title.ilike(like),PartyNews.summary.ilike(like),PartyNews.content.ilike(like)])
-            news=PartyNews.query.filter(PartyNews.is_published.is_(True),db.or_(*news_filters)).order_by(
+            news=_illustrated_news().filter(db.or_(*news_filters)).order_by(
                 PartyNews.published_at.desc().nullslast(),PartyNews.created_at.desc()).limit(4).all()
             for item in news:
                 sources.append({"title":item.title,"type":"Actualité officielle","url":"/actualites/"+str(item.id),
@@ -4487,6 +4612,10 @@ def intelligent_assistant_api():
     elif not answer:
         answer="Je n’ai pas trouvé de réponse vérifiable dans les informations publiques actuellement disponibles. Essayez avec un mot-clé plus précis ou consultez les rubriques Adhésion (/adhesion), Cotisation (/cotisation), Actualités (/actualites). Pour une décision ou une information officielle non publiée, contactez le Secrétariat général."
 
+    for src in sources:
+        src["url"]={"/actualites":"/#actualites","/documents":"/#documents","/responsables":"/#representants"}.get(src["url"],src["url"])
+    if not sources and "pas trouvé" in answer:
+        answer+=" Pour une question sans rapport avec le site, sélectionnez le mode général."
     return jsonify({"answer":answer,"sources":sources,"mode":"local_free","provider":"local_database"})
     
 @app.route("/api/gestion/recherche", methods=["POST"])
@@ -4494,20 +4623,25 @@ def intelligent_assistant_api():
 @admin_required
 def dashboard_search_api():
     payload=request.get_json(silent=True) or {}
-    query=str(payload.get("query") or "").strip()[:120]
-    mode=(payload.get("mode") or "quick").strip().lower()
+    if not isinstance(payload,dict): return jsonify(error="Requête invalide."),400
+    query=str(payload.get("query") or payload.get("message") or "").strip()[:120]
+    mode=str(payload.get("mode") or "quick").strip().lower()
     if len(query)<2:
         return jsonify({"results":[],"answer":"Saisissez au moins deux caractères."})
     like="%"+query.replace("%","\\%").replace("_","\\_")+"%"
     results=[]
-    def can_search(section):
-        role=session.get("admin_role","super_admin")
-        allowed={"super_admin":{"*"},"secretariat":{"structures","membres","responsables","activites","actualites","documents"},"organisation":{"structures","responsables","activites","membres"},"communication":{"actualites","documents","activites"},"finances":{"finances"},"lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}}
-        return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
+    can_search=_module_access
     def add(items,kind,url,title_fn,detail_fn,limit=8):
         for item in items[:limit]:
             results.append({"type":kind,"title":str(title_fn(item))[:180],"detail":str(detail_fn(item))[:220],"url":url(item) if callable(url) else url})
     q=query.casefold()
+    for key,label,endpoint in [("membres","Membres et adhésions","gestion_membres"),
+            ("structures","Structures","structures_module"),("responsables","Responsables","responsables_module"),
+            ("medias","Médias et galerie","manage_media"),("actualites","Actualités et publications","actualites_module"),
+            ("activites","Agenda et activités","activites_module"),("documents","Documents","documents_module"),
+            ("inventaire","Inventaire et patrimoine","manage_inventory"),("finances","Cotisations et reçus","manage_contributions")]:
+        if any(w in label.casefold() for w in q.split() if len(w)>2) and can_search(key):
+            results.append({"type":"Module","title":label,"url":url_for(endpoint),"detail":"Ouvrir la rubrique"})
     if can_search("membres"):
         fields=[MembershipApplication.first_name,MembershipApplication.last_name,MembershipApplication.post_nom,
             MembershipApplication.reference,MembershipApplication.member_number,MembershipApplication.email,
@@ -4515,24 +4649,25 @@ def dashboard_search_api():
             MembershipApplication.category,MembershipApplication.status,MembershipApplication.federation,
             MembershipApplication.current_commune,MembershipApplication.current_locality,
             MembershipApplication.origin_province,MembershipApplication.origin_territory]
-        rows=MembershipApplication.query.filter(db.or_(*[f.ilike(like) for f in fields])).order_by(MembershipApplication.created_at.desc()).limit(12).all()
-        add(rows,"Membre","/membres",lambda x:" ".join(z for z in [x.first_name,x.post_nom,x.last_name] if z),
+        terms=[word for word in query.split() if word.casefold() not in {"dossier","chercher","membre","carte","de","du","la","le","trouver","recherche","afficher","pour"}][:8]
+        rows=_admin_scope_member_query().filter(*[db.or_(*[f.icontains(term,autoescape=True) for f in fields]) for term in (terms or [query])]).order_by(MembershipApplication.created_at.desc()).limit(12).all()
+        add(rows,"Membre",lambda x:url_for("gestion_membres",reference=x.reference),lambda x:" ".join(z for z in [x.first_name,x.post_nom,x.last_name] if z),
             lambda x:f"{x.member_number or x.reference} · {x.status} · {x.province or x.city}")
         if any(k in q for k in ("carte","cartes","card","badge")):
-            issued=MembershipApplication.query.filter(MembershipApplication.status=="approved",
+            issued=_admin_scope_member_query().filter(MembershipApplication.status=="approved",
                 MembershipApplication.member_number.isnot(None)).order_by(MembershipApplication.created_at.desc()).limit(8).all()
-            for x in issued:
+            for x in ([m for m in rows if m.status=="approved"] if terms else issued):
                 results.append({"type":"Carte de membre","title":f"Carte de {x.first_name} {x.last_name}",
                     "detail":f"Numéro {x.member_number} · ouvrir la carte","url":f"/membres/{x.reference}/carte"})
     if can_search("structures"):
         rows=OrganizationalUnit.query.filter(OrganizationalUnit.active.is_(True),db.or_(
             OrganizationalUnit.name.ilike(like),OrganizationalUnit.level.ilike(like),OrganizationalUnit.province.ilike(like),
             OrganizationalUnit.location.ilike(like),OrganizationalUnit.description.ilike(like))).order_by(OrganizationalUnit.name.asc()).limit(10).all()
-        add(rows,"Structure","/structures",lambda x:x.name,lambda x:f"{x.level} · {x.province or x.location or 'Localisation non précisée'}")
+        add([x for x in rows if _admin_scope_allows_unit(x.id)],"Structure","/structures",lambda x:x.name,lambda x:f"{x.level} · {x.province or x.location or 'Localisation non précisée'}")
     if can_search("responsables"):
         rows=PartyOfficial.query.filter(PartyOfficial.active.is_(True),db.or_(
             PartyOfficial.full_name.ilike(like),PartyOfficial.title.ilike(like),PartyOfficial.biography.ilike(like))).limit(10).all()
-        add(rows,"Responsable","/responsables",lambda x:x.full_name,lambda x:x.title)
+        add([x for x in rows if _admin_scope_allows_unit(x.unit_id) or (x.member and _admin_scope_allows_member(x.member))],"Responsable","/responsables",lambda x:x.full_name,lambda x:x.title)
     if can_search("activites"):
         rows=PartyEvent.query.filter(db.or_(PartyEvent.title.ilike(like),PartyEvent.category.ilike(like),
             PartyEvent.description.ilike(like),PartyEvent.location.ilike(like),PartyEvent.status.ilike(like))).order_by(PartyEvent.starts_at.desc()).limit(10).all()
@@ -4541,16 +4676,18 @@ def dashboard_search_api():
         rows=PartyNews.query.filter(db.or_(PartyNews.title.ilike(like),PartyNews.summary.ilike(like),
             PartyNews.content.ilike(like),PartyNews.category.ilike(like))).order_by(PartyNews.created_at.desc()).limit(10).all()
         add(rows,"Actualité","/actualites",lambda x:x.title,lambda x:"Publiée" if x.is_published else "Brouillon")
+    if _admin_has_permission("publications.read") and can_search("actualites"):
         pubs=MemberPublication.query.filter(db.or_(MemberPublication.title.ilike(like),MemberPublication.content.ilike(like),
             MemberPublication.category.ilike(like))).order_by(MemberPublication.published_at.desc()).limit(6).all()
-        add(pubs,"Publication espace membre","/espace-membre",lambda x:x.title,lambda x:f"{x.category} · {'Publiée' if x.is_published else 'Brouillon'}")
+        add(pubs,"Publication espace membre","/publications-membres",lambda x:x.title,lambda x:f"{x.category} · {'Publiée' if x.is_published else 'Brouillon'}")
     if can_search("documents"):
         rows=PartyDocument.query.filter(db.or_(PartyDocument.title.ilike(like),PartyDocument.category.ilike(like),
             PartyDocument.description.ilike(like),PartyDocument.filename.ilike(like))).order_by(PartyDocument.uploaded_at.desc()).limit(10).all()
         add(rows,"Document","/documents",lambda x:x.title,lambda x:f"{x.category} · {x.filename}")
+    if can_search("medias"):
         media=PartyMedia.query.filter(PartyMedia.is_archived.is_(False),db.or_(PartyMedia.title.ilike(like),
             PartyMedia.description.ilike(like),PartyMedia.album.ilike(like),PartyMedia.filename.ilike(like))).order_by(PartyMedia.uploaded_at.desc()).limit(6).all()
-        add(media,"Média / Galerie","/medias",lambda x:x.title,lambda x:f"{x.album} · {x.media_type}")
+        add(media,"Média / Galerie","/gestion/medias",lambda x:x.title,lambda x:f"{x.album} · {x.media_type}")
     if can_search("finances"):
         rows=ContributionRequest.query.filter(db.or_(ContributionRequest.reference.ilike(like),
             ContributionRequest.member_reference.ilike(like),ContributionRequest.status.ilike(like),
@@ -4565,13 +4702,13 @@ def dashboard_search_api():
             GatewayTransaction.provider_charge_id.ilike(like))).order_by(GatewayTransaction.created_at.desc()).limit(6).all()
         add(rows,"Transaction de paiement","/finances/cotisations",lambda x:f"Transaction {x.provider}",
             lambda x:f"{x.network} · {x.status} · {x.currency}")
-    if can_search("administration") or session.get("admin_role")=="super_admin":
+    if can_search("inventaire"):
         rows=InventoryItem.query.filter(InventoryItem.is_archived.is_(False),db.or_(
             InventoryItem.asset_code.ilike(like),InventoryItem.name.ilike(like),InventoryItem.category.ilike(like),
             InventoryItem.location.ilike(like),InventoryItem.province.ilike(like),InventoryItem.custodian.ilike(like),
             InventoryItem.notes.ilike(like))).order_by(InventoryItem.name.asc()).limit(8).all()
-        add(rows,"Équipement / Inventaire","/inventaire",lambda x:x.name,lambda x:f"{x.asset_code} · {x.location} · Qté {x.quantity}")
-    if any(k in q for k in ("carte","cartes","badge","modèle carte","modele carte")) and can_search("membres"):
+        add(rows,"Équipement / Inventaire","/gestion/inventaire",lambda x:x.name,lambda x:f"{x.asset_code} · {x.location} · Qté {x.quantity}")
+    if any(k in q for k in ("carte","cartes","badge","modèle carte","modele carte")) and _admin_is_superuser():
         results.append({"type":"Configuration","title":"Paramètres des cartes de membre",
             "detail":"Cartes et reçus, signature et cachet du Secrétariat général","url":"/parametres/cartes"})
     unique=[]; seen=set()
@@ -4589,21 +4726,24 @@ def dashboard_search_api():
         answer=f"Recherche approfondie terminée pour « {query} » : {len(unique)} résultat(s) trouvé(s) dans les modules auxquels votre rôle donne accès ({summary}). Les résultats ci-dessous ouvrent directement les fiches ou rubriques correspondantes."
     else:
         answer=f"Aucun enregistrement correspondant à « {query} » n’a été trouvé dans les modules accessibles à votre compte. Essayez un nom, une référence, un numéro de membre, un titre, une province ou une catégorie."
+    if mode=="gestion":
+        return jsonify(answer=answer,sources=[dict(r,excerpt=r["detail"]) for r in results[:8]])
     return jsonify({"results":results,"answer":answer,"suggestions":[],"total":len(unique)})
 
 @app.route("/gestion")
 @admin_required
 def dashboard():
+    members=_admin_scope_member_query()
     stats=[
-      {"label":"Candidatures reçues","value":str(MembershipApplication.query.count()),"note":"Demandes enregistrées"},
-      {"label":"Adhésions validées","value":str(MembershipApplication.query.filter_by(status="approved").count()),"note":"Adhésions validées"},
-      {"label":"Dossiers en attente","value":str(MembershipApplication.query.filter_by(status="pending").count()),"note":"À examiner par le secrétariat"},
-      {"label":"Demandes rejetées","value":str(MembershipApplication.query.filter_by(status="rejected").count()),"note":"Décisions enregistrées"},
+      {"label":"Candidatures reçues","value":str(members.count()),"note":"Demandes enregistrées"},
+      {"label":"Adhésions validées","value":str(members.filter_by(status="approved").count()),"note":"Adhésions validées"},
+      {"label":"Dossiers en attente","value":str(members.filter_by(status="pending").count()),"note":"À examiner par le secrétariat"},
+      {"label":"Demandes rejetées","value":str(members.filter_by(status="rejected").count()),"note":"Décisions enregistrées"},
       {"label":"Cotisations à vérifier","value":str(ContributionRequest.query.filter_by(status="pending").count()),"note":"Paiements en attente de confirmation"},
       {"label":"Structures enregistrées","value":str(OrganizationalUnit.query.count()),"note":"Unités de l’organisation"},
       {"label":"Responsables","value":str(PartyOfficial.query.filter_by(active=True).count()),"note":"Mandats actifs enregistrés"},
       {"label":"Activités planifiées","value":str(PartyEvent.query.count()),"note":"Réunions et événements"},
-      {"label":"Actualités publiées","value":str(PartyNews.query.filter_by(is_published=True).count()),"note":"Communications visibles"},
+      {"label":"Actualités publiées","value":str(_illustrated_news().count()),"note":"Communications visibles"},
       {"label":"Documents institutionnels","value":str(PartyDocument.query.count()),"note":"Fichiers du référentiel"}]
     modules=[("account-tree","Structures","Organisation nationale et territoriale","structures"),("users","Membres","Dossiers, statuts et cartes de membre","membres"),("landmark","Responsables","Fonctions, mandats et représentation","responsables"),("calendar-days","Activités","Réunions, événements et calendrier","activites"),("newspaper","Actualités","Communiqués et publications","actualites"),("folder-open","Documents","Statuts, règlements et archives","documents"),("wallet","Finances","Recettes, dépenses et cotisations","finances"),("shield-check","Administration","Comptes, rôles et journal d’audit","administration")]
     month_labels=[]; month_counts=[]
@@ -4613,7 +4753,7 @@ def dashboard():
         while month<=0: year-=1; month+=12
         while month>12: year+=1; month-=12
         month_labels.append(f"{month:02d}/{year}")
-        month_counts.append(MembershipApplication.query.filter(db.extract("year",MembershipApplication.created_at)==year,db.extract("month",MembershipApplication.created_at)==month).count())
+        month_counts.append(members.filter(db.extract("year",MembershipApplication.created_at)==year,db.extract("month",MembershipApplication.created_at)==month).count())
     upcoming_events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(5).all()
     recent_news=PartyNews.query.order_by(PartyNews.created_at.desc()).limit(5).all()
     finance_summary={}
@@ -4626,6 +4766,7 @@ def dashboard():
         "Demandes rejetées":"membres","Cotisations à vérifier":"finances","Structures enregistrées":"structures",
         "Responsables":"responsables","Activités planifiées":"activites","Actualités publiées":"actualites",
         "Documents institutionnels":"documents"}
+    members=_admin_scope_member_query()
     stats=[item for item in stats if _module_access(stat_sections.get(item["label"],""))]
     modules=[item for item in modules if _module_access(item[3])]
     can_view_members=_module_access("membres")
@@ -4641,9 +4782,9 @@ def dashboard():
     membership_status_counts=[]
     if can_view_members:
         membership_status_counts=[
-            MembershipApplication.query.filter_by(status="approved").count(),
-            MembershipApplication.query.filter_by(status="pending").count(),
-            MembershipApplication.query.filter_by(status="rejected").count()]
+            members.filter_by(status="approved").count(),
+            members.filter_by(status="pending").count(),
+            members.filter_by(status="rejected").count()]
     finance_chart={"labels":["CDF","USD"],"income":[],"expense":[]}
     if _module_access("finances"):
         for currency in ("CDF","USD"):
@@ -4654,7 +4795,7 @@ def dashboard():
     for label in preferred_labels:
         item=next((row for row in stats if row["label"]==label),None)
         if item: dashboard_kpis.append(item)
-    return render_template("dashboard.html",stats=stats,modules=modules,month_labels=month_labels,
+    return render_template("dashboard.html",now_label=datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=1))).strftime("%d/%m/%Y"),stats=stats,modules=modules,month_labels=month_labels,
         month_counts=month_counts,upcoming_events=upcoming_events,recent_news=recent_news,
         finance_summary=finance_summary,can_view_members=can_view_members,
         can_view_structures=can_view_structures,can_view_activities=can_view_activities,
@@ -5479,7 +5620,9 @@ def actualites_module():
             except Exception:
                 flash("Image refusée : JPG, PNG ou WEBP valide de 5 Mo maximum.","error")
                 return redirect(url_for("actualites_module"))
-        if not title or not summary or not content: flash("Titre, résumé et contenu sont obligatoires.","error")
+        if not image_data:
+            flash("Choisissez une photo de couverture pour cette actualité.","error")
+        elif not title or not summary or not content: flash("Titre, résumé et contenu sont obligatoires.","error")
         else:
             publish=request.form.get("is_published")=="yes"
             item=PartyNews(title=title,summary=summary[:500],content=content,category=request.form.get("category","Actualité")[:60],
@@ -5515,7 +5658,7 @@ def documents_module():
 
 @app.route("/actualites/<int:news_id>/image")
 def news_image(news_id):
-    item=db.session.get(PartyNews,news_id) or abort(404)
+    item=_illustrated_news().filter_by(id=news_id).first_or_404()
     if not item.is_published or not item.image_data or item.image_mimetype not in {"image/jpeg","image/png","image/webp"}:
         abort(404)
     from flask import Response
@@ -6033,7 +6176,10 @@ def edit_module_record(entity,item_id):
                 return redirect(url_for("actualites_module"))
             item.image_data=data; item.image_mimetype=mimetype; item.image_url=None
         elif not item.image_data:
-            item.image_url=form.get("image_url","").strip()[:500]
+            if not (item.image_url or "").startswith("https://"):
+                db.session.rollback()
+                flash("Ajoutez une image avant d’enregistrer cette actualité.","error")
+                return redirect(url_for("actualites_module"))
         item.is_published=publish; item.published_at=(item.published_at or datetime.now(timezone.utc)) if publish else None
     elif entity=="documents":
         title=form.get("title","").strip(); category=form.get("category","").strip()
