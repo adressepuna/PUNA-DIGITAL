@@ -3193,7 +3193,7 @@ def store_cart_change():
     if action=="add":
         flash("Article ajouté au panier.","success")
         return redirect(url_for("public_tariffs")+"#articles")
-    return redirect(url_for("store_cart_view"))
+    return redirect(url_for("store_checkout" if action=="buy" else "store_cart_view"))
 
 
 @app.get("/panier")
@@ -3202,7 +3202,9 @@ def store_cart_view():
     if removed:
         session["store_cart"]={str(line["id"]):line["qty"] for line in lines}
         flash("Les articles indisponibles ont été retirés du panier.","warning")
-    return render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode())
+    response=app.make_response(render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode()))
+    response.headers["Cache-Control"]="no-store, private"
+    return response
 
 
 @app.route("/commande/checkout",methods=["GET","POST"])
@@ -3213,8 +3215,10 @@ def store_checkout():
         and 0<totals["USD"]<=1000000)
     if request.method=="GET":
         session["store_checkout_key"]=secrets.token_urlsafe(32)
-        return render_template("store_checkout.html",lines=lines,totals=totals,store_mode=mode,
-            supported=supported and not removed,quote=_store_quote(lines),checkout_key=session["store_checkout_key"])
+        response=app.make_response(render_template("store_checkout.html",lines=lines,totals=totals,store_mode=mode,
+            supported=supported and not removed,quote=_store_quote(lines),checkout_key=session["store_checkout_key"]))
+        response.headers["Cache-Control"]="no-store, private"
+        return response
     key=request.form.get("checkout_key","")
     if not key or key!=session.get("store_checkout_key"): abort(409)
     existing=StoreOrder.query.filter_by(checkout_key=key).first()
