@@ -123,3 +123,33 @@ Une exécution GitHub Actions a réussi sur le commit `0b7f821a629f9bc73bceb31b9
 - Module de galerie photos/vidéos avec albums et lecteur intégré.
 - Module d'inventaire/intendance et espaces métiers dédiés.
 - Tests de migration sur une copie PostgreSQL représentative et revue visuelle sur téléphone et ordinateur.
+
+
+## 8. Galerie médias et Intendance
+
+### Galerie photos et vidéos
+- Nouveau registre `PartyMedia` : titre, description, album, type de média, fichier, miniature, statut public/brouillon et archivage.
+- Téléversement direct de photos JPG/PNG/WEBP (10 Mo maximum) et vidéos MP4/WEBM (50 Mo maximum).
+- Les photos sont optimisées et disposent d'une miniature générée automatiquement ; une couverture facultative est proposée pour les vidéos.
+- Les nouveaux médias restent en brouillon. La publication et l'archivage sont des actions distinctes.
+- Les médias non publiés ou archivés ne sont pas accessibles par les routes publiques.
+- Le site public affiche une galerie responsive de miniatures ; un clic ouvre l'image ou le lecteur vidéo du navigateur.
+- Les permissions médias sont ajoutées de manière additive aux rôles Communication (gestion) et Secrétariat (consultation).
+
+### Patrimoine et inventaire
+- Nouveau registre `InventoryItem` : numéro d'inventaire, désignation, catégorie, quantité, état, localisation, province, responsable de garde, date d'acquisition et observations.
+- Historique `InventoryMovement` : affectation, transfert, réparation, retour, contrôle d'inventaire et sortie du service.
+- Les changements de localisation et de quantité sont consignés. Les sorties ne peuvent pas dépasser la quantité inventoriée.
+- Archivage non destructif : le bien et son historique restent conservés.
+- Le rôle Intendance reçoit les permissions du module Inventaire uniquement. Le module ne contient aucun champ de trésorerie, de recette, de dépense ou de paiement.
+- Le verrou d'accès financier du compte Intendance demeure appliqué indépendamment des permissions individuelles et des autres rôles.
+
+### Validation automatisée
+Sur le commit `d1fe3eb2c6d42c96866953c1272e0c5b6de16b89`, GitHub Actions confirme **48 tests réussis**.
+
+## 9. Travaux restant à réaliser avant mise en production
+
+- Ajouter les périmètres géographiques et organisationnels (national, province, fédération, structure) et appliquer les filtres à chaque consultation et modification de fiche.
+- Créer les espaces métier plus complets pour la Présidence nationale et le Secrétariat permanent, au-delà des rôles et permissions déjà initialisés.
+- Effectuer une revue de sécurité et des essais de migration sur une copie représentative de PostgreSQL.
+- Réaliser une revue visuelle sur téléphone et ordinateur, puis fusionner et vérifier le déploiement Railway seulement après validation.
