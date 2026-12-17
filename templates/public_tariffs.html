@@ -1,0 +1,19 @@
+{% extends "base_public.html" %}
+{% block title %}Tarifs publics et catalogue · PUNA DIGITAL{% endblock %}
+{% block meta_description %}Grille des tarifs des cartes, cotisations et articles publiés par le PUNA.{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='public-tariffs.css') }}">
+<div class="tariff-page">
+<header class="tariff-hero"><div><small>INFORMATIONS FINANCIÈRES</small><h1>Tarifs publics</h1><p>Grille tarifaire des cartes de membre, des cotisations et des articles disponibles.</p></div><img src="{{ url_for('brand_logo',key='primary') }}" alt="Emblème officiel"></header>
+{% for prefix,heading,detail in [('card','Cartes de membre','Frais distincts des cotisations'),('dues','Cotisations mensuelles','Montants selon la catégorie de membre')] %}
+<section class="tariff-section"><div class="tariff-section-title"><div><h2>{{ heading }}</h2><p>{{ detail }}</p></div><span>USD · CDF</span></div>
+<div class="tariff-grid">{% for key,label in [('simple','Membre simple'),('vip','Membre VIP'),('honorary','Membre d’honneur')] %}
+<article class="tariff-card tariff-{{ key }}"><span class="tariff-mark" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span><h3>{{ label }}</h3><div class="tariff-price">{{ tariffs[prefix ~ '_' ~ key ~ '_amount'] }} <small>{{ 'FC' if tariffs[prefix ~ '_' ~ key ~ '_currency']=='CDF' else 'USD' }}</small></div><p>{{ 'Prix de la carte' if prefix=='card' else 'Par mois' }}</p></article>
+{% endfor %}</div></section>{% endfor %}
+<section class="tariff-section"><div class="tariff-section-title"><div><h2>Catalogue des articles</h2><p>Articles et accessoires publiés par l’administration.</p></div></div>
+<div class="tariff-grid">{% for item in items %}
+<article class="tariff-card tariff-product"><span class="tariff-category">{{ item.category }}</span><h3>{{ item.name }}</h3>{% if item.description %}<p>{{ item.description }}</p>{% endif %}<div class="tariff-price">{{ '{:,.2f}'.format(item.amount).replace(',',' ').replace('.00','') }} <small>{{ 'FC' if item.currency=='CDF' else 'USD' }}</small></div><span class="tariff-stock">{{ 'Disponible' if item.available else 'Indisponible' }}</span></article>
+{% else %}<p class="tariff-empty">Aucun article supplémentaire publié pour le moment.</p>{% endfor %}</div></section>
+<aside class="tariff-notice"><strong>Information sur les paiements</strong><p>Les tarifs affichés sont informatifs. Les achats d’articles et les frais de carte en ligne ne sont pas encore disponibles. Toute transaction doit être confirmée par le service financier ou le prestataire habilité.</p></aside>
+</div>
+{% endblock %}
