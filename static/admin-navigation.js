@@ -83,5 +83,48 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   window.addEventListener("pageshow", () => close());
   if (window.innerWidth <= 760) moveToLayer();
+
+  // Navigation horizontale sur ordinateur : ouverture au survol, fermeture en quittant le menu.
+  const desktopNavigation = document.querySelector(".admin-top-navigation");
+  if (desktopNavigation) {
+    const desktopQuery = window.matchMedia("(min-width: 761px) and (hover: hover)");
+    const desktopMenus = [...desktopNavigation.querySelectorAll(".admin-top-menu")];
+    const closeDesktopMenus = except => desktopMenus.forEach(menu => {
+      if (menu !== except) menu.removeAttribute("open");
+    });
+    const enableDesktopHover = () => {
+      if (!desktopQuery.matches) {
+        desktopMenus.forEach(menu => menu.removeAttribute("open"));
+        return;
+      }
+      desktopMenus.forEach(menu => {
+        if (menu.dataset.hoverReady === "1") return;
+        menu.dataset.hoverReady = "1";
+        menu.addEventListener("pointerenter", () => {
+          closeDesktopMenus(menu);
+          menu.setAttribute("open", "");
+        });
+        menu.addEventListener("pointerleave", () => menu.removeAttribute("open"));
+        menu.addEventListener("focusin", () => {
+          closeDesktopMenus(menu);
+          menu.setAttribute("open", "");
+        });
+        menu.addEventListener("focusout", event => {
+          if (!menu.contains(event.relatedTarget)) menu.removeAttribute("open");
+        });
+        const summary = menu.querySelector(":scope > summary");
+        summary?.addEventListener("click", event => {
+          if (desktopQuery.matches) {
+            event.preventDefault();
+            closeDesktopMenus(menu);
+            menu.setAttribute("open", "");
+          }
+        });
+      });
+    };
+    enableDesktopHover();
+    desktopQuery.addEventListener?.("change", enableDesktopHover);
+    desktopNavigation.addEventListener("pointerleave", () => closeDesktopMenus(null));
+  }
   document.querySelectorAll("[data-page-history]").forEach(control => control.addEventListener("click", () => { const direction=control.dataset.pageHistory; if(direction==="back"){ if(window.history.length>1) window.history.back(); else window.location.assign("/gestion"); } else if(direction==="forward" && window.history.length>1) window.history.forward(); }));
 });
