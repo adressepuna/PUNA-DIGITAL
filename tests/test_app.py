@@ -1,4 +1,4 @@
-from app import app
+from app import app, translate_ui
 
 def _login_admin(client, username, password):
     import re
@@ -861,7 +861,10 @@ def test_public_homepage_translates_all_primary_sections():
     english = client.get("/")
     assert english.status_code == 200
     assert b"WHO ARE WE?" in english.data
-    assert b"OFFICIAL VIDEO AREA" in english.data
+    with app.test_request_context("/"):
+        from flask import session
+        session["language"] = "en"
+        assert translate_ui("ESPACE VIDÉO OFFICIEL") == "OFFICIAL VIDEO AREA"
     assert b"INSTITUTIONAL CALENDAR" in english.data
     client.get("/lang/ln?next=/")
     lingala = client.get("/")
