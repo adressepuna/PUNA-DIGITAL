@@ -1,0 +1,28 @@
+{% extends "base_public.html" %}
+{% block title %}{{ item.title }} | PUNA DIGITAL{% endblock %}
+{% block meta_description %}{{ item.summary }}{% endblock %}
+{% block canonical_url %}{{ canonical_url }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ item.title }}{% endblock %}
+{% block og_description %}{{ item.summary }}{% endblock %}
+{% block og_url %}{{ canonical_url }}{% endblock %}
+{% block og_image %}{% if item.image_data %}{{ url_for('news_image',news_id=item.id,_external=True) }}{% elif item.image_url %}{{ item.image_url }}{% else %}{{ url_for('brand_logo',key='primary',_external=True) }}{% endif %}{% endblock %}
+{% block twitter_title %}{{ item.title }}{% endblock %}
+{% block twitter_description %}{{ item.summary }}{% endblock %}
+{% block twitter_image %}{% if item.image_data %}{{ url_for('news_image',news_id=item.id,_external=True) }}{% elif item.image_url %}{{ item.image_url }}{% else %}{{ url_for('brand_logo',key='primary',_external=True) }}{% endif %}{% endblock %}
+{% block content %}
+<article class="public-section" style="max-width:900px;margin:50px auto 70px;padding:24px">
+ <a class="text-link" href="/#actualites">← Retour aux actualités</a>
+ <div class="section-kicker" style="margin-top:28px">{{ item.category }} · {{ item.published_at.strftime('%d/%m/%Y') if item.published_at else item.created_at.strftime('%d/%m/%Y') }}</div>
+ <h1 style="font-size:clamp(30px,5vw,48px);line-height:1.15;color:#142544;margin:12px 0 18px">{{ item.title }}</h1>
+ {% if item.image_data %}<img src="{{ url_for('news_image',news_id=item.id) }}" alt="{{ item.title }}" style="width:100%;max-height:480px;object-fit:cover;border-radius:18px;margin-bottom:24px">{% elif item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:100%;max-height:480px;object-fit:cover;border-radius:18px;margin-bottom:24px">{% endif %}
+ <p style="font-size:19px;color:#53647b;line-height:1.7;font-weight:600">{{ item.summary }}</p>
+ <div style="font-size:16px;line-height:1.9;color:#334155;white-space:pre-line">{{ item.content }}</div>
+ <div class="share-actions" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:30px">
+  <a class="btn-gold" target="_blank" rel="noopener" href="https://wa.me/?text={{ (item.title ~ ' — ' ~ canonical_url)|urlencode }}">Partager sur WhatsApp ↗</a>
+  <a class="text-link" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ canonical_url|urlencode }}">Facebook ↗</a>
+  <a class="text-link" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url|urlencode }}">LinkedIn ↗</a>
+  <button type="button" class="text-link" onclick="navigator.clipboard.writeText('{{ canonical_url }}').then(()=>this.textContent='Lien copié')">Copier le lien</button>
+ </div>
+</article>
+{% endblock %}
