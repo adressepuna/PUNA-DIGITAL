@@ -1456,6 +1456,14 @@ def _admin_permission_codes(user_id):
         .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
         .filter(AdminUserRole.user_id==user_id,AdminRole.active.is_(True)).all())
     codes={row[0] for row in assigned}
+    # Compatibilité des comptes créés par d'anciens flux ou scripts : le rôle principal reste une source d'accès tant qu'aucun rôle multiple n'a été attribué.
+    if not AdminUserRole.query.filter_by(user_id=user_id).first():
+        account=db.session.get(AdminUser,user_id)
+        primary_role=AdminRole.query.filter_by(slug=account.role,active=True).first() if account else None
+        if primary_role:
+            codes.update(row[0] for row in db.session.query(AdminPermission.code)
+                .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+                .filter(AdminRolePermission.role_id==primary_role.id).all())
     overrides=(db.session.query(AdminPermission.code,AdminUserPermission.allowed)
         .join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id)
         .filter(AdminUserPermission.user_id==user_id).all())
