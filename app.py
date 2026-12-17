@@ -3464,7 +3464,8 @@ def public_home():
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
     public_media_items=_public_media_query().limit(18).all()
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items)
+    public_gallery_officials=[item for item in officials if item.portrait_data or item.portrait_url]
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items,public_gallery_officials=public_gallery_officials)
 
 
 @app.route("/representants/fiche/<int:official_id>")
@@ -4497,58 +4498,75 @@ def manage_media():
         title=request.form.get("title","").strip()[:180]
         description=request.form.get("description","").strip()[:800]
         album=request.form.get("album","").strip()[:120] or "Galerie officielle"
-        upload=request.files.get("file")
-        if not title or not upload or not upload.filename:
-            flash("Donnez un titre et sélectionnez une photo ou une vidéo.","error")
+        uploads=[f for f in request.files.getlist("files") if f and f.filename]
+        if not uploads:
+            legacy=request.files.get("file")
+            if legacy and legacy.filename:
+                uploads=[legacy]
+        if not uploads:
+            flash("Sélectionnez au moins une photo ou une vidéo.","error")
             return redirect(url_for("manage_media"))
-        mimetype=(upload.mimetype or "").lower()
-        filename=os.path.basename(upload.filename.replace("\\","/"))[:255]
-        extension=os.path.splitext(filename)[1].lower()
-        if mimetype not in {"image/jpeg","image/png","image/webp","video/mp4","video/webm"}:
-            mimetype={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".mp4":"video/mp4",".webm":"video/webm"}.get(extension,mimetype)
+        if len(uploads)>30:
+            flash("Vous pouvez importer au maximum 30 fichiers à la fois.","error")
+            return redirect(url_for("manage_media"))
+        created=0
         try:
-            if mimetype in {"image/jpeg","image/png","image/webp"}:
-                raw=upload.read(10*1024*1024+1)
-                if not raw or len(raw)>10*1024*1024:
-                    raise ValueError("Une photo ne peut pas dépasser 10 Mo.")
-                image=Image.open(BytesIO(raw))
-                if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>30_000_000:
-                    raise ValueError("La photo est invalide ou ses dimensions sont trop importantes.")
-                image=ImageOps.exif_transpose(image).convert("RGB")
-                image.thumbnail((2400,2400),Image.Resampling.LANCZOS)
-                optimized=BytesIO()
-                image.save(optimized,format="JPEG",quality=88,optimize=True)
-                file_data=optimized.getvalue()
-                thumbnail=_media_thumbnail_bytes_from_image(image)
-                mimetype="image/jpeg"
-                media_type="image"
-            elif mimetype in {"video/mp4","video/webm"}:
-                file_data=upload.read(50*1024*1024+1)
-                if not file_data or len(file_data)>50*1024*1024:
-                    raise ValueError("Une vidéo ne peut pas dépasser 50 Mo.")
-                if mimetype=="video/mp4" and b"ftyp" not in file_data[:32]:
-                    raise ValueError("Le fichier ne semble pas être une vidéo MP4 valide.")
-                if mimetype=="video/webm" and not file_data.startswith(b"\x1aE\xdf\xa3"):
-                    raise ValueError("Le fichier ne semble pas être une vidéo WEBM valide.")
-                thumbnail=_media_thumbnail_bytes(request.files.get("thumbnail"))
-                media_type="video"
-            else:
-                raise ValueError("Formats acceptés : JPG, PNG, WEBP, MP4 et WEBM.")
+            for upload in uploads:
+                filename=os.path.basename(upload.filename.replace("\\","/"))[:255]
+                extension=os.path.splitext(filename)[1].lower()
+                mimetype=(upload.mimetype or "").lower()
+                if mimetype not in {"image/jpeg","image/png","image/webp","video/mp4","video/webm"}:
+                    mimetype={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".mp4":"video/mp4",".webm":"video/webm"}.get(extension,mimetype)
+                item_title=(title if len(uploads)==1 and title else os.path.splitext(filename)[0])[:180]
+                if not item_title:
+                    item_title="Photo de la galerie"
+                if mimetype in {"image/jpeg","image/png","image/webp"}:
+                    raw=upload.read(10*1024*1024+1)
+                    if not raw or len(raw)>10*1024*1024:
+                        raise ValueError(f"{filename} : une photo ne peut pas dépasser 10 Mo.")
+                    image=Image.open(BytesIO(raw))
+                    if image.format not in {"JPEG","PNG","WEBP"} or image.width*image.height>30_000_000:
+                        raise ValueError(f"{filename} : photo invalide ou dimensions trop importantes.")
+                    image=ImageOps.exif_transpose(image).convert("RGB")
+                    image.thumbnail((2400,2400),Image.Resampling.LANCZOS)
+                    optimized=BytesIO()
+                    image.save(optimized,format="JPEG",quality=88,optimize=True)
+                    file_data=optimized.getvalue()
+                    thumbnail=_media_thumbnail_bytes_from_image(image)
+                    mimetype="image/jpeg"
+                    media_type="image"
+                elif mimetype in {"video/mp4","video/webm"}:
+                    if len(uploads)>1:
+                        raise ValueError("Pour un envoi multiple, sélectionnez uniquement des photos. Les vidéos s’ajoutent une par une.")
+                    file_data=upload.read(50*1024*1024+1)
+                    if not file_data or len(file_data)>50*1024*1024:
+                        raise ValueError("Une vidéo ne peut pas dépasser 50 Mo.")
+                    if mimetype=="video/mp4" and b"ftyp" not in file_data[:32]:
+                        raise ValueError("Le fichier ne semble pas être une vidéo MP4 valide.")
+                    if mimetype=="video/webm" and not file_data.startswith(b"\x1aE\xdf\xa3"):
+                        raise ValueError("Le fichier ne semble pas être une vidéo WEBM valide.")
+                    thumbnail=_media_thumbnail_bytes(request.files.get("thumbnail"))
+                    media_type="video"
+                else:
+                    raise ValueError(f"{filename} : format non accepté. Utilisez JPG, PNG, WEBP, MP4 ou WEBM.")
+                item=PartyMedia(title=item_title,description=description,album=album,media_type=media_type,
+                    filename=filename,mimetype=mimetype,file_data=file_data,thumbnail_data=thumbnail,
+                    thumbnail_mimetype="image/jpeg" if thumbnail else None,is_public=False,is_archived=False,
+                    uploaded_by=session.get("admin_username","administrateur"))
+                db.session.add(item)
+                db.session.flush()
+                _audit("ajout média","galerie",item.id,f"{media_type} · {item_title}")
+                created+=1
+            db.session.commit()
         except (ValueError,OSError) as exc:
-            flash(str(exc) or "Le fichier média est invalide.","error")
+            db.session.rollback()
+            flash(str(exc) or "Un des fichiers médias est invalide. Aucun fichier n’a été ajouté.","error")
             return redirect(url_for("manage_media"))
-        item=PartyMedia(title=title,description=description,album=album,media_type=media_type,
-            filename=filename,mimetype=mimetype,file_data=file_data,thumbnail_data=thumbnail,
-            thumbnail_mimetype="image/jpeg" if thumbnail else None,is_public=False,is_archived=False,
-            uploaded_by=session.get("admin_username","administrateur"))
-        db.session.add(item); db.session.flush()
-        _audit("ajout média","galerie",item.id,f"{media_type} · {title}")
-        db.session.commit()
-        flash("Média ajouté à la galerie en mode brouillon. Publiez-le après vérification.","success")
+        flash(f"{created} média(s) ajouté(s) à la galerie en brouillon. Publiez-les après vérification.","success")
         return redirect(url_for("manage_media"))
     items=PartyMedia.query.filter_by(is_archived=False).order_by(PartyMedia.uploaded_at.desc()).all()
     return render_template("module.html",module="media",title="Galerie photos & vidéos",
-        description="Ajoutez des photos et vidéos, organisez-les par album et publiez uniquement les médias vérifiés.",
+        description="Ajoutez plusieurs photos en une seule opération, organisez-les par album et publiez uniquement les médias vérifiés.",
         media_items=items)
 
 
@@ -5523,6 +5541,25 @@ def edit_module_record(entity,item_id):
         item.full_name=name; item.title=title; item.unit_id=unit_id; item.member_id=member.id if member else None
         portrait=request.files.get("portrait")
         if portrait and portrait.filename:
+            # Conserver l’ancien portrait dans la galerie avant son remplacement.
+            if item.portrait_data:
+                try:
+                    previous_image=Image.open(BytesIO(item.portrait_data))
+                    previous_image=ImageOps.exif_transpose(previous_image).convert("RGB")
+                    previous_thumb=_media_thumbnail_bytes_from_image(previous_image)
+                    previous_media=PartyMedia(
+                        title=("Ancien portrait — "+item.full_name)[:180],
+                        description="Portrait précédent conservé automatiquement lors de la mise à jour du profil du responsable.",
+                        album="Archives des responsables",media_type="image",
+                        filename=("ancien-portrait-"+str(item.id)+".jpg")[:255],
+                        mimetype="image/jpeg",file_data=item.portrait_data,
+                        thumbnail_data=previous_thumb,thumbnail_mimetype="image/jpeg",
+                        is_public=True,is_archived=False,
+                        uploaded_by=session.get("admin_username","administrateur"),
+                        published_at=datetime.now(timezone.utc))
+                    db.session.add(previous_media)
+                except (ValueError,OSError):
+                    pass
             portrait_bytes=portrait.read(2*1024*1024+1)
             signatures={"image/jpeg":portrait_bytes.startswith(b"\xff\xd8\xff"),"image/png":portrait_bytes.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
             portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
