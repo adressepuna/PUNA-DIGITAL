@@ -1,0 +1,16 @@
+/* Galerie publique PUNA DIGITAL */
+.media-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.media-gallery-card{min-width:0;overflow:hidden;border:1px solid #e4e9f1;border-radius:18px;background:#fff;box-shadow:0 8px 28px rgba(18,39,78,.06)}
+.media-gallery-preview{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:#102b67}
+.media-gallery-preview img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.media-gallery-preview:hover img{transform:scale(1.04)}
+.media-gallery-kind{position:absolute;left:13px;bottom:13px;padding:6px 10px;border-radius:30px;background:rgba(10,27,61,.86);color:#fff;font:800 10px/1.2 'DM Sans',sans-serif;letter-spacing:.1em}
+.media-gallery-placeholder{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(135deg,#123b83,#0b1d43);color:#fff}
+.media-gallery-placeholder span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#e5bd39;color:#132c5c;font-size:22px}
+.media-gallery-placeholder b{font-size:10px;letter-spacing:.18em}
+.media-gallery-copy{padding:17px 18px 19px}
+.media-gallery-copy small{display:block;margin-bottom:7px;color:#9b7932;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.media-gallery-copy h3{margin:0 0 7px;color:#142544;font:800 17px/1.35 Manrope,sans-serif}
+.media-gallery-copy p{margin:0;color:#64748b;font-size:13px;line-height:1.65}
+@media(max-width:900px){.media-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}}
+@media(max-width:560px){.media-gallery-grid{grid-template-columns:minmax(0,1fr);gap:14px}.media-gallery-copy{padding:14px 15px}.media-gallery-copy h3{font-size:16px}}
