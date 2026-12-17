@@ -2539,8 +2539,17 @@ def manage_home_carousel():
                     slide.sort_order,other.sort_order=other.sort_order,slide.sort_order
             else:
                 upload=request.files.get("image")
-                if slide is None and (not upload or not upload.filename):
-                    flash("Choisissez une image pour créer une diapositive.", "error")
+                raw=None
+                if upload and upload.filename:
+                    raw=upload.read(8*1024*1024+1)
+                    if not raw:
+                        flash("Le fichier sélectionné est vide. Choisissez une photo valide.", "error")
+                        return redirect(url_for("manage_home_carousel"))
+                    if len(raw)>8*1024*1024:
+                        flash("Chaque image doit peser 8 Mo maximum.", "error")
+                        return redirect(url_for("manage_home_carousel"))
+                if slide is None and not raw:
+                    flash("Choisissez une image valide pour créer une diapositive.", "error")
                     return redirect(url_for("manage_home_carousel"))
                 if slide is None:
                     slide=HomeCarouselSlide()
@@ -2554,12 +2563,7 @@ def manage_home_carousel():
                     flash("Le lien du bouton doit être interne (/) ou commencer par https://.", "error")
                     db.session.rollback()
                     return redirect(url_for("manage_home_carousel"))
-                if upload and upload.filename:
-                    raw=upload.read(8*1024*1024+1)
-                    if len(raw)>8*1024*1024:
-                        flash("Chaque image doit peser 8 Mo maximum.", "error")
-                        db.session.rollback()
-                        return redirect(url_for("manage_home_carousel"))
+                if raw:
                     try:
                         image=Image.open(BytesIO(raw)); fmt=image.format; w,h=image.size; image.verify()
                         if fmt not in ("PNG","JPEG","WEBP") or w>9000 or h>9000:
