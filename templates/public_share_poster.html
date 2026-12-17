@@ -1,0 +1,51 @@
+{% extends "base_public.html" %}
+{% block title %}{{ item.title }} | Visuel PUNA DIGITAL{% endblock %}
+{% block meta_description %}{{ description[:250] }}{% endblock %}
+{% block canonical_url %}{{ canonical_url }}{% endblock %}
+{% block og_title %}{{ item.title }} | PUNA DIGITAL{% endblock %}
+{% block og_description %}{{ description[:250] }}{% endblock %}
+{% block og_url %}{{ canonical_url }}{% endblock %}
+{% block og_image %}{{ image_url }}{% endblock %}
+{% block twitter_title %}{{ item.title }}{% endblock %}
+{% block twitter_description %}{{ description[:250] }}{% endblock %}
+{% block twitter_image %}{{ image_url }}{% endblock %}
+{% block content %}
+<style>
+.poster-shell{max-width:900px;margin:36px auto 70px;padding:20px}
+.puna-poster{position:relative;overflow:hidden;min-height:560px;border-radius:26px;background:linear-gradient(145deg,#09275c,#17498d 62%,#c59c30);color:white;box-shadow:0 22px 55px rgba(9,32,74,.22);display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,5vw,54px)}
+.puna-poster:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 90% 8%,rgba(255,215,90,.24),transparent 32%),linear-gradient(0deg,rgba(3,17,45,.82),transparent 75%);pointer-events:none}
+.puna-poster>*{position:relative;z-index:1}
+.poster-brand{display:flex;align-items:center;gap:14px;font-weight:900;letter-spacing:.1em}
+.poster-brand img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:50%;padding:5px}
+.poster-label{display:inline-flex;padding:8px 13px;border:1px solid rgba(255,255,255,.45);border-radius:30px;font-size:11px;font-weight:900;letter-spacing:.18em;margin-top:34px}
+.poster-title{font:800 clamp(30px,6vw,56px)/1.08 Manrope,sans-serif;max-width:760px;margin:18px 0}
+.poster-description{font-size:clamp(15px,2.3vw,19px);line-height:1.6;max-width:720px;color:#e7eefb}
+.poster-image{width:100%;max-height:310px;object-fit:cover;border-radius:18px;margin:22px 0 4px}
+.poster-footer{display:flex;justify-content:space-between;gap:14px;align-items:end;border-top:1px solid rgba(255,255,255,.35);padding-top:18px;margin-top:28px;font-size:12px}
+.poster-actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+.poster-actions a,.poster-actions button{border:1px solid #d6dfec;border-radius:12px;padding:11px 15px;background:white;color:#16376f;font-weight:800;text-decoration:none;cursor:pointer}
+@media(max-width:600px){.poster-shell{padding:12px}.puna-poster{min-height:500px;border-radius:18px;padding:22px}.poster-brand img{width:48px;height:48px}}
+@media print{.public-header,.public-footer,.poster-actions,.poster-back{display:none!important}.poster-shell{margin:0;padding:0;max-width:none}.puna-poster{min-height:100vh;border-radius:0;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<section class="poster-shell">
+ <a class="text-link poster-back" href="{{ canonical_url }}">← Retour à la publication</a>
+ <article class="puna-poster">
+  <div>
+   <div class="poster-brand"><img src="{{ url_for('brand_logo',key='primary') }}" alt="Logo PUNA"><span>PARTI DE L’UNITÉ NATIONALE<br><small style="font-weight:500;letter-spacing:.04em">PUNA DIGITAL · RDC</small></span></div>
+   <span class="poster-label">{{ 'ACTUALITÉ OFFICIELLE' if kind=='actualite' else 'AGENDA & ACTIVITÉS' }}</span>
+   <h1 class="poster-title">{{ item.title }}</h1>
+   <p class="poster-description">{{ description[:420] }}</p>
+   {% if kind=='actualite' and (item.image_data or item.image_url) %}<img class="poster-image" src="{{ image_url }}" alt="{{ item.title }}">{% endif %}
+  </div>
+  <div class="poster-footer"><span>{{ date_label }}</span><strong>punardc.org</strong></div>
+ </article>
+ <div class="poster-actions">
+  <a target="_blank" rel="noopener" href="https://wa.me/?text={{ share_text|urlencode }}">WhatsApp ↗</a>
+  <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ canonical_url|urlencode }}">Facebook ↗</a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url|urlencode }}">LinkedIn ↗</a>
+  <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url={{ canonical_url|urlencode }}&text={{ item.title|urlencode }}">X ↗</a>
+  <button type="button" onclick="navigator.clipboard.writeText({{ share_text|tojson }}).then(()=>this.textContent='Texte copié')">Copier le texte</button>
+  <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
+ </div>
+</section>
+{% endblock %}
