@@ -2841,7 +2841,7 @@ def robots_txt():
         "Sitemap: https://punardc.org/sitemap.xml",
         ""
     ]
-    return app.response_class("\\n".join(rules), mimetype="text/plain")
+    return app.response_class("\n".join(rules), mimetype="text/plain")
 
 
 @app.route("/sitemap.xml")
