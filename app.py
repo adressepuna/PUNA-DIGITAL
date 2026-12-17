@@ -281,14 +281,22 @@ def _send_member_welcome_email(member, account, temporary_password=None):
         "Conservez-la avec votre numéro de membre. Ne communiquez jamais votre mot de passe à un tiers.\n\n"
         "Le Secrétariat national\nPARTI DE L’UNITÉ NATIONALE"
     )
-    results = _send_member_multichannel(
-        member, "PUNA DIGITAL - Bienvenue, votre adhésion est validée", message,
-        channels=("email", "sms", "whatsapp"),
+    subject = "PUNA DIGITAL - Bienvenue, votre adhésion est validée"
+    # Le lien de création du mot de passe est transmis uniquement par e-mail.
+    email_result = _send_member_multichannel(
+        member, subject, message, channels=("email",),
         attachment_name=f"Validation-adhesion-{member.member_number}.pdf",
         attachment_bytes=pdf,
     )
-    # Au moins un canal doit accepter le message; les autres résultats restent traçables.
-    return any(results.values())
+    generic_notice = (
+        f"Bonjour {member.first_name}, votre adhésion PUNA est validée. "
+        f"Votre numéro de membre est {member.member_number}. Consultez votre adresse e-mail "
+        "pour activer votre espace membre. PUNA DIGITAL."
+    )
+    other_results = _send_member_multichannel(
+        member, subject, generic_notice, channels=("sms", "whatsapp"),
+    )
+    return any(email_result.values()) or any(other_results.values())
 
 
 def _send_contribution_receipt(contribution, member):
@@ -2140,7 +2148,13 @@ def admin_logout():
 def member_forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
-        if email and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        valid_email = bool(email and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email))
+        throttle_key = _member_login_throttle_key(email)
+        cutoff = datetime.now(timezone.utc) - __import__("datetime").timedelta(minutes=15)
+        attempts = AuditLog.query.filter_by(
+            actor=throttle_key, action="demande récupération membre", entity="auth_membre"
+        ).filter(AuditLog.created_at >= cutoff).count()
+        if valid_email and attempts < 3:
             member = MembershipApplication.query.filter(
                 db.func.lower(MembershipApplication.email) == email,
                 MembershipApplication.status == "approved",
@@ -2157,9 +2171,16 @@ def member_forgot_password():
                     "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nPUNA DIGITAL",
                     None, None,
                 )
+            db.session.add(AuditLog(actor=throttle_key, action="demande récupération membre",
+                entity="auth_membre", entity_id=throttle_key[:40],
+                detail="Demande de récupération enregistrée."))
+            db.session.commit()
         flash("Si une adhésion validée possède un compte associé à cette adresse, un lien sera envoyé. Vérifiez aussi vos courriers indésirables.", "success")
         return redirect(url_for("member_forgot_password"))
-    return render_template("member_password_recovery.html", mode="request")
+    response = app.make_response(render_template("member_password_recovery.html", mode="request"))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.route("/espace-membre/mot-de-passe-reinitialiser/<token>", methods=["GET", "POST"])
