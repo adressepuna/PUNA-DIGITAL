@@ -4478,18 +4478,118 @@ def administration_module():
         username=request.form.get("username","").strip()
         password=request.form.get("password","")
         role=request.form.get("role","")
-        if len(username)<4 or len(password)<14 or role not in ADMIN_ROLES or role=="super_admin":
+        role_record=AdminRole.query.filter_by(slug=role,active=True).first()
+        if len(username)<4 or len(password)<14 or not role_record or role=="super_admin":
             flash("Identifiant de 4 caractères minimum, mot de passe de 14 caractères minimum et rôle valide requis.","error")
         elif AdminUser.query.filter_by(username=username).first():
             flash("Cet identifiant existe déjà.","error")
         else:
-            user=AdminUser(username=username,password_hash=generate_password_hash(password),role=role,active=True)
-            db.session.add(user); db.session.flush(); _audit("création compte","administrateur",user.id,role); db.session.commit()
+            user=AdminUser(username=username,password_hash=generate_password_hash(password),role=role[:32],active=True)
+            db.session.add(user); db.session.flush()
+            db.session.add(AdminUserRole(user_id=user.id,role_id=role_record.id,assigned_by=session.get("admin_username","administrateur")))
+            _audit("création compte","administrateur",user.id,role); db.session.commit()
             flash("Compte créé. Communiquez ses identifiants par un canal privé.","success")
         return redirect(url_for("administration_module"))
     users=AdminUser.query.order_by(AdminUser.created_at.desc()).all()
     logs=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(100).all()
-    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes habilités et journal des opérations.",users=users,logs=logs,roles=ADMIN_ROLES)
+    roles={r.slug:r.name for r in AdminRole.query.filter_by(active=True).order_by(AdminRole.name).all() if r.slug!="super_admin"}
+    role_records=AdminRole.query.filter_by(active=True).order_by(AdminRole.name).all()
+    permission_catalog=AdminPermission.query.filter(AdminPermission.module!="administration").order_by(AdminPermission.module,AdminPermission.action).all()
+    assigned_roles={u.id:[row[0] for row in db.session.query(AdminRole.slug).join(AdminUserRole,AdminUserRole.role_id==AdminRole.id).filter(AdminUserRole.user_id==u.id,AdminRole.active.is_(True)).all()] for u in users}
+    return render_template("module.html",module="administration",title="Administration & sécurité",description="Gestion des comptes, rôles multiples, permissions granulaires et journal des opérations.",users=users,logs=logs,roles=roles,role_records=role_records,permission_catalog=permission_catalog,assigned_roles=assigned_roles)
+
+@app.route("/administration/roles/creer",methods=["POST"])
+@admin_required
+def create_admin_role():
+    if not _admin_is_superuser(): abort(403)
+    name=request.form.get("name","").strip()[:120]
+    description=request.form.get("description","").strip()[:500]
+    slug=re.sub(r"[^a-z0-9]+","_",name.lower()).strip("_")[:32]
+    if not name or len(slug)<3 or AdminRole.query.filter_by(slug=slug).first():
+        flash("Nom de rôle invalide ou déjà utilisé. Choisissez un autre nom.","error")
+        return redirect(url_for("administration_module"))
+    role=AdminRole(slug=slug,name=name,description=description,is_system=False,active=True)
+    db.session.add(role); db.session.flush()
+    _audit("création rôle","habilitation",role.id,f"{name} ({slug})")
+    db.session.commit()
+    flash("Rôle créé. Attribuez-lui maintenant ses permissions.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/roles/<int:role_id>/permissions",methods=["POST"])
+@admin_required
+def update_admin_role_permissions(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    selected=set(request.form.getlist("permissions"))
+    allowed={p.code:p for p in AdminPermission.query.filter(AdminPermission.module!="administration").all()}
+    if not selected.issubset(allowed):
+        abort(400)
+    if role.slug=="intendance" and any(code.startswith("finances.") for code in selected):
+        flash("L’Intendance ne peut recevoir aucune permission financière.","error")
+        return redirect(url_for("administration_module"))
+    AdminRolePermission.query.filter_by(role_id=role.id).delete(synchronize_session=False)
+    for code in selected:
+        permission=allowed[code]
+        db.session.add(AdminRolePermission(role_id=role.id,permission_id=permission.id))
+    _audit("modification permissions rôle","habilitation",role.id,f"{role.name} · {len(selected)} permission(s)")
+    db.session.commit()
+    flash("Permissions du rôle mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/comptes/<int:user_id>/roles",methods=["POST"])
+@admin_required
+def assign_admin_user_roles(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"):
+        flash("Pour votre propre compte, utilisez une procédure de délégation distincte.","error")
+        return redirect(url_for("administration_module"))
+    role_ids=set(request.form.getlist("role_ids"))
+    selected=[]
+    for raw_id in role_ids:
+        if not raw_id.isdigit(): abort(400)
+        role=db.session.get(AdminRole,int(raw_id))
+        if not role or not role.active or role.slug=="super_admin": abort(400)
+        selected.append(role)
+    if not selected:
+        flash("Un compte doit conserver au moins un rôle actif.","error")
+        return redirect(url_for("administration_module"))
+    AdminUserRole.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    for role in selected:
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role.id,assigned_by=session.get("admin_username","administrateur")))
+    user.role=selected[0].slug[:32]
+    _audit("affectation rôles multiples","administrateur",user.id,f"{user.username} · {', '.join(r.slug for r in selected)}")
+    db.session.commit()
+    flash("Fonctions du compte mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/comptes/<int:user_id>/permission",methods=["POST"])
+@admin_required
+def set_admin_user_permission(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"): abort(403)
+    code=request.form.get("permission","")
+    effect=request.form.get("effect","")
+    permission=AdminPermission.query.filter_by(code=code).first()
+    if not permission or permission.module=="administration" or effect not in {"allow","deny","inherit"}:
+        abort(400)
+    existing=AdminUserPermission.query.filter_by(user_id=user.id,permission_id=permission.id).first()
+    if effect=="inherit":
+        if existing: db.session.delete(existing)
+    elif existing:
+        existing.allowed=(effect=="allow")
+        existing.assigned_by=session.get("admin_username","administrateur")
+    else:
+        db.session.add(AdminUserPermission(user_id=user.id,permission_id=permission.id,allowed=(effect=="allow"),assigned_by=session.get("admin_username","administrateur")))
+    _audit("permission individuelle","administrateur",user.id,f"{user.username} · {code} · {effect}")
+    db.session.commit()
+    flash("Permission individuelle enregistrée.","success")
+    return redirect(url_for("administration_module"))
+
 
 @app.route("/administration/comptes/<int:user_id>/statut",methods=["POST"])
 @admin_required
@@ -4515,13 +4615,16 @@ def edit_admin_user(user_id):
         flash("Utilisez Mon profil pour modifier votre propre compte.","error")
         return redirect(url_for("administration_module"))
     role=request.form.get("role","").strip()
-    if role not in ADMIN_ROLES or role=="super_admin":
+    role_record=AdminRole.query.filter_by(slug=role,active=True).first()
+    if not role_record or role=="super_admin":
         flash("Rôle non autorisé.","error")
         return redirect(url_for("administration_module"))
-    user.role=role
+    user.role=role[:32]
+    if not AdminUserRole.query.filter_by(user_id=user.id,role_id=role_record.id).first():
+        db.session.add(AdminUserRole(user_id=user.id,role_id=role_record.id,assigned_by=session.get("admin_username","administrateur")))
     _audit("modification habilitation","administrateur",user.id,f"{user.username} · {role}")
     db.session.commit()
-    flash("Habilitation du compte mise à jour.","success")
+    flash("Rôle principal mis à jour. Les autres fonctions déjà attribuées sont conservées.","success")
     return redirect(url_for("administration_module"))
 
 @app.route("/membres/<reference>/modifier",methods=["POST"])
