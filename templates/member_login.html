@@ -25,4 +25,13 @@
     </div></div>
     <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. Tous droits réservés.</p><a href="/gestion">Administration</a></div>
   </div>
-</footer></section></main></body></html>
+</footer></section></main><style>#punaLogoutVoice{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:100000;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border-radius:14px;background:#102b67;color:#fff;box-shadow:0 12px 34px #071b4566;font:600 14px/1.4 'DM Sans',sans-serif}#punaLogoutVoice[hidden]{display:none!important}#punaLogoutVoice button{border:0;border-radius:9px;padding:10px 13px;background:#e8c64e;color:#14264a;font-weight:800}</style>
+<script>
+(()=>{const alerts=[...document.querySelectorAll('.login-alert,.flash,.alert,[role="alert"]')].map(x=>x.textContent||'').join(' ').toLowerCase();if(!alerts.includes("déconnecté de votre espace membre"))return;if(!('speechSynthesis'in window))return;
+const key='puna-logout-voice-member-'+Date.now();
+const box=document.createElement('div');box.id='punaLogoutVoice';box.hidden=true;const label=document.createElement('span');label.textContent='Message vocal de déconnexion disponible.';const btn=document.createElement('button');btn.type='button';btn.textContent='Écouter';box.append(label,btn);document.body.appendChild(box);let started=false;
+const speak=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Vous êtes déconnecté de votre espace membre du Parti de l’Unité Nationale. Merci de votre confiance et à bientôt.");u.lang='fr-FR';u.rate=.94;u.onstart=()=>{started=true;box.hidden=true};u.onerror=()=>{box.hidden=false};u.onend=()=>{box.hidden=true};speechSynthesis.speak(u);setTimeout(()=>{if(!started)box.hidden=false},1400)}catch(e){box.hidden=false}};
+btn.addEventListener('click',speak);window.addEventListener('load',()=>setTimeout(speak,500),{once:true});
+})();
+</script>
+</body></html>
