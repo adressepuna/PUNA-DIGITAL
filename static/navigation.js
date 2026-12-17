@@ -19,6 +19,14 @@
     heading.innerHTML = '<div><span class="public-nav-eyebrow">NAVIGATION OFFICIELLE</span><strong>Explorer le PUNA</strong></div><button type="button" class="public-nav-close" aria-label="Fermer le menu"><span aria-hidden="true">×</span></button>';
     nav.prepend(heading);
     const closeButton = heading.querySelector(".public-nav-close");
+    const desktop = () => window.matchMedia("(min-width: 1001px) and (hover: hover)").matches;
+    nav.querySelectorAll(".public-nav-group").forEach(group => {
+      group.addEventListener("pointerenter", () => { if (desktop()) group.open = true; });
+      group.addEventListener("pointerleave", () => { if (desktop()) group.open = false; });
+      group.addEventListener("keydown", event => {
+        if (event.key === "Escape") { group.open = false; group.querySelector("summary")?.focus(); }
+      });
+    });
     const mobile = () => window.matchMedia("(max-width: 1000px)").matches;
     const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
 
