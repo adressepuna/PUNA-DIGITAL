@@ -1111,7 +1111,7 @@ def test_media_gallery_upload_publish_and_public_access():
     cover_buffer=io.BytesIO()
     Image.new("RGB",(160,90)).save(cover_buffer,format="PNG")
     cover_buffer.seek(0)
-    video_bytes=b"\\x00\\x00\\x00\\x18ftypisom"+b"sample-video-content"
+    video_bytes=b"\x00\x00\x00\x18ftypisom"+b"sample-video-content"
     response=client.post("/gestion/medias",data={
         "csrf_token":token,"title":video_title,"album":"Reportages",
         "file":(io.BytesIO(video_bytes),"reportage.mp4","video/mp4"),
