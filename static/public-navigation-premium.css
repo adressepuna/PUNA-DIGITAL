@@ -58,3 +58,8 @@
  .mobile-menu-toggle{width:46px!important;height:46px!important;flex:0 0 46px!important}
 }
 @media(prefers-reduced-motion:reduce){.public-nav,.public-nav a,.public-nav summary{transition:none!important}}
+
+.public-mobile-login{display:none!important}
+@media(max-width:1000px){
+ .public-nav .public-mobile-login{display:flex!important;align-items:center!important;min-height:52px!important;margin:12px 0 4px!important;padding:14px 13px!important;border:1px solid rgba(255,225,112,.55)!important;border-radius:10px!important;background:rgba(255,222,91,.12)!important;color:#ffe45b!important;font-weight:800!important}
+}
