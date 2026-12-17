@@ -4827,8 +4827,7 @@ def structures_module():
 @app.route("/responsables/<int:official_id>/portrait")
 def official_portrait(official_id):
     official=db.session.get(PartyOfficial,official_id) or abort(404)
-    if not official.portrait_data:
-        abort(404)
+    if not official.active or not official.portrait_data:
     return send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=3600)
 
 @app.route("/responsables",methods=["GET","POST"])
