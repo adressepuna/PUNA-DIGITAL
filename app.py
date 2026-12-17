@@ -2186,17 +2186,45 @@ def member_reset_password(token):
     return render_template("member_password_recovery.html", mode="reset")
 
 
+def _member_login_throttle_key(email):
+    # Ne stocke ni l'adresse e-mail ni l'adresse IP en clair dans le journal.
+    remote = (request.remote_addr or "unknown").strip()
+    return hashlib.sha256((str(email or "").lower() + "|" + remote).encode("utf-8")).hexdigest()
+
+
+def _member_login_is_throttled(key, now=None):
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - __import__("datetime").timedelta(minutes=15)
+    failures = AuditLog.query.filter_by(
+        actor=key, action="échec connexion membre", entity="auth_membre"
+    ).filter(AuditLog.created_at >= cutoff).count()
+    return failures >= 5
+
+
+def _record_member_login_failure(key):
+    db.session.add(AuditLog(
+        actor=key, action="échec connexion membre", entity="auth_membre",
+        entity_id=key[:40], detail="Tentative de connexion membre refusée."
+    ))
+    db.session.commit()
+
+
 @app.route("/espace-membre/connexion", methods=["GET", "POST"])
 def member_login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        throttle_key = _member_login_throttle_key(email)
+        if _member_login_is_throttled(throttle_key):
+            flash("Trop de tentatives de connexion. Réessayez après 15 minutes.", "error")
+            return render_template("member_login.html"), 429
         matching_members = MembershipApplication.query.filter(
             db.func.lower(MembershipApplication.email) == email,
             MembershipApplication.status == "approved",
         ).all() if email else []
         if len(matching_members) > 1:
-            flash("Cette adresse e-mail est associée à plusieurs adhésions validées. Contactez le secrétariat pour régulariser les dossiers.", "error")
+            _record_member_login_failure(throttle_key)
+            flash("Identifiant ou mot de passe incorrect, ou adhésion non validée.", "error")
             return render_template("member_login.html")
         member = matching_members[0] if matching_members else None
         account = MemberAccount.query.filter_by(member_reference=member.reference, active=True).first() if member else None
@@ -2212,6 +2240,7 @@ def member_login():
             if account.must_change_password:
                 return redirect(url_for("member_change_password"))
             return redirect(url_for("member_portal"))
+        _record_member_login_failure(throttle_key)
         flash("Identifiant ou mot de passe incorrect, ou adhésion non validée.", "error")
     return render_template("member_login.html")
 
