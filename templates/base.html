@@ -51,7 +51,7 @@
       {% if admin_can('members.read') %}<a href="/membres"><span>♙</span> {{ tr('Membres') }}</a>{% endif %}{% if admin_can('officials.read') %}<a href="/responsables"><span>♧</span> {{ tr('Responsables') }}</a>{% endif %}{% if admin_can('administration.manage') %}<a href="/parametres/representants"><span>⚙</span> {{ tr('Paramètres des représentants') }}</a>{% endif %}
       {% if admin_can('activities.read') or admin_can('news.read') or admin_can('documents.read') %}<div class="side-caption nav-caption">{{ tr('ACTIVITÉS & RESSOURCES') }}</div>{% endif %}
       {% if admin_can('activities.read') %}<a href="/activites"><span>◷</span> {{ tr('Activités') }}</a>{% endif %}
-      {% if admin_can('news.read') %}<a href="/actualites"><span>▤</span> {{ tr('Actualités') }}</a>{% endif %}{% if admin_can('documents.read') %}<a href="/documents"><span>▱</span> {{ tr('Documents') }}</a>{% endif %}
+      {% if admin_can('news.read') %}<a href="/actualites"><span>▤</span> {{ tr('Actualités') }}</a>{% endif %}{% if admin_can('documents.read') %}<a href="/documents"><span>▱</span> {{ tr('Documents') }}</a>{% endif %}{% if admin_can('media.read') %}<a href="/gestion/medias"><span>▧</span> Galerie photos & vidéos</a>{% endif %}
       {% if admin_can('finances.read') %}<div class="side-caption nav-caption">{{ tr('FINANCES') }}</div><a href="/finances"><span>◈</span> {{ tr('Finances') }}</a><a href="/finances/cotisations"><span>¤</span> {{ tr('Cotisations') }}</a>{% if admin_can('finances.update') %}<a href="/parametres/tarifs"><span>¤</span> {{ tr('Tarification') }}</a>{% endif %}{% endif %}
       {% if admin_can('settings.update') %}<div class="side-caption nav-caption">OUTILS TECHNIQUES</div><a href="/parametres/identite"><span>✦</span> Identité visuelle</a><a href="/parametres/notifications"><span>◉</span> Notifications</a><a href="/parametres/carrousel"><span>▧</span> Carrousel d’accueil</a>{% endif %}
       {% if admin_can('administration.manage') %}<div class="side-caption nav-caption">{{ tr('SYSTÈME') }}</div><a href="/administration"><span>⚙</span> {{ tr('Administration') }}</a><a href="/parametres/identite"><span>✦</span> {{ tr('Identité visuelle') }}</a><a href="/parametres/notifications"><span>◉</span> Tests des notifications</a><a href="/parametres/cartes"><span>▣</span> Cartes de membre</a><a href="/parametres/carrousel"><span>▧</span> {{ tr('Carrousel d’accueil') }}</a><a href="/audit"><span>▤</span> {{ tr('Journal d’audit') }}</a><a href="/corbeille"><span>♲</span> Corbeille</a>{% endif %}
@@ -89,6 +89,7 @@
         {% if admin_can('activities.read') %}<a href="/activites">Activités</a>{% endif %}
         {% if admin_can('news.read') %}<a href="/actualites">Actualités</a>{% endif %}
         {% if admin_can('documents.read') %}<a href="/documents">Documents</a>{% endif %}
+        {% if admin_can('media.read') %}<a href="/gestion/medias">Galerie photos & vidéos</a>{% endif %}
         {% if admin_can('communications.read') %}<a href="/diffusion">Diffusion multicanale</a><a href="/campagnes-mail">Campagnes e-mail</a>{% endif %}
       </div></details>
       {% if admin_can('finances.read') %}<details class="admin-top-menu"><summary>Finances <span>⌄</span></summary><div class="admin-top-dropdown">
