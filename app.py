@@ -2140,7 +2140,7 @@ def admin_logout():
 def member_forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
-        if email and re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+        if email and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
             member = MembershipApplication.query.filter(
                 db.func.lower(MembershipApplication.email) == email,
                 MembershipApplication.status == "approved",
