@@ -1069,3 +1069,40 @@ def test_custom_admin_permissions_are_granular_and_intendance_has_no_finance_acc
         sess["admin_user_id"]=intendant_user_id
         sess["admin_username"]="intendant-test"
     assert client.get("/finances").status_code==403
+
+
+def test_media_gallery_upload_publish_and_public_access():
+    import io, re, secrets
+    from PIL import Image
+    from app import db, PartyMedia
+    client=app.test_client()
+    with client.session_transaction() as sess:
+        sess["admin_authenticated"]=True
+        sess["admin_username"]="media-test"
+        sess["admin_role"]="communication"
+    page=client.get("/gestion/medias")
+    assert page.status_code==200
+    token=re.search(rb'name="csrf_token" value="([^"]+)"',page.data).group(1).decode()
+    image_buffer=io.BytesIO()
+    Image.new("RGB",(180,120)).save(image_buffer,format="PNG")
+    image_buffer.seek(0)
+    title="Photo galerie "+secrets.token_hex(4)
+    response=client.post("/gestion/medias",data={
+        "csrf_token":token,"title":title,"album":"Activités nationales",
+        "description":"Photo de test",
+        "file":(image_buffer,"photo-test.png","image/png")
+    },content_type="multipart/form-data")
+    assert response.status_code==302
+    with app.app_context():
+        item=PartyMedia.query.filter_by(title=title).first()
+        assert item is not None and item.media_type=="image"
+        assert item.is_public is False and item.thumbnail_data
+        media_id=item.id
+    assert client.get(f"/medias/{media_id}/fichier").status_code==404
+    response=client.post(f"/gestion/medias/{media_id}/publication",data={"csrf_token":token})
+    assert response.status_code==302
+    assert client.get(f"/medias/{media_id}/fichier").status_code==200
+    assert client.get(f"/medias/{media_id}/miniature").status_code==200
+    homepage=client.get("/")
+    assert homepage.status_code==200
+    assert title.encode() in homepage.data
