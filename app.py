@@ -3241,7 +3241,8 @@ def public_home():
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
     slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides)
+    public_media_items=_public_media_query().limit(18).all()
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items)
 
 
 @app.route("/representants/fiche/<int:official_id>")
