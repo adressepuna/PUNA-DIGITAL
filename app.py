@@ -3827,7 +3827,7 @@ def _membership_submission(local_mode=False):
         if local_mode:
             flash("Dossier local enregistré avec la fiche complète, la photo et la signature. Il est en attente de validation du Secrétariat.", "success")
             return redirect(url_for("gestion_membres"))
-        return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email)
+        return render_template("adhesion_confirmation.html",reference=ref,email_sent=email_sent,email=application.email,first_name=application.first_name,party_name="Parti de l’Unité Nationale")
     return render_template("adhesion.html",data=data,selected_education=[],
         local_mode=local_mode,geo_data=geo_data)
 
