@@ -1106,3 +1106,25 @@ def test_media_gallery_upload_publish_and_public_access():
     homepage=client.get("/")
     assert homepage.status_code==200
     assert title.encode() in homepage.data
+
+    video_title="Vidéo galerie "+secrets.token_hex(4)
+    cover_buffer=io.BytesIO()
+    Image.new("RGB",(160,90)).save(cover_buffer,format="PNG")
+    cover_buffer.seek(0)
+    video_bytes=b"\\x00\\x00\\x00\\x18ftypisom"+b"sample-video-content"
+    response=client.post("/gestion/medias",data={
+        "csrf_token":token,"title":video_title,"album":"Reportages",
+        "file":(io.BytesIO(video_bytes),"reportage.mp4","video/mp4"),
+        "thumbnail":(cover_buffer,"cover.png","image/png")
+    },content_type="multipart/form-data")
+    assert response.status_code==302
+    with app.app_context():
+        video=PartyMedia.query.filter_by(title=video_title).first()
+        assert video is not None and video.media_type=="video"
+        assert video.thumbnail_data
+        video_id=video.id
+    response=client.post(f"/gestion/medias/{video_id}/publication",data={"csrf_token":token})
+    assert response.status_code==302
+    video_response=client.get(f"/medias/{video_id}/fichier")
+    assert video_response.status_code==200 and video_response.mimetype=="video/mp4"
+    assert client.get(f"/medias/{video_id}/miniature").status_code==200
