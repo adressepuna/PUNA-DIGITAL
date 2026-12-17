@@ -19,7 +19,7 @@
  {% if item.image_data %}<img src="{{ url_for('news_image',news_id=item.id) }}" alt="{{ item.title }}" style="width:100%;max-height:480px;object-fit:cover;border-radius:18px;margin-bottom:24px">{% elif item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:100%;max-height:480px;object-fit:cover;border-radius:18px;margin-bottom:24px">{% endif %}
  <p style="font-size:19px;color:#53647b;line-height:1.7;font-weight:600">{{ item.summary }}</p>
  <div style="font-size:16px;line-height:1.9;color:#334155;white-space:pre-line">{{ item.content }}</div>
- <div class="share-actions" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:30px">
+ <div class="share-actions" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:30px"><a class="text-link" href="{{ url_for('public_share_poster',kind='actualite',item_id=item.id) }}">Créer le visuel de partage ↗</a>
   <a class="btn-gold" target="_blank" rel="noopener" href="https://wa.me/?text={{ (item.title ~ ' — ' ~ canonical_url)|urlencode }}">Partager sur WhatsApp ↗</a>
   <a class="text-link" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ canonical_url|urlencode }}">Facebook ↗</a>
   <a class="text-link" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url|urlencode }}">LinkedIn ↗</a>
