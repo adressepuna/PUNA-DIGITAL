@@ -2151,10 +2151,10 @@ def member_forgot_password():
                 _send_member_email(
                     member.email,
                     "PUNA DIGITAL — Réinitialisation de votre mot de passe",
-                    "Bonjour,\\n\\nUne demande de réinitialisation a été reçue. "
-                    "Ouvrez ce lien personnel pour choisir un nouveau mot de passe :\\n"
-                    f"{reset_url}\\n\\nCe lien expire dans 30 minutes et devient inutilisable après le changement. "
-                    "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.\\n\\nPUNA DIGITAL",
+                    "Bonjour,\n\nUne demande de réinitialisation a été reçue. "
+                    "Ouvrez ce lien personnel pour choisir un nouveau mot de passe :\n"
+                    f"{reset_url}\n\nCe lien expire dans 30 minutes et devient inutilisable après le changement. "
+                    "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nPUNA DIGITAL",
                     None, None,
                 )
         flash("Si une adhésion validée possède un compte associé à cette adresse, un lien sera envoyé. Vérifiez aussi vos courriers indésirables.", "success")
