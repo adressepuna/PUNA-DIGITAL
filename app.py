@@ -4196,63 +4196,94 @@ def cotisation():
 @app.route("/api/assistant", methods=["POST"])
 @csrf.exempt
 def intelligent_assistant_api():
+    """Assistant PUNA gratuit : FAQ locale + recherche dans les contenus publics, sans API externe."""
     import time
+    import unicodedata
+
     payload=request.get_json(silent=True) or {}
     question=str(payload.get("message") or "").strip()[:1600]
-    if len(question)<2: return jsonify({"error":"Écrivez une question plus précise."}),400
-    api_key=os.environ.get("OPENAI_API_KEY","").strip()
-    if not api_key: return jsonify({"error":"La clé OpenAI doit être ajoutée aux variables sécurisées de Railway."}),503
-    now=int(time.time()); previous=int(session.get("assistant_last_request",0) or 0)
-    if now-previous<2: return jsonify({"error":"Veuillez patienter quelques secondes."}),429
-    session["assistant_last_request"]=now
-    role="visiteur"
-    if session.get("admin_user_id"): role="administrateur authentifié ("+str(session.get("admin_role","")).replace("_"," ")+")"
-    elif session.get("member_account_id"): role="membre authentifié"
-    history=payload.get("history") or []; safe_history=[]
-    if isinstance(history,list):
-        for item in history[-8:]:
-            if isinstance(item,dict) and item.get("role") in ("user","assistant"):
-                content=str(item.get("content") or "").strip()[:1200]
-                if content: safe_history.append({"role":item["role"],"content":content})
-    instructions=("Tu es l’assistant numérique officiel du Parti de l’Unité Nationale sur PUNA DIGITAL. Réponds en français par défaut, mais adapte-toi au lingala ou à l’anglais si nécessaire. Sois courtois, clair et professionnel. Écris le nom complet Parti de l’Unité Nationale, pas seulement le sigle. Aide sur l’adhésion, les structures, les responsables, les activités, les publications, les documents et l’utilisation du site. Ne prétends jamais qu’une demande est approuvée ou qu’un paiement est confirmé sans preuve. N’invente aucun règlement, chiffre, contact ou statut. Tu n’as pas accès aux dossiers privés de la base de données. Ne demande jamais de mot de passe, code secret, numéro complet de carte ou clé API. Pour les décisions officielles, oriente vers le Secrétariat général. Profil : "+role)
-    body={"model":os.environ.get("OPENAI_MODEL","gpt-6.3-astra").strip() or "gpt-6.3-astra","instructions":instructions,"input":safe_history+[{"role":"user","content":question}],"max_output_tokens":650,"store":False}
-    try:
-        req=urllib.request.Request("https://api.openai.com/v1/responses",data=json.dumps(body,ensure_ascii=False).encode("utf-8"),headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
-        with urllib.request.urlopen(req,timeout=35) as response: result=json.loads(response.read().decode("utf-8"))
-        answer="".join(part.get("text","") for item in result.get("output",[]) if item.get("type")=="message" for part in item.get("content",[]) if part.get("type")=="output_text").strip()
-        if not answer: raise ValueError("Réponse vide")
-        return jsonify({"answer":answer})
-    except urllib.error.HTTPError as exc:
-        raw_error = ""
-        try:
-            raw_error = exc.read().decode("utf-8", errors="replace")
-        except Exception:
-            pass
-        try:
-            error_data = json.loads(raw_error) if raw_error else {}
-        except Exception:
-            error_data = {}
-        api_error = error_data.get("error") or {}
-        error_code = str(api_error.get("code") or api_error.get("type") or "").lower()
-        app.logger.error("OpenAI API HTTP %s code=%s", exc.code, error_code or "unspecified")
-        billing_codes = {"insufficient_quota","credit_balance_exhausted","organization_usage_limit_exceeded",
-            "organization_spend_limit_exceeded","project_spend_limit_exceeded","api_key_spend_limit_exceeded"}
-        if exc.code == 429 and (error_code in billing_codes or "billing" in error_code):
-            message = "Le compte API OpenAI a atteint une limite de crédits, de dépenses ou de quota (%s). Consultez Billing et Limits sur la plateforme API OpenAI." % (error_code or "quota")
-        elif exc.code == 429:
-            retry_after = exc.headers.get("Retry-After") if exc.headers else None
-            message = "OpenAI limite temporairement le nombre de requêtes (%s). Réessayez après %s." % (error_code or "429", (retry_after + " seconde(s)") if retry_after else "quelques instants")
-        elif exc.code in (401, 403):
-            message = "OpenAI refuse l'accès à l'API. Vérifiez la validité et les permissions de la clé dans Railway."
-        elif exc.code == 404:
-            message = "Le modèle OpenAI configuré est introuvable ou inaccessible. Vérifiez OPENAI_MODEL dans Railway."
-        else:
-            message = "OpenAI a refusé la demande (HTTP %s). Vérifiez la configuration du compte API." % exc.code
-        return jsonify({"error": message, "provider_status": exc.code}), 502
-    except (urllib.error.URLError,TimeoutError,OSError,ValueError,KeyError) as exc:
-        app.logger.exception("Erreur assistant OpenAI: %s",exc)
-        return jsonify({"error":"Le service IA est momentanément indisponible."}),503
+    if len(question)<2:
+        return jsonify({"error":"Écrivez une question plus précise."}),400
 
+    now=int(time.time())
+    previous=int(session.get("assistant_last_request",0) or 0)
+    if now-previous<1:
+        return jsonify({"error":"Patientez une seconde avant votre prochain message."}),429
+    session["assistant_last_request"]=now
+
+    def norm(value):
+        value=unicodedata.normalize("NFKD",str(value or "").casefold())
+        return "".join(ch for ch in value if not unicodedata.combining(ch))
+
+    q=norm(question)
+    words=[w for w in re.findall(r"[a-z0-9]{3,}",q)
+           if w not in {"bonjour","comment","pourquoi","estce","avec","dans","pour","quoi","quel","quelle","quels","quelles","vous","nous","faire","etre","avoir","monde","parti","puna"}]
+    answer=""
+    sources=[]
+
+    if any(x in q for x in ("bonjour","bonsoir","salut","hello","mbote","merci")):
+        answer="Bonjour et bienvenue sur PUNA DIGITAL, la plateforme numérique du Parti de l’Unité Nationale. Je peux vous orienter sur l’adhésion, les cotisations, les actualités et les documents publics. Que souhaitez-vous savoir ?"
+    elif any(x in q for x in ("qui es tu","qui etes vous","ton role","votre role","assistant")):
+        answer="Je suis l’assistant numérique gratuit de PUNA DIGITAL. Je fonctionne directement sur le site, sans appel à une API payante. Je peux expliquer les démarches et retrouver les informations publiées sur la plateforme. Pour une décision officielle ou une information non publiée, veuillez contacter le Secrétariat général."
+    elif any(x in q for x in ("adhesion","adherer","devenir membre","inscription","inscrire","membre")):
+        answer="Pour demander votre adhésion au Parti de l’Unité Nationale, ouvrez la rubrique Adhésion, remplissez le formulaire avec des informations exactes et envoyez votre demande. Conservez la référence qui vous sera communiquée pour le suivi. L’envoi du formulaire ne signifie pas que l’adhésion est déjà approuvée. Accéder au formulaire : /adhesion"
+    elif any(x in q for x in ("cotisation","cotiser","payer","paiement","contribution","frais")):
+        answer="Pour une cotisation, ouvrez la rubrique Cotisation et suivez les instructions affichées sur le site. Vérifiez le montant, la devise et le moyen de paiement avant de confirmer. Ne communiquez jamais votre code secret Mobile Money. Un paiement n’est considéré comme confirmé que lorsque la plateforme affiche une confirmation. Accéder à la rubrique : /cotisation"
+    elif any(x in q for x in ("carte de membre","carte membre","badge","carte")):
+        answer="La carte de membre est liée au dossier d’adhésion. Après validation officielle de l’adhésion et attribution d’un numéro de membre, les informations de carte peuvent être consultées selon les droits du compte. Une demande en attente ne constitue pas une carte validée."
+    elif any(x in q for x in ("mot de passe","connexion","connecter","compte","session")):
+        answer="Pour accéder à votre espace, utilisez la rubrique de connexion correspondante. Si votre session a expiré, reconnectez-vous. Ne partagez jamais votre mot de passe ni un code de validation. Pour un problème persistant, contactez le support ou le Secrétariat général."
+    elif any(x in q for x in ("structure","organisation","province","federation","comite")):
+        answer="Le Parti de l’Unité Nationale s’organise à travers des structures nationales et territoriales prévues par ses textes. Les responsables et implantations doivent être confirmés à partir des informations officiellement publiées. Pour une confirmation institutionnelle, consultez les documents officiels disponibles ou contactez le Secrétariat général."
+    elif any(x in q for x in ("responsable","dirigeant","president","fondateur","autorite morale","secretaire general")):
+        answer="Pour éviter de communiquer une information non vérifiée, je ne vais pas inventer le nom ou la fonction d’un responsable. Consultez les communications officielles du Parti de l’Unité Nationale ou adressez-vous au Secrétariat général."
+    elif any(x in q for x in ("lingala","translate","traduction","english","anglais")):
+        answer="Je peux fournir des indications simples en français et aider avec des formulations courtes en lingala ou en anglais. Pour les textes officiels du parti, la version publiée et validée doit rester la référence."
+    elif any(x in q for x in ("aide","aider","utiliser le site","navigation","fonctionnement")):
+        answer="Je peux vous guider sur les principales rubriques de PUNA DIGITAL : adhésion (/adhesion), cotisation (/cotisation), actualités (/actualites) et documents publics. Décrivez simplement l’opération que vous souhaitez effectuer."
+    
+    # Recherche locale dans les seules données destinées au public.
+    # Les dossiers individuels, paiements, responsables internes et données administratives ne sont jamais exposés.
+    if words:
+        terms=words[:6]
+        try:
+            news_filters=[]
+            for term in terms:
+                like="%"+term.replace("%","\\%").replace("_","\\_")+"%"
+                news_filters.extend([PartyNews.title.ilike(like),PartyNews.summary.ilike(like),PartyNews.content.ilike(like)])
+            news=PartyNews.query.filter(PartyNews.is_published.is_(True),db.or_(*news_filters)).order_by(
+                PartyNews.published_at.desc().nullslast(),PartyNews.created_at.desc()).limit(4).all()
+            for item in news:
+                sources.append({"title":item.title,"type":"Actualité officielle","url":"/actualites/"+str(item.id),
+                    "excerpt":(item.summary or item.content or "")[:260]})
+
+            doc_filters=[]
+            for term in terms:
+                like="%"+term.replace("%","\\%").replace("_","\\_")+"%"
+                doc_filters.extend([PartyDocument.title.ilike(like),PartyDocument.category.ilike(like),
+                    PartyDocument.description.ilike(like),PartyDocument.filename.ilike(like)])
+            docs=PartyDocument.query.filter(PartyDocument.is_public.is_(True),db.or_(*doc_filters)).order_by(
+                PartyDocument.uploaded_at.desc()).limit(4).all()
+            for item in docs:
+                sources.append({"title":item.title,"type":"Document public · "+item.category,
+                    "url":"/documents/public/"+str(item.id)+"/telecharger","excerpt":item.description or "Document officiel disponible."})
+        except Exception:
+            app.logger.exception("Recherche locale de l'assistant PUNA impossible.")
+            db.session.rollback()
+
+    if not answer and sources:
+        answer="Voici les informations publiques trouvées sur PUNA DIGITAL pour votre question. Consultez les sources ci-dessous pour lire les détails complets."
+    elif not answer:
+        answer="Je n’ai pas trouvé de réponse vérifiable dans les informations publiques actuellement disponibles. Essayez avec un mot-clé plus précis ou consultez les rubriques Adhésion (/adhesion), Cotisation (/cotisation), Actualités (/actualites). Pour une décision ou une information officielle non publiée, contactez le Secrétariat général."
+
+    if sources:
+        answer += "\\n\\nSources disponibles :"
+        for item in sources[:6]:
+            answer += "\\n• "+item["type"]+" : "+item["title"]+" — "+item["url"]
+            if item.get("excerpt"):
+                answer += "\\n  "+item["excerpt"].replace("\\n"," ")[:220]
+    return jsonify({"answer":answer,"sources":sources,"mode":"local_free","provider":"local_database"})
+    
 @app.route("/api/gestion/recherche", methods=["POST"])
 @csrf.exempt
 @admin_required
