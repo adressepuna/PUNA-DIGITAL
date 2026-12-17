@@ -4507,31 +4507,31 @@ def cotisation():
             or amount<=0 or amount>Decimal("9999999999.99") or currency not in {"USD","CDF"}
             or method not in {"mpesa","airtel_money","orange_money","bank","card"}):
             flash("Vérifiez la référence, le montant et le moyen de paiement.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method=="card" and (currency!="USD" or amount!=amount.to_integral_value()):
             flash("Pour Visa ou Mastercard, choisissez USD et un montant entier.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method in {"mpesa","airtel_money","orange_money","card"} and amount>Decimal("1000000"):
             flash("Le montant dépasse la limite actuellement acceptée par la passerelle.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         if method in {"mpesa","airtel_money","orange_money"}:
             digits="".join(ch for ch in phone if ch.isdigit())
             if not phone.startswith("+243") or len(digits) not in (12,13):
                 flash("Pour Mobile Money, indiquez un numéro congolais au format +243…","error")
-                return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+                return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         member=MembershipApplication.query.filter_by(reference=member_ref,status="approved").first()
         if not member:
             flash("Référence inconnue ou adhésion non encore validée. Contactez le secrétariat.","error")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),400
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),400
         sandbox = _malipo_enabled() and _malipo_is_sandbox() and method in {"mpesa","airtel_money","orange_money","card"}
         if sandbox and not (session.get("admin_authenticated") and _module_access("finances")):
             flash("Le paiement en ligne est en test et réservé au service financier. Aucun débit réel ne peut être effectué.","warning")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled()),403
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled()),403
         dues_period=datetime.now(timezone.utc).strftime("%Y-%m")
         dues_key="dues_period_"+str(member.id)+"_"+dues_period
         if not sandbox and ApplicationSetting.query.filter_by(key=dues_key).first():
             flash("La cotisation de "+dues_period+" est déjà enregistrée ou en attente de confirmation. Contactez le service financier.","warning")
-            return render_template("cotisation.html",malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
+            return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled(),dues_period=dues_period),409
         ref="PAY-"+secrets.token_hex(5).upper()
         db.session.add(ContributionRequest(reference=ref,member_reference=member_ref,amount=amount,
             currency=currency,method=method,payer_phone=phone,status="test_pending" if sandbox else "pending"))
@@ -4540,7 +4540,7 @@ def cotisation():
         db.session.commit()
         return render_template("cotisation_confirmation.html",reference=ref,method=method,
             malipo_enabled=_malipo_enabled(),sandbox=sandbox)
-    return render_template("cotisation.html",malipo_enabled=_malipo_enabled())
+    return render_template("cotisation.html",sandbox_mode=_malipo_enabled() and _malipo_is_sandbox(),malipo_enabled=_malipo_enabled())
 
 
 from threading import Lock
