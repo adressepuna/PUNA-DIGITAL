@@ -3526,7 +3526,23 @@ def public_event_detail(event_id):
     item=db.session.get(PartyEvent,event_id) or abort(404)
     if (item.status or "").lower() in {"cancelled","annulee","annulée","draft","brouillon"}:
         abort(404)
-    return render_template("public_event_detail.html", item=item, canonical_url=url_for("public_event_detail",event_id=item.id,_external=True))
+    canonical = url_for("public_event_detail",event_id=item.id,_external=True)
+    event_schema = {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": item.title,
+        "description": item.description,
+        "startDate": item.starts_at.isoformat() if item.starts_at else None,
+        "endDate": item.ends_at.isoformat() if item.ends_at else None,
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "location": {"@type": "Place", "name": item.location or "Lieu à confirmer",
+                     "address": {"@type": "PostalAddress", "addressCountry": "CD"}},
+        "organizer": {"@type": "Organization", "name": "Parti de l’Unité Nationale (PUNA)",
+                      "url": "https://punardc.org"},
+        "url": canonical,
+    }
+    return render_template("public_event_detail.html", item=item, canonical_url=canonical, event_schema=event_schema)
 
 
 
