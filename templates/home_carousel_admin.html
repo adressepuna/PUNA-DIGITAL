@@ -3,6 +3,18 @@
 {% block content %}
 <section class="page-heading"><div><span class="eyebrow">COMMUNICATION INSTITUTIONNELLE</span><h1>Carrousel d’accueil</h1><p>Gérez les images et messages affichés immédiatement sous l’en-tête du site public.</p></div></section>
 <section class="panel carousel-admin-intro"><b>Conseil de qualité</b><p>Importez des photos haute résolution. L’image entière est conservée : aucun recadrage forcé. Formats PNG, JPG ou WebP, 8 Mo maximum.</p></section>
+<section class="panel">
+<div class="panel-heading"><div><span class="eyebrow">CONTENU DÉJÀ PRÉSENT SUR L’ACCUEIL</span><h2>Éléments automatiques</h2></div></div>
+<p class="muted">Ces éléments peuvent apparaître dans le carrousel d’accueil lorsque vous n’avez pas encore ajouté de diapositives personnalisées. Ils se modifient dans leur module d’origine : les portraits dans Responsables, le logo dans Identité & coordonnées.</p>
+<div class="module-record-grid">
+<article class="record-card"><div class="record-avatar">P</div><div><span class="eyebrow">IDENTITÉ DU PARTI</span><h3>Logo officiel PUNA</h3><p>Image institutionnelle utilisée par défaut sur l’accueil.</p><a href="{{ url_for('manage_brand_identity') }}">Modifier le logo →</a></div></article>
+{% for person in automatic_officials %}
+<article class="record-card">
+{% if person.portrait_data %}<img src="{{ url_for('official_portrait',official_id=person.id) }}" alt="Portrait {{ person.full_name|e }}">{% elif person.portrait_url %}<img src="{{ person.portrait_url }}" alt="Portrait {{ person.full_name|e }}">{% else %}<div class="record-avatar">{{ person.full_name[:1] }}</div>{% endif %}
+<div><span class="eyebrow">RESPONSABLE ACTIF</span><h3>{{ person.full_name }}</h3><p>{{ person.title }}</p><a href="{{ url_for('responsables_module') }}">Modifier la fiche / le portrait →</a></div>
+</article>
+{% else %}<p class="muted">Aucun responsable actif enregistré.</p>{% endfor %}
+</div></section>
 <section class="carousel-admin-grid">
 <div class="panel"><div class="panel-heading"><div><span class="eyebrow">NOUVELLE DIAPOSITIVE</span><h2>Ajouter une image</h2></div></div>
 <form method="post" enctype="multipart/form-data" class="carousel-admin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="save">
