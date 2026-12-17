@@ -199,6 +199,24 @@
  .puna-assist-panel{left:12px!important;right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-height:min(72dvh,620px)!important}
 }
 </style>
+
+<style id="puna-assistant-mobile-fix">
+/* PUNA DIGITAL — formulaire assistant mobile : zone de saisie réellement extensible */
+.puna-assist-panel{height:min(640px,82dvh)!important;max-height:min(640px,82dvh)!important;min-height:320px!important;display:none;flex-direction:column!important}
+.puna-assist-panel.open{display:flex!important}
+.puna-assist-messages{flex:1 1 auto!important;min-height:110px!important;max-height:none!important;overflow-y:auto!important}
+.puna-assist-form{display:flex!important;flex-direction:row!important;align-items:stretch!important;gap:9px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+.puna-assist-form textarea{display:block!important;flex:1 1 0!important;width:0!important;min-width:0!important;max-width:none!important;height:68px!important;min-height:68px!important;max-height:120px!important;box-sizing:border-box!important;color:#17243d!important;background:#fff!important;font-size:16px!important;line-height:1.45!important;padding:12px!important;opacity:1!important}
+.puna-assist-form textarea::placeholder{color:#718096!important;opacity:1!important}
+.puna-assist-form button{flex:0 0 104px!important;width:104px!important;min-width:104px!important;max-width:104px!important;height:68px!important;min-height:68px!important;white-space:normal!important;padding:0 8px!important}
+.puna-assist-msg{overflow-wrap:anywhere!important}
+@media(max-width:520px){
+ .puna-assist-panel{left:10px!important;right:10px!important;bottom:calc(74px + env(safe-area-inset-bottom,0px))!important;width:auto!important;height:min(68dvh,590px)!important;max-height:min(68dvh,590px)!important;min-height:300px!important;border-radius:18px!important}
+ .puna-assist-form{padding:10px!important;gap:7px!important}
+ .puna-assist-form textarea{height:72px!important;min-height:72px!important;font-size:16px!important}
+ .puna-assist-form button{flex-basis:92px!important;width:92px!important;min-width:92px!important;max-width:92px!important;height:72px!important;min-height:72px!important;font-size:14px!important}
+}
+</style>
 <button class="puna-assist-launch" id="punaAssistLaunch" type="button" aria-expanded="false">✦ Assistant du Parti</button>
 <section class="puna-assist-panel" id="punaAssistPanel" aria-label="Assistant du Parti de l’Unité Nationale">
  <header class="puna-assist-head"><div><strong>Assistant du Parti</strong><small>Parti de l’Unité Nationale · Aide numérique</small></div><button class="puna-assist-close" id="punaAssistClose" type="button" aria-label="Fermer">×</button></header>
@@ -215,7 +233,7 @@
  launch.addEventListener('click',()=>panel.classList.contains('open')?hide():show());close.addEventListener('click',hide);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
  form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q||busy)return;busy=true;const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Envoi…';input.disabled=true;input.value='';add(q,'user');history.push({role:'user',content:q});const wait=add('Je prépare une réponse…');const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
- try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)}),signal:ctl.signal});const d=await r.json().catch(()=>({error:'Réponse serveur illisible.'}));if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');wait.textContent=d.answer;history.push({role:'assistant',content:d.answer})}
+ try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-8)}),signal:ctl.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){throw new Error(r.status===401||r.status===403?'Votre session a expiré. Reconnectez-vous puis réessayez.':'Le serveur a renvoyé une réponse HTML au lieu du JSON attendu. Vérifiez la route API.')}if(!r.ok)throw new Error(d.error||('Erreur serveur ('+r.status+').'));if(!d.answer)throw new Error('Aucune réponse reçue.');wait.textContent=d.answer;history.push({role:'assistant',content:d.answer})}
  catch(err){wait.textContent=err.name==='AbortError'?'La demande prend trop de temps. Vérifiez la connexion puis réessayez.':(err.message||'Service IA indisponible.')}
  finally{clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Envoyer';input.disabled=false;messages.scrollTop=messages.scrollHeight;input.focus()}
  });
@@ -226,7 +244,7 @@
  const f=document.getElementById('punaGlobalSearch'),i=document.getElementById('punaGlobalSearchInput'),box=document.getElementById('punaGlobalSearchResults');if(!f||!i||!box)return;let timer,seq=0;
  const msg=t=>{box.replaceChildren();const d=document.createElement('div');d.className='search-status';d.textContent=t;box.appendChild(d);box.classList.add('open')};
  const run=async()=>{const q=i.value.trim(),id=++seq;if(q.length<2){box.classList.remove('open');return}msg('Recherche en cours…');
- try{const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'quick'})});const d=await r.json();if(id!==seq)return;if(!r.ok)throw new Error(d.error||'Recherche indisponible');box.replaceChildren();const rows=d.results||[];if(!rows.length){const n=document.createElement('div');n.className='search-status';n.textContent='Aucun résultat pour « '+q+' ».';box.appendChild(n)}
+ try{const r=await fetch('/api/gestion/recherche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:'quick'})});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch(_){if(id!==seq)return;throw new Error(r.status===401||r.status===403?'Votre session de gestion a expiré. Reconnectez-vous.':'Le serveur a renvoyé une page HTML au lieu des résultats. Vérifiez la session et la route API.')}if(id!==seq)return;if(!r.ok)throw new Error(d.error||'Recherche indisponible');box.replaceChildren();const rows=d.results||[];if(!rows.length){const n=document.createElement('div');n.className='search-status';n.textContent='Aucun résultat pour « '+q+' ».';box.appendChild(n)}
  rows.forEach(v=>{const a=document.createElement('a');a.href=v.url;a.textContent=v.title;const sm=document.createElement('small');sm.textContent=(v.type||'Résultat')+' · '+(v.detail||'');a.appendChild(sm);box.appendChild(a)});box.classList.add('open')
  }catch(e){if(id===seq)msg(e.message||'Recherche impossible.')}};
  i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,180)});f.addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);run()});i.addEventListener('keydown',e=>{if(e.key==='Escape')box.classList.remove('open')});document.addEventListener('click',e=>{if(!f.contains(e.target)&&!box.contains(e.target))box.classList.remove('open')});
