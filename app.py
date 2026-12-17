@@ -28,7 +28,7 @@ if not secret_key and (os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("
 app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 url = os.environ.get("DATABASE_URL", "sqlite:///puna_dev.db")
 if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
-app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=12*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
+app.config.update(SQLALCHEMY_DATABASE_URI=url, SQLALCHEMY_TRACK_MODIFICATIONS=False, MAX_CONTENT_LENGTH=55*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=(os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0") == "1"), PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8))
 csrf = CSRFProtect(app)
 db = SQLAlchemy(app)
 
@@ -1202,6 +1202,25 @@ class PartyDocument(db.Model):
     is_public=db.Column(db.Boolean,nullable=False,default=False)
     uploaded_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
 
+class PartyMedia(db.Model):
+    __tablename__="party_media"
+    id=db.Column(db.Integer,primary_key=True)
+    title=db.Column(db.String(180),nullable=False)
+    description=db.Column(db.String(800),nullable=False,default="")
+    album=db.Column(db.String(120),nullable=False,default="Galerie officielle",index=True)
+    media_type=db.Column(db.String(12),nullable=False,index=True)
+    filename=db.Column(db.String(255),nullable=False)
+    mimetype=db.Column(db.String(100),nullable=False)
+    file_data=db.Column(db.LargeBinary,nullable=False)
+    thumbnail_data=db.Column(db.LargeBinary)
+    thumbnail_mimetype=db.Column(db.String(80))
+    is_public=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    is_archived=db.Column(db.Boolean,nullable=False,default=False,index=True)
+    uploaded_by=db.Column(db.String(80),nullable=False,default="administrateur")
+    uploaded_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    published_at=db.Column(db.DateTime(timezone=True))
+
+
 class FinanceEntry(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     entry_type=db.Column(db.String(16),nullable=False)
@@ -1277,7 +1296,7 @@ ADMIN_PERMISSION_MODULES={
  "structures":"Structures", "members":"Membres et adhésions", "officials":"Responsables",
  "activities":"Activités", "news":"Actualités", "documents":"Documents",
  "finances":"Finances", "communications":"Communication et diffusion",
- "publications":"Publications membres", "settings":"Paramètres", "administration":"Administration"
+ "publications":"Publications membres", "media":"Galerie photos et vidéos", "settings":"Paramètres", "administration":"Administration"
 }
 ADMIN_PERMISSION_ACTIONS={
  "read":"Consulter", "create":"Créer", "update":"Modifier", "validate":"Valider",
@@ -1328,6 +1347,16 @@ with app.app_context():
                     continue
                 db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
     db.session.flush()
+    media_seed=ApplicationSetting.query.filter_by(key="rbac_media_permissions_seed_20261217").first()
+    if not media_seed:
+        for role_slug,actions in {"communication":set(ADMIN_PERMISSION_ACTIONS),"secretariat":{"read"},"lecture":{"read"}}.items():
+            role_record=AdminRole.query.filter_by(slug=role_slug).first()
+            if not role_record: continue
+            for action in actions:
+                permission=AdminPermission.query.filter_by(code=f"media.{action}").first()
+                if permission and not AdminRolePermission.query.filter_by(role_id=role_record.id,permission_id=permission.id).first():
+                    db.session.add(AdminRolePermission(role_id=role_record.id,permission_id=permission.id))
+        db.session.add(ApplicationSetting(key="rbac_media_permissions_seed_20261217",value="done"))
     for existing_user in AdminUser.query.all():
         legacy_role=AdminRole.query.filter_by(slug=existing_user.role).first()
         if legacy_role and not AdminUserRole.query.filter_by(user_id=existing_user.id,role_id=legacy_role.id).first():
