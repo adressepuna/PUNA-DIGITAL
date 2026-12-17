@@ -1140,6 +1140,21 @@ class AdminUserPermission(db.Model):
     __table_args__=(UniqueConstraint("user_id","permission_id",name="uq_admin_user_permission"),)
 
 
+
+
+class AdminUserScope(db.Model):
+    """Périmètre territorial unique attribué à un compte d'administration."""
+    __tablename__="admin_user_scope"
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,db.ForeignKey("admin_user.id",ondelete="CASCADE"),nullable=False,unique=True,index=True)
+    scope_type=db.Column(db.String(20),nullable=False,default="national")
+    province=db.Column(db.String(100),nullable=True,index=True)
+    unit_id=db.Column(db.Integer,db.ForeignKey("organizational_unit.id",ondelete="SET NULL"),nullable=True,index=True)
+    assigned_by=db.Column(db.String(80),nullable=False,default="system")
+    assigned_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
+    unit=db.relationship("OrganizationalUnit")
+
+
 class OrganizationalUnit(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     name=db.Column(db.String(160),nullable=False)
@@ -1510,6 +1525,81 @@ def _admin_is_superuser():
         return False
     return (db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id)
         .filter(AdminUserRole.user_id==user_id,AdminRole.slug=="super_admin",AdminRole.active.is_(True)).first() is not None)
+
+
+
+
+def _admin_scope_record(user_id=None):
+    if user_id is None:
+        user_id=session.get("admin_user_id")
+    return AdminUserScope.query.filter_by(user_id=user_id).first() if user_id else None
+
+
+def _admin_scope_unit_ids(scope):
+    """Retourne l'unité affectée et tous ses descendants, sans dépendre d'un CTE propre au SGBD."""
+    if not scope or scope.scope_type!="unit" or not scope.unit_id:
+        return set()
+    rows=OrganizationalUnit.query.with_entities(OrganizationalUnit.id,OrganizationalUnit.parent_id).all()
+    children={}
+    for unit_id,parent_id in rows:
+        children.setdefault(parent_id,set()).add(unit_id)
+    result={scope.unit_id}
+    pending=[scope.unit_id]
+    while pending:
+        current=pending.pop()
+        for child_id in children.get(current,set()):
+            if child_id not in result:
+                result.add(child_id); pending.append(child_id)
+    return result
+
+
+def _admin_scope_allows_province(province, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        return bool(province and (province or "").strip().casefold()==(scope.province or "").strip().casefold())
+    if scope.scope_type=="unit":
+        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+        return bool(unit and province and (province or "").strip().casefold()==(unit.province or "").strip().casefold())
+    return False
+
+
+def _admin_scope_allows_unit(unit_id, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+        return bool(unit and (unit.province or "").strip().casefold()==(scope.province or "").strip().casefold())
+    return bool(unit_id and unit_id in _admin_scope_unit_ids(scope)) if scope.scope_type=="unit" else False
+
+
+def _admin_scope_allows_member(member, user_id=None):
+    if _admin_is_superuser(): return True
+    scope=_admin_scope_record(user_id)
+    if not scope or scope.scope_type=="national": return True
+    if scope.scope_type=="province":
+        return _admin_scope_allows_province(member.province,user_id)
+    if scope.scope_type=="unit":
+        unit_ids=_admin_scope_unit_ids(scope)
+        if not unit_ids: return False
+        return bool(OrganizationalUnit.query.filter(OrganizationalUnit.id.in_(unit_ids),
+            db.func.lower(OrganizationalUnit.province)==(member.province or "").strip().lower()).first())
+    return False
+
+
+def _admin_scope_member_query(query=None):
+    scope=_admin_scope_record()
+    if _admin_is_superuser() or not scope or scope.scope_type=="national": return query or MembershipApplication.query
+    query=query or MembershipApplication.query
+    if scope.scope_type=="province":
+        return query.filter(db.func.lower(MembershipApplication.province)==(scope.province or "").strip().lower())
+    if scope.scope_type=="unit":
+        unit=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
+        if not unit: return query.filter(db.false())
+        return query.filter(db.func.lower(MembershipApplication.province)==(unit.province or "").strip().lower())
+    return query.filter(db.false())
 
 
 def _admin_permission_codes(user_id):
@@ -2133,6 +2223,7 @@ def member_portal():
 @role_required("super_admin","secretariat")
 def member_permissions_admin(reference):
     member = MembershipApplication.query.filter_by(reference=reference, status="approved").first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     account = _member_account_for(member, create=True)
     permissions = MemberPermission.query.filter_by(account_id=account.id).first()
     if request.method == "POST":
@@ -3747,6 +3838,7 @@ def gestion_membres():
         ref=request.form.get("reference","").strip().upper()
         action=request.form.get("action","")
         member=MembershipApplication.query.filter_by(reference=ref).first_or_404()
+        if not _admin_scope_allows_member(member): abort(404)
         if action=="approve":
             member.status="approved"
             if not member.member_number:
@@ -3797,7 +3889,7 @@ def gestion_membres():
     territory_filter=request.args.get("residence_territory","").strip()
     commune_filter=request.args.get("residence_commune","").strip()
     status_filter=request.args.get("status","").strip().lower()
-    query=MembershipApplication.query
+    query=_admin_scope_member_query()
     if status_filter in {"pending","approved","rejected"}:
         query=query.filter(MembershipApplication.status==status_filter)
     if origin_filter: query=query.filter(MembershipApplication.origin_province==origin_filter)
@@ -4490,9 +4582,19 @@ def manage_inventory():
         flash("Bien enregistré dans l’inventaire. Aucune écriture financière n’a été créée.","success")
         return redirect(url_for("manage_inventory"))
     items=InventoryItem.query.filter_by(is_archived=False).order_by(InventoryItem.category,InventoryItem.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": items=[x for x in items if (x.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); items=[x for x in items if x.unit_id in allowed_ids]
     movements=InventoryMovement.query.order_by(InventoryMovement.created_at.desc()).limit(100).all()
     inventory_item_labels={row.id:f"{row.asset_code} · {row.name}" for row in InventoryItem.query.all()}
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.name).all()
+    scope=_admin_scope_record()
+    if scope and scope.scope_type!="national":
+        if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
+        else:
+            allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
     return render_template("module.html",module="inventory",title="Intendance & inventaire",
         description="Suivi du mobilier, des équipements, des affectations et des mouvements de patrimoine. Ce module ne gère pas l’argent.",
         inventory_items=items,inventory_movements=movements,inventory_units=units,inventory_item_labels=inventory_item_labels,
@@ -4506,7 +4608,7 @@ def update_inventory_item(item_id):
     if not _admin_has_permission("inventory.update"):
         abort(403)
     item=db.session.get(InventoryItem,item_id) or abort(404)
-    if item.is_archived: abort(404)
+    if item.is_archived or not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
     name=request.form.get("name","").strip()[:180]
     category=request.form.get("category","").strip()
     quantity=request.form.get("quantity",1,type=int)
@@ -4585,6 +4687,7 @@ def archive_inventory_item(item_id):
     if not _admin_has_permission("inventory.archive"):
         abort(403)
     item=db.session.get(InventoryItem,item_id) or abort(404)
+    if not _admin_scope_allows_unit(item.unit_id) or not _admin_scope_allows_province(item.province): abort(404)
     item.is_archived=True
     item.updated_at=datetime.now(timezone.utc)
     _audit("archivage bien inventorié","inventaire",item.id,item.asset_code)
@@ -4701,8 +4804,9 @@ def responsables_module():
             flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
+    officials=[p for p in officials if (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
-    members=MembershipApplication.query.filter_by(status="approved").order_by(MembershipApplication.province,MembershipApplication.last_name).all()
+    members=_admin_scope_member_query(MembershipApplication.query.filter_by(status="approved")).order_by(MembershipApplication.province,MembershipApplication.last_name).all()
     return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
 
 @app.route("/parametres/representants")
@@ -5063,6 +5167,35 @@ def assign_admin_user_roles(user_id):
     return redirect(url_for("administration_module"))
 
 
+
+
+@app.route("/administration/comptes/<int:user_id>/perimetre",methods=["POST"])
+@admin_required
+def set_admin_user_scope(user_id):
+    if not _admin_is_superuser(): abort(403)
+    user=db.session.get(AdminUser,user_id) or abort(404)
+    if user.id==session.get("admin_user_id"): abort(403)
+    scope_type=request.form.get("scope_type","national").strip().lower()
+    province=request.form.get("province","").strip()[:100]
+    unit_id=request.form.get("unit_id",type=int)
+    if scope_type not in {"national","province","unit"}: abort(400)
+    unit=db.session.get(OrganizationalUnit,unit_id) if unit_id else None
+    if scope_type=="province" and not province: abort(400)
+    if scope_type=="unit" and not unit: abort(400)
+    if scope_type!="province": province=""
+    if scope_type!="unit": unit_id=None
+    scope=AdminUserScope.query.filter_by(user_id=user.id).first()
+    if scope is None:
+        scope=AdminUserScope(user_id=user.id); db.session.add(scope)
+    scope.scope_type=scope_type; scope.province=province or None; scope.unit_id=unit_id
+    scope.assigned_by=session.get("admin_username","administrateur")
+    _audit("modification périmètre territorial","administrateur",user.id,
+        f"{user.username} · {scope_type} · {province or (unit.name if unit else 'National')}")
+    db.session.commit()
+    flash("Périmètre territorial enregistré. Les accès hors périmètre sont refusés côté serveur.","success")
+    return redirect(url_for("administration_module"))
+
+
 @app.route("/administration/comptes/<int:user_id>/permission",methods=["POST"])
 @admin_required
 def set_admin_user_permission(user_id):
@@ -5131,6 +5264,7 @@ def edit_admin_user(user_id):
 @role_required("super_admin","secretariat","organisation")
 def edit_membership_application(reference):
     member=MembershipApplication.query.filter_by(reference=reference).first_or_404()
+    if not _admin_scope_allows_member(member): abort(404)
     fields={
       "first_name":(100,True),"last_name":(120,True),"post_nom":(120,False),
       "phone":(40,True),"email":(180,False),"province":(100,True),
@@ -5157,6 +5291,8 @@ def edit_module_record(entity,item_id):
     models={"structures":OrganizationalUnit,"responsables":PartyOfficial,"activites":PartyEvent,"actualites":PartyNews,"documents":PartyDocument}
     if entity not in models or not _module_access(entity): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     form=request.form
     if entity=="structures":
         name=form.get("name","").strip(); level=form.get("level","").strip()
@@ -5231,6 +5367,8 @@ def archive_module_record(entity,item_id):
     role_map={"structures":{"super_admin","secretariat","organisation"},"responsables":{"super_admin","secretariat","organisation"},"activites":{"super_admin","secretariat","organisation","communication"},"actualites":{"super_admin","secretariat","communication"},"documents":{"super_admin","secretariat","communication"}}
     if entity not in models or session.get("admin_role","super_admin") not in role_map.get(entity,set()): abort(403)
     item=db.session.get(models[entity],item_id) or abort(404)
+    if entity=="structures" and not _admin_scope_allows_unit(item.id): abort(404)
+    if entity=="responsables" and not ((item.unit_id and _admin_scope_allows_unit(item.unit_id)) or (not item.unit_id and item.member and _admin_scope_allows_member(item.member))): abort(404)
     label=(getattr(item,"name",None) or getattr(item,"title",None) or getattr(item,"full_name",None) or str(item_id))[:240]
     if not AdminTrashEntry.query.filter_by(entity=entity,item_id=item_id).first():
         db.session.add(AdminTrashEntry(entity=entity,item_id=item_id,label=label,deleted_by=session.get("admin_username","administrateur")))
