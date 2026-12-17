@@ -3535,6 +3535,39 @@ def public_news_detail(news_id):
     return render_template("public_news_detail.html", item=item, canonical_url=canonical, news_schema=news_schema)
 
 
+
+@app.route("/activites/archives")
+def public_events_archive():
+    now=datetime.now(timezone.utc)
+    archived=PartyEvent.query.filter(PartyEvent.starts_at < now).filter(
+        ~PartyEvent.status.in_(["cancelled","annulee","annulée","draft","brouillon"])
+    ).order_by(PartyEvent.starts_at.desc()).limit(100).all()
+    return render_template("public_events_archive.html", events=archived)
+
+
+@app.route("/communication/<kind>/<int:item_id>")
+def public_share_poster(kind,item_id):
+    if kind=="actualite":
+        item=db.session.get(PartyNews,item_id) or abort(404)
+        if not item.is_published: abort(404)
+        canonical=url_for("public_news_detail",news_id=item.id,_external=True)
+        image=(url_for("news_image",news_id=item.id,_external=True) if item.image_data
+               else item.image_url or url_for("brand_logo",key="primary",_external=True))
+        description=item.summary
+        date_label=(item.published_at.strftime("%d/%m/%Y") if item.published_at else item.created_at.strftime("%d/%m/%Y"))
+    elif kind=="activite":
+        item=db.session.get(PartyEvent,item_id) or abort(404)
+        if (item.status or "").lower() in {"cancelled","annulee","annulée","draft","brouillon"}: abort(404)
+        canonical=url_for("public_event_detail",event_id=item.id,_external=True)
+        image=url_for("brand_logo",key="primary",_external=True)
+        description=item.description
+        date_label=item.starts_at.strftime("%d/%m/%Y · %H:%M")
+    else:
+        abort(404)
+    share_text=f"{item.title} — {description[:260]} {canonical}"
+    return render_template("public_share_poster.html",item=item,kind=kind,canonical_url=canonical,
+                           image_url=image,description=description,date_label=date_label,share_text=share_text)
+
 @app.route("/activites/<int:event_id>")
 def public_event_detail(event_id):
     item=db.session.get(PartyEvent,event_id) or abort(404)
