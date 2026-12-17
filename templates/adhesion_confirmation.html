@@ -1,1 +1,21 @@
-{% extends "base_public.html" %}{% block title %}Demande reçue · PUNA{% endblock %}{% block content %}<section class="public-section form-page"><div class="section-kicker">{{ tr('SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE') }}</div><h1>{{ tr('Votre fiche a bien été transmise.') }}</h1><p class="form-intro">{{ tr('Votre demande d’adhésion électronique, avec photo et signature, a été enregistrée. Elle reste soumise à l’examen et au visa des services compétents du PUNA. Cette confirmation ne constitue pas une admission définitive.') }}</p><div class="reference-box">{{ tr("Référence de suivi :") }} <strong>{{ reference }}</strong></div>{% if email_sent %}<p>Une fiche PDF de dépôt vient d’être envoyée à <strong>{{ email }}</strong>.</p>{% else %}<p>Votre demande est enregistrée. L’envoi du document par e-mail sera disponible dès que le service de messagerie sera configuré par l’administration.</p>{% endif %}<p>{{ tr("Conservez cette référence pour tout échange avec le secrétariat.") }}</p><a class="btn-gold" href="/">{{ tr('Retour à l’accueil') }}</a></section>{% endblock %}
+{% extends "base_public.html" %}{% block title %}Demande reçue · PUNA{% endblock %}{% block content %}<section class="public-section form-page"><div class="section-kicker">{{ tr('SECRÉTARIAT GÉNÉRAL · DEMANDE ENREGISTRÉE') }}</div><h1>{{ tr('Votre fiche a bien été transmise.') }}</h1><p class="form-intro">{{ tr('Votre demande d’adhésion électronique, avec photo et signature, a été enregistrée. Elle reste soumise à l’examen et au visa des services compétents du PUNA. Cette confirmation ne constitue pas une admission définitive.') }}</p><div class="reference-box">{{ tr("Référence de suivi :") }} <strong>{{ reference }}</strong></div>{% if email_sent %}<p>Une fiche PDF de dépôt vient d’être envoyée à <strong>{{ email }}</strong>.</p>{% else %}<p>Votre demande est enregistrée. L’envoi du document par e-mail sera disponible dès que le service de messagerie sera configuré par l’administration.</p>{% endif %}<p>{{ tr("Conservez cette référence pour tout échange avec le secrétariat.") }}</p><a class="btn-gold" href="/">{{ tr('Retour à l’accueil') }}</a><div class="membership-voice-confirm" style="margin:22px 0;padding:18px;border:1px solid #dbe5f2;border-radius:16px;background:#f7faff">
+<strong>Message de félicitations · Parti de l’Unité Nationale</strong>
+<p>Votre demande a bien été transmise. Écoutez nos félicitations en français, lingala ou anglais.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" onclick="punaSpeak('fr')">Écouter en français</button>
+<button type="button" onclick="punaSpeak('ln')">Yoka na Lingala</button>
+<button type="button" onclick="punaSpeak('en')">Listen in English</button>
+</div></div>
+<script>
+function punaSpeak(lang){
+ if(!('speechSynthesis'in window)){alert('La lecture vocale n’est pas disponible sur cet appareil.');return}
+ const first={{ first_name|default('cher membre')|tojson }};
+ const messages={
+ fr:'Félicitations '+first+' ! Votre demande d’adhésion au Parti de l’Unité Nationale a bien été transmise. Merci pour votre confiance et votre engagement. Votre dossier sera examiné par les services compétents. Cette confirmation ne signifie pas encore que votre adhésion est validée.',
+ ln:'Mabonzi '+first+' ! Tosengi yo koyeba ete mokanda na yo ya kosenga kokota na Parti de l’Unité Nationale etindami malamu. Matondi mpo na confiance na yo. Bato oyo bazali na mokumba bakotalela dossier na yo.',
+ en:'Congratulations '+first+'! Your membership application to the National Unity Party, the Parti de l’Unité Nationale, has been successfully submitted. Thank you for your trust and commitment. The relevant office will review your application. This confirmation is not yet final membership approval.'
+ };
+ const u=new SpeechSynthesisUtterance(messages[lang]||messages.fr);u.lang={fr:'fr-FR',ln:'ln-CD',en:'en-US'}[lang];u.rate=.92;u.pitch=1; speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+window.addEventListener('load',()=>setTimeout(()=>punaSpeak('fr'),700));
+</script></section>{% endblock %}
