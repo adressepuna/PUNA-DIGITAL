@@ -2513,7 +2513,8 @@ def finance_entry_receipt(entry_id):
         receipt_format=receipt_format,printed_at=datetime.now(timezone.utc))
 
 
-@app.route("/accueil/carrousel", methods=["GET", "POST"])\n@app.route("/parametres/carrousel", methods=["GET", "POST"])
+@app.route("/accueil/carrousel", methods=["GET", "POST"])
+@app.route("/parametres/carrousel", methods=["GET", "POST"])
 @role_required("super_admin","informaticien")
 def manage_home_carousel():
     if request.method == "POST":
