@@ -234,6 +234,8 @@ def test_dashboard_has_live_kpis_and_chart(monkeypatch):
     assert response.status_code == 200
     assert b"punaMembershipBars" in response.data
     assert b"Centre de pilotage" in response.data
+    assert b"admin-top-navigation" in response.data
+    assert b"Organisation" in response.data
 
 
 def test_management_modules_are_operational_and_role_limited():
