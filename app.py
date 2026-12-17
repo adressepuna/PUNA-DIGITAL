@@ -5108,16 +5108,32 @@ def malipo_webhook():
         return {"ok":False,"error":"invalid_signature"},400
     try: event=json.loads(raw.decode("utf-8"))
     except (ValueError,UnicodeDecodeError): return {"ok":False,"error":"invalid_json"},400
-    event_id=str(event.get("id") or "")
-    event_type=str(event.get("type") or "")
-    charge_id=str((((event.get("data") or {}).get("object") or {}).get("id")) or "")
-    if not event_id or not charge_id: return {"ok":False,"error":"invalid_event"},400
+    if not isinstance(event, dict):
+        return {"ok":False,"error":"invalid_event"},400
+    event_id=event.get("id")
+    event_type=event.get("type")
+    if not isinstance(event_id,str) or not event_id or not isinstance(event_type,str) or not event_type:
+        return {"ok":False,"error":"invalid_event"},400
+    if event_type not in {"charge.succeeded","charge.failed","charge.declined","charge.expired"}:
+        return {"ok":True,"ignored":True},200
+    data=event.get("data")
+    if not isinstance(data,dict):
+        return {"ok":False,"error":"invalid_event"},400
+    obj=data.get("object")
+    # Standard envelope contains a nested charge; some deliveries contain
+    # a flat charge with object="charge". Never trust amounts from the webhook.
+    if isinstance(obj,dict):
+        charge_id=obj.get("id")
+    elif obj=="charge" or obj is None:
+        charge_id=data.get("id")
+    else:
+        return {"ok":False,"error":"invalid_event"},400
+    if not isinstance(charge_id,str) or not charge_id or len(charge_id)>160:
+        return {"ok":False,"error":"invalid_event"},400
     if GatewayTransaction.query.filter_by(webhook_event_id=event_id).first():
         return {"ok":True,"duplicate":True},200
     gateway=GatewayTransaction.query.filter_by(provider_charge_id=charge_id).first()
     if not gateway: return {"ok":True,"ignored":True},200
-    if event_type not in {"charge.succeeded","charge.failed","charge.declined","charge.expired"}:
-        return {"ok":True,"ignored":True},200
     try:
         api_path="/transactions/" if gateway.network=="CARD" else "/charges/"
         charge=_malipo_api_request("GET",api_path+charge_id)
