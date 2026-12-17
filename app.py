@@ -4764,12 +4764,13 @@ def structures_module():
         elif level=="comite_communal_territorial": valid_parent=bool(parent and parent.level in {"comite_urbain","comite_executif_provincial"} and parent.province==province)
         elif level in {"comite_secteurs_cites","comite_groupements_quartiers_localites","cellule"}: valid_parent=bool(parent and parent.province==province)
         scope=_admin_scope_record()
+        if parent_id and (not parent or not _admin_scope_allows_unit(parent_id) or (parent.province or "").strip().casefold()!=(province or "").strip().casefold()):
+            valid_parent=False
         if scope and scope.scope_type=="province" and (province or "").strip().casefold()!=(scope.province or "").strip().casefold():
             valid_parent=False
         if scope and scope.scope_type=="unit":
             if not parent_id or not _admin_scope_allows_unit(parent_id):
                 valid_parent=False
-            allowed_ids=_admin_scope_unit_ids(scope)
             root=db.session.get(OrganizationalUnit,scope.unit_id) if scope.unit_id else None
             if not root or (province or "").strip().casefold()!=(root.province or "").strip().casefold():
                 valid_parent=False
