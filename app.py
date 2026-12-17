@@ -2592,7 +2592,8 @@ def manage_home_carousel():
             flash("Carrousel mis à jour.", "success")
         return redirect(url_for("manage_home_carousel"))
     slides=HomeCarouselSlide.query.order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
-    return render_template("home_carousel_admin.html",slides=slides)
+    automatic_officials=PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.full_name).all()
+    return render_template("home_carousel_admin.html",slides=slides,automatic_officials=automatic_officials)
 
 
 @app.route("/carrousel/image/<int:slide_id>")
