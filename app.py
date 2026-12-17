@@ -4522,6 +4522,44 @@ def create_admin_role():
     return redirect(url_for("administration_module"))
 
 
+@app.route("/administration/roles/<int:role_id>/modifier",methods=["POST"])
+@admin_required
+def edit_admin_role(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    name=request.form.get("name","").strip()[:120]
+    description=request.form.get("description","").strip()[:500]
+    if not name:
+        flash("Le nom du rôle est obligatoire.","error")
+        return redirect(url_for("administration_module"))
+    role.name=name
+    role.description=description
+    _audit("modification rôle","habilitation",role.id,name)
+    db.session.commit()
+    flash("Informations du rôle mises à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
+@app.route("/administration/roles/<int:role_id>/statut",methods=["POST"])
+@admin_required
+def toggle_admin_role(role_id):
+    if not _admin_is_superuser(): abort(403)
+    role=db.session.get(AdminRole,role_id) or abort(404)
+    if role.is_system or role.slug=="super_admin":
+        flash("Les rôles système ne peuvent pas être désactivés.","error")
+        return redirect(url_for("administration_module"))
+    if role.active:
+        assigned_count=AdminUserRole.query.filter_by(role_id=role.id).count()
+        if assigned_count:
+            flash("Réaffectez d’abord les comptes utilisant ce rôle avant de le désactiver.","error")
+            return redirect(url_for("administration_module"))
+    role.active=not role.active
+    _audit("activation rôle" if role.active else "désactivation rôle","habilitation",role.id,role.name)
+    db.session.commit()
+    flash("Statut du rôle mis à jour.","success")
+    return redirect(url_for("administration_module"))
+
+
 @app.route("/administration/roles/<int:role_id>/permissions",methods=["POST"])
 @admin_required
 def update_admin_role_permissions(role_id):
