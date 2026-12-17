@@ -98,3 +98,28 @@ Les rôles initiaux seront fournis comme modèles modifiables : Administrateur g
 ## 6. Limites de cet audit
 
 Cet audit est fondé sur les fichiers du dépôt accessibles au moment indiqué. Il ne constitue pas une validation de la production Railway, ni un test d'exécution complet de l'application. Les tests existants ont été inspectés, mais leur exécution sur une base de test n'a pas encore été réalisée dans cet environnement.
+
+
+## 7. Réalisation sur la branche de travail
+
+Les éléments suivants ont été ajoutés après l'audit :
+
+- Tables RBAC additives : rôles, permissions, liaisons rôle-permission, affectations multiples compte-rôle et exceptions individuelles autoriser/refuser.
+- Rôles initiaux : Présidence nationale, Secrétaire permanent, Intendance et Informaticien, en plus des rôles historiques.
+- Les permissions par défaut sont initialisées une seule fois. Les réglages personnalisés ne sont pas réappliqués à chaque redémarrage.
+- Les contrôles des modules et des routes sensibles utilisent les permissions effectives côté serveur.
+- L'Intendance est créée sans droits financiers ; le cumul des rôles Intendance et Finances et les dérogations financières individuelles à un compte Intendance sont bloqués.
+- L'administration permet de créer/modifier/désactiver des rôles, de gérer leurs permissions, d'attribuer plusieurs fonctions à un compte et d'ajouter une exception individuelle.
+- La navigation horizontale sur ordinateur est ajoutée. Les menus ordinateur et téléphone sont filtrés à partir des permissions effectives ; le tiroir mobile existant est conservé.
+- Le formulaire photo d'adhésion permet de supprimer la photo choisie et de recommencer.
+
+### Validation automatisée
+
+Une exécution GitHub Actions a réussi sur le commit `0b7f821a629f9bc73bceb31b9d08f954cf2c9481` : **46 tests réussis**. Cette exécution précède les dernières retouches de navigation et de présentation RBAC ; la validation du commit final doit donc être confirmée séparément.
+
+### Éléments encore non livrés
+
+- Portée des permissions par province, fédération ou structure, avec contrôle d'accès aux enregistrements individuels.
+- Module de galerie photos/vidéos avec albums et lecteur intégré.
+- Module d'inventaire/intendance et espaces métiers dédiés.
+- Tests de migration sur une copie PostgreSQL représentative et revue visuelle sur téléphone et ordinateur.
