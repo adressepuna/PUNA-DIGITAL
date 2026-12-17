@@ -4905,7 +4905,13 @@ def responsables_module():
             flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
     officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
-    officials=[p for p in officials if (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
+    # Au niveau national, afficher aussi les fiches historiques non rattachées
+    # à une structure ou à un dossier membre : elles doivent rester modifiables.
+    # Les administrateurs territoriaux ne voient que leur périmètre autorisé.
+    if scope and scope.scope_type!="national":
+        officials=[p for p in officials if
+            (p.unit_id and _admin_scope_allows_unit(p.unit_id)) or
+            (not p.unit_id and p.member and _admin_scope_allows_member(p.member))]
     units=OrganizationalUnit.query.filter_by(active=True).order_by(OrganizationalUnit.province,OrganizationalUnit.name).all()
     if scope and scope.scope_type!="national":
         if scope.scope_type=="province": units=[u for u in units if (u.province or "").strip().casefold()==(scope.province or "").strip().casefold()]
