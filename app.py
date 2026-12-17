@@ -1425,13 +1425,105 @@ def admin_required(view):
         return view(*args, **kwargs)
     return wrapped
 
+def _admin_is_superuser():
+    if session.get("admin_role")=="super_admin":
+        return True
+    user_id=session.get("admin_user_id")
+    if not user_id:
+        return False
+    return (db.session.query(AdminUserRole.id).join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+        .filter(AdminUserRole.user_id==user_id,AdminRole.slug=="super_admin",AdminRole.active.is_(True)).first() is not None)
+
+
+def _admin_permission_codes(user_id):
+    if not user_id:
+        legacy=session.get("admin_role","")
+        if legacy=="super_admin":
+            return {"*"}
+        role=AdminRole.query.filter_by(slug=legacy,active=True).first()
+        if not role:
+            return set()
+        return {row.code for row in db.session.query(AdminPermission.code)
+            .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+            .filter(AdminRolePermission.role_id==role.id).all()}
+    assigned=(db.session.query(AdminPermission.code)
+        .join(AdminRolePermission,AdminRolePermission.permission_id==AdminPermission.id)
+        .join(AdminUserRole,AdminUserRole.role_id==AdminRolePermission.role_id)
+        .join(AdminRole,AdminRole.id==AdminUserRole.role_id)
+        .filter(AdminUserRole.user_id==user_id,AdminRole.active.is_(True)).all())
+    codes={row[0] for row in assigned}
+    overrides=(db.session.query(AdminPermission.code,AdminUserPermission.allowed)
+        .join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id)
+        .filter(AdminUserPermission.user_id==user_id).all())
+    for code,allowed in overrides:
+        if allowed:
+            codes.add(code)
+        else:
+            codes.discard(code)
+    return codes
+
+
+def _admin_has_permission(code):
+    if _admin_is_superuser():
+        return True
+    return code in _admin_permission_codes(session.get("admin_user_id"))
+
+
+def _permission_module_for_endpoint(endpoint):
+    mapping={
+      "member_permissions_admin":"members","manage_member_publications":"publications",
+      "manage_contributions":"finances","record_local_contribution":"finances",
+      "contribution_receipt":"finances","finance_entry_receipt":"finances",
+      "manage_home_carousel":"settings","manage_notification_settings":"settings",
+      "manage_brand_identity":"settings","manage_tariffs":"finances",
+      "manage_broadcasts":"communications","broadcast_detail":"communications",
+      "broadcast_send":"communications","manage_email_campaigns":"communications",
+      "email_campaign_detail":"communications","email_campaign_test":"communications",
+      "email_campaign_send":"communications","manage_member_cards":"members",
+      "issue_member_card":"members","carte_membre":"members","carte_membre_qr":"members",
+      "local_membership":"members","bulk_membership_actions":"members",
+      "gestion_membres":"members","edit_finance_entry":"finances",
+      "void_finance_entry":"finances","edit_membership_application":"members",
+      "admin_trash":"administration","admin_trash_restore":"administration",
+      "admin_trash_delete":"administration","admin_trash_empty":"administration",
+      "audit_center":"administration"
+    }
+    return mapping.get(endpoint)
+
+
+def _permission_action_for_request(endpoint):
+    if request.method=="GET":
+        return "read"
+    if endpoint in {"manage_contributions","bulk_membership_actions","gestion_membres","issue_member_card"}:
+        return "validate"
+    if endpoint in {"broadcast_send","email_campaign_send","manage_member_publications"}:
+        return "publish"
+    if endpoint in {"edit_finance_entry","edit_membership_application","manage_tariffs","manage_brand_identity","manage_notification_settings","manage_home_carousel"}:
+        return "update"
+    if endpoint in {"void_finance_entry","admin_trash_delete","admin_trash_empty"}:
+        return "delete"
+    if endpoint.startswith("edit_"):
+        return "update"
+    return "create"
+
+
 def role_required(*roles):
     def decorator(view):
         @wraps(view)
         @admin_required
         def wrapped(*args, **kwargs):
-            if session.get("admin_role","super_admin") not in roles:
-                abort(403)
+            if "super_admin" in roles and len(roles)==1:
+                if not _admin_is_superuser():
+                    abort(403)
+                return view(*args, **kwargs)
+            module=_permission_module_for_endpoint(request.endpoint)
+            if not module:
+                if not any(session.get("admin_role")==role for role in roles):
+                    abort(403)
+            else:
+                action=_permission_action_for_request(request.endpoint)
+                if not _admin_has_permission(f"{module}.{action}") and not _admin_has_permission(f"{module}.manage"):
+                    abort(403)
             return view(*args, **kwargs)
         return wrapped
     return decorator
@@ -4055,18 +4147,16 @@ def malipo_webhook():
 
 
 def _module_access(section):
-    role=session.get("admin_role","super_admin")
-    if role=="lecture" and request.method=="POST":
+    if _admin_is_superuser():
+        return True
+    modules={"structures":"structures","membres":"members","responsables":"officials",
+        "activites":"activities","actualites":"news","documents":"documents",
+        "finances":"finances","administration":"administration"}
+    module=modules.get(section)
+    if not module:
         return False
-    allowed={
-      "super_admin":{"*"},
-      "secretariat":{"structures","membres","responsables","activites","actualites","documents"},
-      "organisation":{"structures","responsables","activites","membres"},
-      "communication":{"actualites","documents","activites"},
-      "finances":{"finances"},
-      "lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}
-    }
-    return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
+    action="read" if request.method=="GET" else _permission_action_for_request(request.endpoint or "")
+    return _admin_has_permission(f"{module}.{action}") or _admin_has_permission(f"{module}.manage")
 
 @app.route("/structures",methods=["GET","POST"])
 @admin_required
