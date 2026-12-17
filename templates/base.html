@@ -261,5 +261,55 @@
 <script>
 (()=>{const w={{ session.get('welcome_voice')|tojson }};if(!w||!w.name)return;const key='puna-welcome-admin-'+w.name+'-'+w.function;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');window.addEventListener('load',()=>setTimeout(()=>{if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance('Bienvenue '+w.name+' dans votre espace du Parti de l’Unité Nationale. Votre fonction est : '+w.function+'. Nous vous souhaitons une excellente session.');u.lang='fr-FR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u)},1000),{once:true})})();
 </script>
+
+<style id="puna-deep-search-contrast-fix">
+/* Bouton de recherche approfondie : contraste fort sur le menu mobile */
+#admin-navigation .puna-global-search button#punaDeepSearchButton,
+#admin-navigation .puna-global-search #punaDeepSearchButton,
+.puna-global-search-wrap .puna-global-search button#punaDeepSearchButton{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:48px!important;
+  padding:12px 14px!important;
+  margin-top:2px!important;
+  border:2px solid #fff!important;
+  border-radius:11px!important;
+  background:#f0ca55!important;
+  color:#102b5b!important;
+  -webkit-text-fill-color:#102b5b!important;
+  opacity:1!important;
+  visibility:visible!important;
+  filter:none!important;
+  text-shadow:none!important;
+  font-size:15px!important;
+  font-weight:900!important;
+  line-height:1.25!important;
+  letter-spacing:.1px!important;
+  white-space:normal!important;
+  overflow:visible!important;
+  box-shadow:0 3px 10px rgba(0,0,0,.18)!important;
+  position:relative!important;
+  z-index:2!important;
+}
+#admin-navigation .puna-global-search button#punaDeepSearchButton:active{
+  background:#ffdc73!important;
+  transform:translateY(1px);
+}
+@media(max-width:760px){
+  #admin-navigation .puna-global-search{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) auto!important;
+    gap:9px!important;
+  }
+  #admin-navigation .puna-global-search button#punaDeepSearchButton{
+    grid-column:1/-1!important;
+    width:100%!important;
+    min-height:48px!important;
+  }
+}
+</style>
 </body>
 </html>
