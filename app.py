@@ -4223,8 +4223,29 @@ def intelligent_assistant_api():
         if not answer: raise ValueError("Réponse vide")
         return jsonify({"answer":answer})
     except urllib.error.HTTPError as exc:
-        app.logger.error("OpenAI API HTTP %s",exc.code)
-        return jsonify({"error":"OpenAI a refusé la requête. Vérifiez la clé, les crédits et le modèle."}),502
+        raw_error = ""
+        try:
+            raw_error = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        try:
+            error_data = json.loads(raw_error) if raw_error else {}
+        except Exception:
+            error_data = {}
+        api_error = error_data.get("error") or {}
+        error_code = str(api_error.get("code") or api_error.get("type") or "").lower()
+        app.logger.error("OpenAI API HTTP %s code=%s", exc.code, error_code or "unspecified")
+        if exc.code == 429 and ("insufficient_quota" in error_code or "billing" in error_code):
+            message = "Le quota ou les crédits du compte OpenAI sont épuisés. Vérifiez la facturation et les limites de votre compte API."
+        elif exc.code == 429:
+            message = "OpenAI limite temporairement les requêtes. Patientez quelques instants puis réessayez."
+        elif exc.code in (401, 403):
+            message = "OpenAI refuse l'accès à l'API. Vérifiez la validité et les permissions de la clé dans Railway."
+        elif exc.code == 404:
+            message = "Le modèle OpenAI configuré est introuvable ou inaccessible. Vérifiez OPENAI_MODEL dans Railway."
+        else:
+            message = "OpenAI a refusé la demande (HTTP %s). Vérifiez la configuration du compte API." % exc.code
+        return jsonify({"error": message, "provider_status": exc.code}), 502
     except (urllib.error.URLError,TimeoutError,OSError,ValueError,KeyError) as exc:
         app.logger.exception("Erreur assistant OpenAI: %s",exc)
         return jsonify({"error":"Le service IA est momentanément indisponible."}),503
@@ -4234,8 +4255,8 @@ def intelligent_assistant_api():
 @admin_required
 def dashboard_search_api():
     payload=request.get_json(silent=True) or {}
-    query=(payload.get("query") or "").strip()[:100]
-    mode=(payload.get("mode") or "quick").strip()
+    query=str(payload.get("query") or "").strip()[:120]
+    mode=(payload.get("mode") or "quick").strip().lower()
     if len(query)<2:
         return jsonify({"results":[],"answer":"Saisissez au moins deux caractères."})
     like="%"+query.replace("%","\\%").replace("_","\\_")+"%"
@@ -4244,73 +4265,92 @@ def dashboard_search_api():
         role=session.get("admin_role","super_admin")
         allowed={"super_admin":{"*"},"secretariat":{"structures","membres","responsables","activites","actualites","documents"},"organisation":{"structures","responsables","activites","membres"},"communication":{"actualites","documents","activites"},"finances":{"finances"},"lecture":{"structures","membres","responsables","activites","actualites","documents","finances"}}
         return "*" in allowed.get(role,set()) or section in allowed.get(role,set())
-    def add(items,kind,url,title_fn,detail_fn):
-        for item in items:
-            results.append({"type":kind,"title":title_fn(item),"detail":detail_fn(item),"url":url(item)})
-    if can_search("membres"):
-        rows=MembershipApplication.query.filter(db.or_(MembershipApplication.first_name.ilike(like),MembershipApplication.last_name.ilike(like),MembershipApplication.reference.ilike(like),MembershipApplication.phone.ilike(like),MembershipApplication.email.ilike(like))).order_by(MembershipApplication.created_at.desc()).limit(5).all()
-        add(rows,"Membre",lambda x:"/membres",lambda x:f"{x.first_name} {x.last_name}",lambda x:f"{x.reference} · {x.status}")
-    if can_search("structures"):
-        rows=OrganizationalUnit.query.filter(OrganizationalUnit.active.is_(True),db.or_(OrganizationalUnit.name.ilike(like),OrganizationalUnit.province.ilike(like),OrganizationalUnit.location.ilike(like))).limit(5).all()
-        add(rows,"Structure",lambda x:"/structures",lambda x:x.name,lambda x:f"{x.level} · {x.province or x.location or 'Localisation non précisée'}")
-    if can_search("responsables"):
-        rows=PartyOfficial.query.filter(PartyOfficial.active.is_(True),db.or_(PartyOfficial.full_name.ilike(like),PartyOfficial.title.ilike(like))).limit(5).all()
-        add(rows,"Responsable",lambda x:"/responsables",lambda x:x.full_name,lambda x:x.title)
-    if can_search("activites"):
-        rows=PartyEvent.query.filter(db.or_(PartyEvent.title.ilike(like),PartyEvent.description.ilike(like),PartyEvent.location.ilike(like))).order_by(PartyEvent.starts_at.desc()).limit(5).all()
-        add(rows,"Activité",lambda x:"/activites",lambda x:x.title,lambda x:f"{x.starts_at.strftime('%d/%m/%Y %H:%M')} · {x.location or 'Lieu à préciser'}")
-    if can_search("actualites"):
-        rows=PartyNews.query.filter(db.or_(PartyNews.title.ilike(like),PartyNews.summary.ilike(like),PartyNews.content.ilike(like))).order_by(PartyNews.created_at.desc()).limit(5).all()
-        add(rows,"Actualité",lambda x:"/actualites",lambda x:x.title,lambda x:"Publiée" if x.is_published else "Brouillon")
-    if can_search("documents"):
-        rows=PartyDocument.query.filter(db.or_(PartyDocument.title.ilike(like),PartyDocument.category.ilike(like),PartyDocument.description.ilike(like),PartyDocument.filename.ilike(like))).order_by(PartyDocument.uploaded_at.desc()).limit(5).all()
-        add(rows,"Document",lambda x:"/documents",lambda x:x.title,lambda x:f"{x.category} · {x.filename}")
-    if can_search("finances"):
-        rows=ContributionRequest.query.filter(db.or_(ContributionRequest.reference.ilike(like),ContributionRequest.member_reference.ilike(like),ContributionRequest.payer_phone.ilike(like))).order_by(ContributionRequest.created_at.desc()).limit(5).all()
-        add(rows,"Cotisation",lambda x:"/finances/cotisations",lambda x:x.reference,lambda x:f"{x.amount} {x.currency} · {x.status}")
-        rows=FinanceEntry.query.filter(db.or_(FinanceEntry.category.ilike(like),FinanceEntry.description.ilike(like),FinanceEntry.reference.ilike(like))).order_by(FinanceEntry.occurred_at.desc()).limit(5).all()
-        add(rows,"Opération financière",lambda x:"/finances",lambda x:x.category,lambda x:f"{x.amount} {x.currency} · {x.description[:90]}")
-    results=results[:12]
-    if mode=="quick":
-        return jsonify({"results":results,"answer":""})
+    def add(items,kind,url,title_fn,detail_fn,limit=8):
+        for item in items[:limit]:
+            results.append({"type":kind,"title":str(title_fn(item))[:180],"detail":str(detail_fn(item))[:220],"url":url(item) if callable(url) else url})
     q=query.casefold()
-    answer="Je peux vous aider à retrouver les informations PUNA et à comprendre les modules. Pour une réponse précise, formulez une question sur les adhésions, les structures, les cotisations, les finances, les activités, les actualités ou les documents."
-    suggestions=[]
-    if any(k in q for k in ("adhésion","adhesion","membre","membres","candidature")) and can_search("membres"):
-        total=MembershipApplication.query.count(); approved=MembershipApplication.query.filter_by(status="approved").count(); pending=MembershipApplication.query.filter_by(status="pending").count()
-        answer=f"État des adhésions enregistré dans PUNA DIGITAL : {total} dossier(s), dont {approved} adhésion(s) validée(s) et {pending} en attente. Ces chiffres proviennent des dossiers enregistrés."
-        suggestions=[{"label":"Ouvrir les membres","url":"/membres"}]
-    elif any(k in q for k in ("cotisation","cotisations","paiement")) and can_search("finances"):
-        pending=ContributionRequest.query.filter_by(status="pending").count(); total=ContributionRequest.query.count()
-        answer=f"Les données de cotisation indiquent {total} demande(s) au total, dont {pending} en attente de vérification. Une demande en attente ne doit pas être considérée comme un paiement confirmé."
-        suggestions=[{"label":"Voir les cotisations","url":"/finances/cotisations"}]
-    elif any(k in q for k in ("structure","province","fédération","federation","organisation")) and can_search("structures"):
-        total=OrganizationalUnit.query.filter_by(active=True).count()
-        answer=f"La plateforme compte {total} structure(s) active(s) enregistrée(s). Vous pouvez consulter leurs niveaux et rattachements dans le module Structures."
-        suggestions=[{"label":"Ouvrir les structures","url":"/structures"}]
-    elif any(k in q for k in ("finance","recette","dépense","depense","trésorerie","tresorerie")) and can_search("finances"):
-        lines=[]
-        for currency in ("CDF","USD"):
-            income=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="income",currency=currency,voided_at=None).scalar() or 0
-            expense=db.session.query(db.func.coalesce(db.func.sum(FinanceEntry.amount),0)).filter_by(entry_type="expense",currency=currency,voided_at=None).scalar() or 0
-            lines.append(f"{currency} : recettes {income}, dépenses {expense}")
-        answer="Synthèse des opérations financières saisies (distincte des paiements en attente) : "+" ; ".join(lines)+"."
-        suggestions=[{"label":"Ouvrir les finances","url":"/finances"}]
-    elif any(k in q for k in ("activité","activite","agenda","événement","evenement")) and can_search("activites"):
-        total=PartyEvent.query.count()
-        answer=f"{total} activité(s) sont enregistrées dans le calendrier PUNA."
-        suggestions=[{"label":"Voir les activités","url":"/activites"}]
-    elif any(k in q for k in ("actualité","actualite","publication","communiqué","communique")) and can_search("actualites"):
-        total=PartyNews.query.count(); published=PartyNews.query.filter_by(is_published=True).count()
-        answer=f"{total} publication(s) sont enregistrées, dont {published} publiée(s)."
-        suggestions=[{"label":"Ouvrir les actualités","url":"/actualites"}]
-    elif any(k in q for k in ("document","statut","règlement","reglement","archive")) and can_search("documents"):
-        total=PartyDocument.query.count()
-        answer=f"{total} document(s) sont enregistrés dans le référentiel documentaire."
-        suggestions=[{"label":"Ouvrir les documents","url":"/documents"}]
-    elif results:
-        answer=f"J’ai trouvé {len(results)} résultat(s) correspondant à votre recherche. Sélectionnez un résultat pour ouvrir le module concerné."
-    return jsonify({"results":results if mode=="assistant" else [],"answer":answer,"suggestions":suggestions})
+    if can_search("membres"):
+        fields=[MembershipApplication.first_name,MembershipApplication.last_name,MembershipApplication.post_nom,
+            MembershipApplication.reference,MembershipApplication.member_number,MembershipApplication.email,
+            MembershipApplication.phone,MembershipApplication.province,MembershipApplication.city,
+            MembershipApplication.category,MembershipApplication.status,MembershipApplication.federation,
+            MembershipApplication.current_commune,MembershipApplication.current_locality,
+            MembershipApplication.origin_province,MembershipApplication.origin_territory]
+        rows=MembershipApplication.query.filter(db.or_(*[f.ilike(like) for f in fields])).order_by(MembershipApplication.created_at.desc()).limit(12).all()
+        add(rows,"Membre","/membres",lambda x:" ".join(z for z in [x.first_name,x.post_nom,x.last_name] if z),
+            lambda x:f"{x.member_number or x.reference} · {x.status} · {x.province or x.city}")
+        if any(k in q for k in ("carte","cartes","card","badge")):
+            issued=MembershipApplication.query.filter(MembershipApplication.status=="approved",
+                MembershipApplication.member_number.isnot(None)).order_by(MembershipApplication.created_at.desc()).limit(8).all()
+            for x in issued:
+                results.append({"type":"Carte de membre","title":f"Carte de {x.first_name} {x.last_name}",
+                    "detail":f"Numéro {x.member_number} · ouvrir la carte","url":f"/membres/{x.reference}/carte"})
+    if can_search("structures"):
+        rows=OrganizationalUnit.query.filter(OrganizationalUnit.active.is_(True),db.or_(
+            OrganizationalUnit.name.ilike(like),OrganizationalUnit.level.ilike(like),OrganizationalUnit.province.ilike(like),
+            OrganizationalUnit.location.ilike(like),OrganizationalUnit.description.ilike(like))).order_by(OrganizationalUnit.name.asc()).limit(10).all()
+        add(rows,"Structure","/structures",lambda x:x.name,lambda x:f"{x.level} · {x.province or x.location or 'Localisation non précisée'}")
+    if can_search("responsables"):
+        rows=PartyOfficial.query.filter(PartyOfficial.active.is_(True),db.or_(
+            PartyOfficial.full_name.ilike(like),PartyOfficial.title.ilike(like),PartyOfficial.biography.ilike(like))).limit(10).all()
+        add(rows,"Responsable","/responsables",lambda x:x.full_name,lambda x:x.title)
+    if can_search("activites"):
+        rows=PartyEvent.query.filter(db.or_(PartyEvent.title.ilike(like),PartyEvent.category.ilike(like),
+            PartyEvent.description.ilike(like),PartyEvent.location.ilike(like),PartyEvent.status.ilike(like))).order_by(PartyEvent.starts_at.desc()).limit(10).all()
+        add(rows,"Activité","/activites",lambda x:x.title,lambda x:f"{x.starts_at.strftime('%d/%m/%Y %H:%M')} · {x.location or 'Lieu à préciser'}")
+    if can_search("actualites"):
+        rows=PartyNews.query.filter(db.or_(PartyNews.title.ilike(like),PartyNews.summary.ilike(like),
+            PartyNews.content.ilike(like),PartyNews.category.ilike(like))).order_by(PartyNews.created_at.desc()).limit(10).all()
+        add(rows,"Actualité","/actualites",lambda x:x.title,lambda x:"Publiée" if x.is_published else "Brouillon")
+        pubs=MemberPublication.query.filter(db.or_(MemberPublication.title.ilike(like),MemberPublication.content.ilike(like),
+            MemberPublication.category.ilike(like))).order_by(MemberPublication.published_at.desc()).limit(6).all()
+        add(pubs,"Publication espace membre","/espace-membre",lambda x:x.title,lambda x:f"{x.category} · {'Publiée' if x.is_published else 'Brouillon'}")
+    if can_search("documents"):
+        rows=PartyDocument.query.filter(db.or_(PartyDocument.title.ilike(like),PartyDocument.category.ilike(like),
+            PartyDocument.description.ilike(like),PartyDocument.filename.ilike(like))).order_by(PartyDocument.uploaded_at.desc()).limit(10).all()
+        add(rows,"Document","/documents",lambda x:x.title,lambda x:f"{x.category} · {x.filename}")
+        media=PartyMedia.query.filter(PartyMedia.is_archived.is_(False),db.or_(PartyMedia.title.ilike(like),
+            PartyMedia.description.ilike(like),PartyMedia.album.ilike(like),PartyMedia.filename.ilike(like))).order_by(PartyMedia.uploaded_at.desc()).limit(6).all()
+        add(media,"Média / Galerie","/medias",lambda x:x.title,lambda x:f"{x.album} · {x.media_type}")
+    if can_search("finances"):
+        rows=ContributionRequest.query.filter(db.or_(ContributionRequest.reference.ilike(like),
+            ContributionRequest.member_reference.ilike(like),ContributionRequest.status.ilike(like),
+            ContributionRequest.method.ilike(like))).order_by(ContributionRequest.created_at.desc()).limit(8).all()
+        add(rows,"Cotisation","/finances/cotisations",lambda x:x.reference,lambda x:f"{x.amount} {x.currency} · {x.status}")
+        rows=FinanceEntry.query.filter(db.or_(FinanceEntry.category.ilike(like),FinanceEntry.description.ilike(like),
+            FinanceEntry.reference.ilike(like),FinanceEntry.counterparty_name.ilike(like),
+            FinanceEntry.payment_method.ilike(like))).order_by(FinanceEntry.occurred_at.desc()).limit(8).all()
+        add(rows,"Opération financière","/finances",lambda x:x.category,lambda x:f"{x.amount} {x.currency} · {x.description[:90]}")
+        rows=GatewayTransaction.query.filter(db.or_(GatewayTransaction.provider.ilike(like),
+            GatewayTransaction.network.ilike(like),GatewayTransaction.status.ilike(like),
+            GatewayTransaction.provider_charge_id.ilike(like))).order_by(GatewayTransaction.created_at.desc()).limit(6).all()
+        add(rows,"Transaction de paiement","/finances/cotisations",lambda x:f"Transaction {x.provider}",
+            lambda x:f"{x.network} · {x.status} · {x.currency}")
+    if can_search("administration") or session.get("admin_role")=="super_admin":
+        rows=InventoryItem.query.filter(InventoryItem.is_archived.is_(False),db.or_(
+            InventoryItem.asset_code.ilike(like),InventoryItem.name.ilike(like),InventoryItem.category.ilike(like),
+            InventoryItem.location.ilike(like),InventoryItem.province.ilike(like),InventoryItem.custodian.ilike(like),
+            InventoryItem.notes.ilike(like))).order_by(InventoryItem.name.asc()).limit(8).all()
+        add(rows,"Équipement / Inventaire","/inventaire",lambda x:x.name,lambda x:f"{x.asset_code} · {x.location} · Qté {x.quantity}")
+    if any(k in q for k in ("carte","cartes","badge","modèle carte","modele carte")) and can_search("membres"):
+        results.append({"type":"Configuration","title":"Paramètres des cartes de membre",
+            "detail":"Modèle recto-verso, couleurs et mentions de la carte","url":"/parametres/cartes"})
+    unique=[]; seen=set()
+    for item in results:
+        key=(item["type"],item["title"],item["url"])
+        if key not in seen:
+            seen.add(key); unique.append(item)
+    results=unique[:40]
+    if mode=="quick":
+        return jsonify({"results":results,"answer":"","total":len(unique)})
+    counts={}
+    for item in unique: counts[item["type"]]=counts.get(item["type"],0)+1
+    if unique:
+        summary=", ".join(f"{count} {kind.lower()}" for kind,count in counts.items())
+        answer=f"Recherche approfondie terminée pour « {query} » : {len(unique)} résultat(s) trouvé(s) dans les modules auxquels votre rôle donne accès ({summary}). Les résultats ci-dessous ouvrent directement les fiches ou rubriques correspondantes."
+    else:
+        answer=f"Aucun enregistrement correspondant à « {query} » n’a été trouvé dans les modules accessibles à votre compte. Essayez un nom, une référence, un numéro de membre, un titre, une province ou une catégorie."
+    return jsonify({"results":results,"answer":answer,"suggestions":[],"total":len(unique)})
 
 @app.route("/gestion")
 @admin_required
