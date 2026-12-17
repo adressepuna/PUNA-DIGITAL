@@ -3412,6 +3412,27 @@ def healthcheck():
         app.logger.exception("Health check: database unavailable")
         return {"status": "error", "service": "PUNA DIGITAL", "database": "unavailable"}, 503
 
+PUNA_PRESS_ITEMS = [
+    {"title":"Le PUNA clôture son conclave et désigne Joséphine Lukumu secrétaire générale",
+     "summary":"Le compte rendu du conclave tenu à Kinshasa présente les décisions de restructuration de la direction du parti et les recommandations adoptées.",
+     "source":"Actu30","date":"30 juin 2026","url":"https://actu30.cd/2026/06/puna-la-famille-politique-delysee-bokumwana-designe-josephine-lukumu-comme-secretaire-generale/","category":"Organisation du parti"},
+    {"title":"Le PUNA présente les recommandations de son conclave de Kinshasa",
+     "summary":"Retour sur les travaux du conclave, la nouvelle équipe dirigeante et les orientations annoncées par l’autorité morale du parti.",
+     "source":"Actualité.cd","date":"30 juin 2026","url":"https://actualite.cd/index.php/2026/06/30/kinshasa-le-puna-du-vice-ministre-du-budget-soutient-la-reforme-constitutionnelle-pour","category":"Vie politique"},
+    {"title":"La Ligue des jeunes du PUNA publie une déclaration de soutien à son autorité morale",
+     "summary":"La déclaration rendue publique par la Ligue des jeunes expose sa position face aux propos visant Élysé Bokumwana Maposo.",
+     "source":"Actualité en Bref","date":"23 mai 2026","url":"https://actualiteenbref.cd/puna-la-ligue-des-jeunes-denonce-des-attaques-contre-elyse-bokumwana-maposo-et-affiche-son-soutien-au-vice-ministre-du-budget/","category":"Jeunesse"},
+    {"title":"Christian Iyeni Engulu annonce ses priorités pour l’implantation du PUNA à Kinshasa",
+     "summary":"Après sa nomination à la tête du comité exécutif provincial, il évoque le renforcement de l’organisation, le recrutement et la proximité.",
+     "source":"Actu30","date":"18 septembre 2026","url":"https://actu30.cd/2026/09/kinshasa-apres-sa-nomination-christian-iyeni-engulu-promet-de-renforcer-limplantation-du-puna-dans-la-capitale/","category":"Implantation"},
+    {"title":"Le conclave du PUNA à Kinshasa : les décisions et recommandations",
+     "summary":"Un autre compte rendu médiatique revient sur la clôture du conclave et les responsables désignés à l’issue des travaux.",
+     "source":"Totale Info","date":"30 juin 2026","url":"https://totaleinfo.cd/rdc-politique-cloture-du-conclave-du-puna-a-kinshasa/","category":"Événement"},
+    {"title":"Élysée Bokumwana de retour à Kinshasa après une mission dans le Grand Équateur",
+     "summary":"E-Journal Kinshasa rapporte l’accueil de l’autorité morale du PUNA par des membres et sympathisants après une mission gouvernementale liée au PDL-145.",
+     "source":"E-Journal Kinshasa","date":"12 février 2026","url":"https://e-journal.info/2026/02/apres-un-periple-jalonne-de-satisfecit-dans-le-cadre-du-projet-pdl-145-dans-le-grand-equateur-elysee-bokumwana-enfin-de-retour-a-kinshasa/","category":"Activité et représentation"}
+]
+
 @app.route("/")
 def public_home():
     # Synchronisation prudente des deux profils institutionnels.
@@ -3465,7 +3486,7 @@ def public_home():
     slides=HomeCarouselSlide.query.filter_by(active=True).order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
     public_media_items=_public_media_query().limit(18).all()
     public_gallery_officials=[item for item in officials if item.portrait_data or item.portrait_url]
-    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items,public_gallery_officials=public_gallery_officials)
+    return render_template("public.html",published_news=news,upcoming_events=events,public_documents=docs,public_representatives=officials,home_slides=slides,public_media_items=public_media_items,public_gallery_officials=public_gallery_officials,press_items=PUNA_PRESS_ITEMS)
 
 
 @app.route("/representants/fiche/<int:official_id>")
