@@ -53,6 +53,7 @@
     <details class="public-nav-group"><summary>{{ tr('Adhésion & services') }}</summary><div class="public-nav-dropdown">
       <a href="/adhesion">{{ tr('Adhérer au PUNA') }}</a><a href="/suivi">{{ tr('Suivre ma demande') }}</a><a href="/cotisation">{{ tr('Cotisation') }}</a><a href="/espace-membre/connexion">{{ tr('Espace membre') }}</a>
     </div></details>
+    <a class="public-mobile-login" href="/connexion">↪ {{ tr('Connexion') }}</a>
     <label class="language-switch public-language-switch" title="{{ tr('Choisir la langue') }}"><span aria-hidden="true">🌐</span><select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">{% for code,label in language_options.items() %}<option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>{% endfor %}</select></label>
   </nav>
   <a class="header-admin-login" href="/connexion" aria-label="Connexion à l’administration" title="Connexion à l’administration"><span class="login-link-label">{{ tr('Connexion') }}</span></a>
