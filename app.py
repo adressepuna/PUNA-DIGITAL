@@ -4205,11 +4205,8 @@ def intelligent_assistant_api():
     if len(question)<2:
         return jsonify({"error":"Écrivez une question plus précise."}),400
 
-    now=int(time.time())
-    previous=int(session.get("assistant_last_request",0) or 0)
-    if now-previous<1:
-        return jsonify({"error":"Patientez une seconde avant votre prochain message."}),429
-    session["assistant_last_request"]=now
+    # Pas de verrouillage par session : l'utilisateur peut poser plusieurs questions
+    # successives sans recevoir un faux 429. La protection anti-double-clic est côté interface.
 
     def norm(value):
         value=unicodedata.normalize("NFKD",str(value or "").casefold())
