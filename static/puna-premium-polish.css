@@ -34,9 +34,9 @@ html body :is(button,input[type=submit],a.btn-primary,a.btn-gold,.btn-primary,.b
 html body :is(a.btn-gold,.btn-gold){background:linear-gradient(135deg,#f4d66e,#e7bf3c);color:#172b4d;-webkit-text-fill-color:#172b4d;border-color:#d9b53f}
 html body :is(button,a.btn,a.btn-primary,a.btn-gold,a.btn-quiet,a.btn-small,a.btn-link):hover{filter:brightness(.97);box-shadow:0 6px 16px rgba(16,43,103,.13);transform:translateY(-1px)}
 html body :is(button,a.btn,a.btn-primary,a.btn-gold,a.btn-quiet,a.btn-small,a.btn-link):focus-visible{outline:3px solid #e6c34f;outline-offset:3px}
-html body :is(.btn-quiet,.btn-small,.btn-link){background:#f8faff;color:#17366d;-webkit-text-fill-color:#17366d}
+html body :is(.btn-quiet,.btn-small,.btn-link):not(.btn-danger,.btn-primary,.btn-gold,.btn-success,.btn-warning){background:#f8faff;color:#17366d;-webkit-text-fill-color:#17366d}
 html body :is(input,select,textarea){border-radius:11px}
-html body :is(.muted,.text-muted,.help-text,.form-help,small){color:#53627b}
+html body :is(.muted,.text-muted,.help-text,.form-help){color:#53627b}
 html body a:not([class]){color:#1747b8;text-underline-offset:3px}
 @media(max-width:760px){
  .puna-control{padding:14px 10px 24px}
@@ -110,18 +110,14 @@ html body a:not([class]){color:#1747b8;text-underline-offset:3px}
 body:not(.public-body) .main{
   color:#142544;
 }
-body:not(.public-body) .main :is(h1,h2,h3,h4,h5,h6,p,label,legend,th,td,dt,dd,li,strong,b,em){
-  color:#142544;
-}
-body:not(.public-body) .main :is(.muted,.text-muted,.help-text,.form-help,.description,.subtitle,small){
+
+body:not(.public-body) .main :is(.muted,.text-muted,.help-text,.form-help,.description,.subtitle){
   color:#53627b;
 }
 body:not(.public-body) .main :is(.panel,.card,.stat-card,.dashboard-card,.module-card,.table-wrap,.table-container,.content-card,.control-panel,.control-kpi){
   color:#142544;
 }
-body:not(.public-body) .main :is(.panel,.card,.stat-card,.dashboard-card,.module-card,.table-wrap,.table-container,.content-card,.control-panel,.control-kpi) :is(h1,h2,h3,h4,p,span,label,small,strong,b,td,th){
-  color:inherit;
-}
+
 body:not(.public-body) .main :is(.btn-primary,.btn-gold,button[type=submit],.control-heading) :is(span,strong,b){
   color:inherit;
 }

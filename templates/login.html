@@ -10,10 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=1">
-  <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261216-1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261218-1">
   <link rel="stylesheet" href="{{ url_for('static', filename='login-polish.css') }}?v=1">
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-forms.css') }}?v=20261218-2"><script defer src="{{ url_for('static',filename='puna-form-feedback.js') }}?v=20261218-2"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261218-4">
+<link rel="stylesheet" href="{{ url_for('static', filename='puna-ui-accessible.css') }}?v=20261218-1">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=7">
+<script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-3"></script>
 </head>
 <body class="login-page">
   <main class="login-shell">
@@ -113,5 +117,6 @@ const speak=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtteran
 btn.addEventListener('click',speak);window.addEventListener('load',()=>setTimeout(speak,500),{once:true});
 })();
 </script>
+{% include "_puna_loader.html" %}
 </body>
 </html>

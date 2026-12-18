@@ -16,7 +16,7 @@ html body :is(.btn-gold,.btn-gold:hover){
   background:#f2d45d!important;color:#142544!important;-webkit-text-fill-color:#142544!important;
   border:1px solid #d5b63e!important
 }
-html body :is(.btn-quiet,.btn-small,.btn-link){
+html body :is(.btn-quiet,.btn-small,.btn-link):not(.btn-danger,.btn-primary,.btn-gold,.btn-success,.btn-warning){
   background:#f8faff!important;color:#17366d!important;-webkit-text-fill-color:#17366d!important;
   border:1px solid #cbd6e7!important
 }
@@ -27,7 +27,7 @@ html body button:disabled,html body [type=submit]:disabled{
 html body :is(input,select,textarea){color:#172b4d;-webkit-text-fill-color:#172b4d;opacity:1}
 html body :is(input,select,textarea)::placeholder{color:#65748b!important;-webkit-text-fill-color:#65748b!important;opacity:1!important}
 html body select option{color:#172b4d!important;background:#fff!important}
-html body :is(.muted,.text-muted,.member-list-caption,.stat-note,.module-card p,.notice p,small,.form-help,.help-text){
+html body :is(.muted,.text-muted,.member-list-caption,.stat-note,.module-card p,.notice p,.form-help,.help-text){
   color:#52627b
 }
 html body :is(.eyebrow,.section-kicker,.page-kicker){color:#405575}
