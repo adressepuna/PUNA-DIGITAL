@@ -1,10 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Catalogue public · PUNA DIGITAL<section class="panel" style="padding:20px;margin-top:24px"><h2>Alertes de réapprovisionnement</h2><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Stock / seuil</th><th>Destinataire</th><th>État</th></tr></thead><tbody>{% for alert in alerts %}<tr><td>#{{ alert.item_id }}</td><td>{{ alert.balance }} / {{ alert.threshold }}</td><td>{{ alert.email }}</td><td>{{ {'pending':'En attente','sending':'Envoi non confirmé','sent':'Envoyé','failed':'Échec'}.get(alert.state,alert.state) }}{% if alert.state=='failed' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="alert_id" value="{{ alert.id }}"><button name="action" value="retry_alert">Réessayer</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="4">Aucune alerte.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="panel" style="padding:20px;margin-top:24px"><h2>Historique récent des mouvements</h2><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Mouvement</th><th>Solde</th><th>Motif</th><th>Date</th></tr></thead><tbody>{% for m in movements %}<tr><td>#{{ m.item_id }}</td><td>{{ '%+d'|format(m.delta) }}</td><td>{{ m.balance }}</td><td>{{ m.reason }}</td><td>{{ m.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="5">Aucun mouvement.</td></tr>{% endfor %}</tbody></table></div></section>
-{% endblock %}
+{% block title %}Catalogue public · PUNA DIGITAL{% endblock %}
 {% block content %}
 <section class="page-heading"><div class="section-kicker">CONFIGURATION FINANCIÈRE</div><h1>Catalogue public</h1><p>Ajoutez des articles, modifiez les prix et choisissez les éléments publiés.</p><a href="{{ url_for('manage_tariffs') }}">Grille des tarifs</a> · <a href="{{ url_for('public_tariffs') }}">Voir la page publique</a> · <a href="{{ url_for('store_orders_admin') }}">Suivre les commandes</a></section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+<section class="panel premium-form" style="padding:20px;margin:24px 0">
+<h2>Transfert entre dépôts</h2><p>Déplacez uniquement le stock libre du même article, de la même taille et de la même couleur. Les réservations restent au dépôt d’origine.</p>
+{% if variants|length >= 2 %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="transfer_reference" value="{{ transfer_reference }}">
+<div class="form-grid">
+{% for field, label in [('source_id','Dépôt de départ'),('destination_id','Dépôt destinataire')] %}
+<label>{{ label }}<select name="{{ field }}" required><option value="">Sélectionner un SKU</option>
+{% for it in items %}{% set v=variants.get(it.id) %}{% set s=stocks.get(it.id) %}{% if v and v.depot and s %}<option value="{{ it.id }}">{{ v.depot }} — {{ it.name }} {{ v.size }} {{ v.color }} ({{ v.sku }}) · {{ s.on_hand-s.reserved }} libre(s)</option>{% endif %}{% endfor %}
+</select></label>{% endfor %}
+<label>Quantité<input name="quantity" type="number" min="1" max="10000000" required></label>
+<label>Motif / observation<input name="note" maxlength="200" placeholder="Ex. Réapprovisionnement"></label>
+</div>
+<button class="btn-gold" name="action" value="transfer" type="submit">Enregistrer le transfert</button>
+</form>
+{% else %}<p>Créez au moins deux fiches SKU avec leurs dépôts et leurs stocks.</p>{% endif %}
+</section>
+<section class="panel" style="padding:20px;margin-top:24px"><h2>Historique des transferts</h2>
+<div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Référence</th><th>Départ</th><th>Destination</th><th>Quantité</th><th>Motif</th><th>Date</th></tr></thead><tbody>
+{% for trf in transfers %}<tr><td>{{ trf.reference }}</td><td>{{ item_names.get(trf.source_id,'Article') }} · {{ variants[trf.source_id].depot if trf.source_id in variants else '#' ~ trf.source_id }}</td><td>{{ item_names.get(trf.destination_id,'Article') }} · {{ variants[trf.destination_id].depot if trf.destination_id in variants else '#' ~ trf.destination_id }}</td><td>{{ trf.quantity }}</td><td>{{ trf.note or '—' }}</td><td>{{ trf.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="6">Aucun transfert.</td></tr>{% endfor %}
+</tbody></table></div></section>
 {% macro item_form(item=None) %}
 <form method="post" enctype="multipart/form-data" class="panel premium-form" style="margin:16px 0;padding:20px">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -33,4 +53,6 @@
 {% endmacro %}
 {{ item_form() }}
 {% for item in items %}{{ item_form(item) }}{% endfor %}
+<section class="panel" style="padding:20px;margin-top:24px"><h2>Alertes de réapprovisionnement</h2><p>« Accepté par Brevo » signifie que le fournisseur a accepté l’envoi, non que la boîte du destinataire l’a reçu. Un envoi non confirmé n’est pas réessayé automatiquement.</p><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Stock / seuil</th><th>Destinataire</th><th>État</th></tr></thead><tbody>{% for alert in alerts %}<tr><td>{{ item_names.get(alert.item_id,'Article') }} (#{{ alert.item_id }})</td><td>{{ alert.balance }} / {{ alert.threshold }}</td><td>{{ alert.email }}</td><td>{{ {'pending':'En attente','sending':'Envoi non confirmé','sent':'Accepté par Brevo','failed':'Échec'}.get(alert.state,alert.state) }}{% if alert.state in ['failed','pending'] %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="alert_id" value="{{ alert.id }}"><button name="action" value="retry_alert">Envoyer / réessayer</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="4">Aucune alerte.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel" style="padding:20px;margin-top:24px"><h2>Historique récent des mouvements</h2><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Mouvement</th><th>Solde</th><th>Motif</th><th>Date</th></tr></thead><tbody>{% for m in movements %}<tr><td>{{ item_names.get(m.item_id,'Article') }} (#{{ m.item_id }})</td><td>{{ '%+d'|format(m.delta) }}</td><td>{{ m.balance }}</td><td>{{ m.reason }}</td><td>{{ m.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="5">Aucun mouvement.</td></tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}
