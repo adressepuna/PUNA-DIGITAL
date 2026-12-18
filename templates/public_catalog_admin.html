@@ -9,13 +9,14 @@
 <form method="post" enctype="multipart/form-data" class="panel premium-form" style="margin:16px 0;padding:20px">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if item %}<input type="hidden" name="item_id" value="{{ item.id }}">{% endif %}
-<h2>{{ item.name if item else 'Nouvel article' }}</h2>{% set stock=stocks.get(item.id) if item else none %}
+<h2>{{ item.name if item else 'Nouvel article' }}</h2>{% set stock=stocks.get(item.id) if item else none %}{% set variant=variants.get(item.id) if item else none %}
 <div class="form-grid">
 <label>Nom<input name="name" required maxlength="120" value="{{ item.name if item else '' }}" placeholder="Ex. Polo"></label>
 <label>Catégorie<input name="category" required maxlength="80" value="{{ item.category if item else '' }}" placeholder="Ex. Vêtements"></label>
 <label>Prix<input name="amount" required type="number" min="0.01" max="999999999" step="0.01" value="{{ item.amount if item else '' }}"></label>
 <label>Devise<select name="currency">{% for currency in ['CDF','USD'] %}<option value="{{ currency }}" {% if item and item.currency==currency %}selected{% endif %}>{{ currency }}</option>{% endfor %}</select></label>
 <label>Description<textarea name="description" maxlength="500">{{ item.description if item else '' }}</textarea></label>
+<label>Référence SKU (unique)<input name="sku" maxlength="80" value="{{ variant.sku if variant else '' }}" placeholder="Automatique si vide"></label><label>Taille<input name="size" maxlength="40" value="{{ variant.size if variant else '' }}" placeholder="S, M, L, XL…"></label><label>Couleur<input name="color" maxlength="60" value="{{ variant.color if variant else '' }}"></label><label>Dépôt / point de retrait<input name="depot" maxlength="120" value="{{ variant.depot if variant else '' }}"></label><p>Créez une fiche par combinaison taille, couleur et dépôt pour un stock indépendant.</p>
 <label>Stock physique<input type="number" name="stock_quantity" min="0" max="10000000" required value="{{ stock.on_hand if stock else 0 }}"></label>
 <label>Seuil d’alerte<input type="number" name="stock_threshold" min="0" max="10000000" required value="{{ stock.threshold if stock else 5 }}"></label>
 <label>E-mail du responsable<input type="email" name="stock_email" maxlength="180" value="{{ stock.alert_email if stock else '' }}" placeholder="Responsable du stock"></label>
