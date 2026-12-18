@@ -34,7 +34,7 @@
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-2"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
   <script defer src="{{ url_for('static', filename='navigation.js') }}?v=12"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261217-2">
+
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-public-colors.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261217-2">
@@ -114,6 +114,7 @@ img{max-width:100%}
 <link rel="stylesheet" href="/static/fixed-navigation.css?v=1">
 <link rel="stylesheet" href="/static/puna-common.css?v=1">
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-forms.css') }}?v=20261218-2"><script defer src="{{ url_for('static',filename='puna-form-feedback.js') }}?v=20261218-2"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261218-3">
 </head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
@@ -141,19 +142,7 @@ img{max-width:100%}
 <main id="contenu-principal">
 {% block content %}{% endblock %}
 </main>
-<footer class="public-footer">
-  <div class="footer-inner">
-    <a class="footer-brand public-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
-      <img class="public-logo-image" src="{{ url_for('brand_logo', key='primary') }}" alt="Emblème officiel du PUNA">
-      <div><b>{{ branding.platform_name|e }}</b><span>{{ branding.party_name|e }}</span></div>
-    </a>
-    <nav class="footer-navigation" aria-label="Navigation de pied de page">
-      <a href="/">{{ tr('Accueil') }}</a><a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="{{ url_for('public_tariffs') }}">Tarifs</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#actualites">{{ tr('Actualités') }}</a>
-    </nav>
-    {% include "_puna_social.html" %}
-    <div class="footer-bottom"><p>© 2026 {{ branding.platform_name|e }} · {{ branding.party_name|e }}. {{ tr('Tous droits réservés.') }}</p>{% if request.path == "/" %}<a href="#top">↑ Aller en haut</a>{% else %}<a href="/connexion">Administration</a>{% endif %}</div>
-  </div>
-</footer>
+{% block site_footer %}{% include "_puna_footer_public.html" %}{% endblock %}
 <div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
  <div class="puna-loader-content">
   <div class="puna-loader-stage" aria-hidden="true">

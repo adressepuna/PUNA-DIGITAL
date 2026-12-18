@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261216-1">
   <link rel="stylesheet" href="{{ url_for('static', filename='login-polish.css') }}?v=1">
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-forms.css') }}?v=20261218-2"><script defer src="{{ url_for('static',filename='puna-form-feedback.js') }}?v=20261218-2"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261218-3">
 </head>
 <body class="login-page">
   <main class="login-shell">
@@ -32,6 +33,14 @@
     <section class="login-panel">
       <div class="login-panel-inner">
         <div class="login-topbar" aria-hidden="true"></div>
+        <div class="puna-auth-language"><label class="language-switch login-language">
+            <span aria-hidden="true">🌐</span>
+            <select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">
+              {% for code,label in language_options.items() %}
+                <option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label></div>
         {% if recovery_mode %}
           {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}<div class="login-alerts" role="alert" aria-live="polite">{% for category, message in messages %}<div class="login-alert {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
@@ -85,24 +94,7 @@
         {% endif %}
       </div>
     </section>
-  </main><footer class="public-footer">
-    <div class="footer-inner">
-      <div class="footer-bottom">
-        <div class="footer-language">
-          <label class="language-switch login-language">
-            <span aria-hidden="true">🌐</span>
-            <select aria-label="{{ tr('Langue') }}" onchange="window.location.href='/lang/'+this.value+'?next='+encodeURIComponent(window.location.pathname+window.location.search)">
-              {% for code,label in language_options.items() %}
-                <option value="{{ code }}" {{ 'selected' if current_language == code else '' }}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-        </div>
-        <p>© 2026 PUNA DIGITAL · PARTI DE L’UNITÉ NATIONALE</p>
-        <a href="/">{{ tr('Retour au site institutionnel') }}</a>
-      </div>
-    </div>
-  </footer>
+  </main>{% include "_puna_footer_auth.html" %}
   <script>
     document.querySelector('.password-toggle')?.addEventListener('click', function () {
       const field = document.getElementById('password');

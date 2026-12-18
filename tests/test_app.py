@@ -68,6 +68,8 @@ def test_admin_login_and_protected_dashboard(monkeypatch):
     response = client.get("/gestion")
     assert response.status_code == 200
     assert b"PUNA DIGITAL" in response.data
+    assert response.data.count(b'<footer class="puna-site-footer puna-site-footer--private"') == 1
+    assert b"Developed by Ir Virgile NVEDA" in response.data
 
 def test_module_pages_load(monkeypatch):
     import re
@@ -134,6 +136,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     assert "/espace-membre/mot-de-passe" in response.headers["Location"]
 
     page = client.get("/espace-membre/mot-de-passe")
+    assert b'class="puna-site-footer puna-site-footer--auth"' in page.data
     token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
     response = client.post("/espace-membre/mot-de-passe", data={
         "new_password": "MonNouveauMotDePasse2026!",
@@ -145,6 +148,8 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     assert response.status_code == 200
     assert b"Mon compte" in response.data
     assert b"Test" in response.data
+    assert response.data.count(b'<footer class="puna-site-footer puna-site-footer--private"') == 1
+    assert b"Developed by Ir Virgile NVEDA" in response.data
 
     with app.app_context():
         permissions = MemberPermission.query.filter_by(account_id=account_id).first()
@@ -914,7 +919,11 @@ def test_admin_login_has_forgot_password_and_full_width_institutional_footer():
     assert response.status_code == 200
     assert b"Mot de passe oubli" in response.data
     assert b'class="login-topbar"' in response.data
-    assert b"</main><footer class=\"public-footer\">" in response.data
+    assert b'class="puna-site-footer puna-site-footer--auth"' in response.data
+    assert response.data.index(b"</main>") < response.data.index(b'<footer class="puna-site-footer')
+    assert b"Developed by Ir Virgile NVEDA" in response.data
+    assert b'mailto:nvedamangbauvirgile@gmail.com' in response.data
+    assert b'class="puna-auth-language"' in response.data
 
 
 def test_admin_password_recovery_uses_email_and_invalidates_reset_token(monkeypatch):
