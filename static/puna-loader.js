@@ -5,7 +5,7 @@
   screen.dataset.ready = "1";
   const fill = screen.querySelector(".puna-loader-fill");
   const status = screen.querySelector(".puna-loader-status");
-  let progress = 8, timer = null, startedAt = Date.now(), finished = false;
+  let progress = 8, timer = null, watchdog = null, cycle = 0, startedAt = Date.now(), finished = false;
   const walker = screen.querySelector(".puna-loader-leopard");
   const setProgress = value => {
     progress = Math.min(100, Math.max(0, value));
@@ -16,7 +16,8 @@
     if (walker) walker.setAttribute("aria-label", "Léopard : " + Math.round(progress) + "%");
   };
   const show = (message = "Préparation de votre espace…") => {
-    finished = false; startedAt = Date.now();
+    finished = false; startedAt = Date.now(); cycle++;
+    clearTimeout(watchdog); watchdog=setTimeout(hide,18000);
     screen.classList.remove("is-leaving");
     screen.setAttribute("aria-hidden","false");
     setProgress(8);
@@ -32,10 +33,13 @@
     if (finished) return;
     finished = true;
     if (timer) clearInterval(timer);
+    clearTimeout(watchdog);
+    const currentCycle=cycle;
     setProgress(100);
     status.textContent = "Votre espace est prêt";
     const delay = Math.max(0, 720 - (Date.now()-startedAt));
     setTimeout(() => {
+      if(currentCycle!==cycle)return;
       screen.classList.add("is-leaving");
       screen.setAttribute("aria-hidden","true");
     }, delay + 220);
@@ -55,7 +59,7 @@
     try { destination = new URL(link.href, location.href); } catch (_) { return; }
     if (destination.origin !== location.origin) return;
     if (destination.pathname === location.pathname && destination.search === location.search && destination.hash) return;
-    show("Ouverture de la rubrique…");
+    queueMicrotask(()=>{if(!event.defaultPrevented)show("Ouverture de la rubrique…");});
   }, true);
 
   document.addEventListener("submit", event => {
@@ -64,11 +68,12 @@
     // Les formulaires envoyés en AJAX (notamment l'assistant) ne changent pas de page.
     // Ne jamais afficher le préchargeur global pour eux : leur réponse est rendue dans le panneau.
     if (form.id === "punaAssistForm" || form.dataset.noLoader === "true" || form.hasAttribute("data-ajax")) return;
-    show("Traitement de votre demande…");
+    queueMicrotask(()=>{if(!event.defaultPrevented)show("Traitement de votre demande…");});
   }, true);
 
   window.addEventListener("pageshow", event => {
     if (event.persisted) {
+      clearInterval(timer);clearTimeout(watchdog);finished=true;cycle++;
       screen.classList.add("is-leaving");
       screen.setAttribute("aria-hidden","true");
     }

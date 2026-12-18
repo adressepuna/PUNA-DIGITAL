@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-premium.css') }}?v=17">
   <link rel="stylesheet" href="{{ url_for('static', filename='modules-premium.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=5">
-  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=3"></script>
+  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-2"></script>
   {% if request.endpoint == 'audit_center' %}<link rel="stylesheet" href="{{ url_for('static', filename='audit-premium.css') }}">{% endif %}
   <script defer src="{{ url_for('static', filename='admin-navigation.js') }}?v=6"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=2">
@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="/static/puna-access.css">
 <link rel="stylesheet" href="/static/fixed-navigation.css?v=1">
 <link rel="stylesheet" href="/static/puna-common.css?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='puna-forms.css') }}?v=20261218-2"><script defer src="{{ url_for('static',filename='puna-form-feedback.js') }}?v=20261218-2"></script>
 </head>
 <body id="top" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <div class="app-shell">

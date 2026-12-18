@@ -1,4 +1,4 @@
-const CACHE='puna-adhesion-shell-v3';
+const CACHE='puna-adhesion-shell-v4';
 self.addEventListener('install',event=>event.waitUntil((async()=>{await caches.open(CACHE);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('puna-adhesion-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{

@@ -712,7 +712,12 @@ def test_local_membership_uses_full_electronic_form_and_persists_photo_signature
     photo=io.BytesIO()
     image.save(photo,format="PNG")
     photo.seek(0)
-    signature="data:image/png;base64,"+base64.b64encode(b"signature-test").decode()
+    from PIL import ImageDraw
+    sign_image=Image.new("RGBA",(100,40),(255,255,255,0))
+    ImageDraw.Draw(sign_image).line((5,30,45,5,90,28),fill=(10,30,90,255),width=3)
+    sign_buffer=io.BytesIO()
+    sign_image.save(sign_buffer,format="PNG")
+    signature="data:image/png;base64,"+base64.b64encode(sign_buffer.getvalue()).decode()
     phone="+24381"+secrets.token_hex(4)[:7]
     response=client.post("/membres/adhesion-locale",data={
         "csrf_token":token,"last_name":"TestLocal","post_nom":"PUNA",
