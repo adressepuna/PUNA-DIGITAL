@@ -38,6 +38,10 @@ def login(client,**values):
 
 
 def csrf(client,path):
+    # The isolated DB fixture keeps an app context alive across both clients.
+    # Clear Flask-WTF's per-context cache so each client receives its own token.
+    from flask import g
+    g.pop('csrf_token',None)
     response=client.get(path)
     assert response.status_code==200
     return re.search(rb'name="csrf_token" value="([^"]+)"',response.data).group(1).decode()
