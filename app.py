@@ -59,6 +59,16 @@ def enforce_authenticated_session_expiry():
         if request.path.startswith("/api/") or request.is_json:
             return jsonify(error="session_expired"), 401
         return redirect(url_for("admin_login" if is_admin else "member_login"), code=303)
+    if session.get("admin_user_id"):
+        link=MemberDelegation.query.filter_by(admin_user_id=session["admin_user_id"]).first()
+        if link:
+            account=_current_member_account()
+            if (not account or account.id!=link.account_id or account.must_change_password
+                    or not _delegation_roles(link)):
+                for key in ("admin_authenticated","admin_user_id","admin_role","admin_username"):
+                    session.pop(key,None)
+            else:
+                session["admin_role"]="member_delegate"
     if request.endpoint != "static" and request.path != "/health" and not request.path.startswith("/api/"):
         session["auth_last_activity_at"] = now
 
@@ -1037,6 +1047,14 @@ class CatalogStock(db.Model):
     low_alerted = db.Column(db.Boolean, nullable=False, default=False)
 
 
+class CatalogVariant(db.Model):
+    item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), primary_key=True)
+    sku = db.Column(db.String(80), nullable=False, unique=True)
+    size = db.Column(db.String(40), nullable=False, default="")
+    color = db.Column(db.String(60), nullable=False, default="")
+    depot = db.Column(db.String(120), nullable=False, default="")
+
+
 class CatalogPhoto(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False, index=True)
@@ -1294,6 +1312,11 @@ class AdminUser(db.Model):
     email=db.Column(db.String(180))
     phone=db.Column(db.String(40))
     last_seen_at=db.Column(db.DateTime(timezone=True),nullable=True)
+
+class MemberDelegation(db.Model):
+    account_id = db.Column(db.Integer, db.ForeignKey("member_account.id"), primary_key=True)
+    admin_user_id = db.Column(db.Integer, db.ForeignKey("admin_user.id"), nullable=False, unique=True)
+
 
 class AdminRole(db.Model):
     __tablename__="admin_role"
@@ -1743,7 +1766,16 @@ def admin_required(view):
                 session.clear()
                 flash("Ce compte administrateur est désactivé. Contactez le responsable technique.","error")
                 return redirect(url_for("admin_login"))
-            session["admin_role"] = account.role
+            linked=MemberDelegation.query.filter_by(admin_user_id=account.id).first()
+            if linked:
+                member_account=_current_member_account()
+                if not member_account or member_account.id!=linked.account_id or member_account.must_change_password or not _delegation_roles(linked):
+                    abort(403)
+                if request.endpoint=="admin_change_password":
+                    return redirect(url_for("member_change_password"))
+                if request.endpoint in {"admin_profile","admin_profile_photo_upload"}:
+                    return redirect(url_for("member_portal"))
+            session["admin_role"] = "member_delegate" if linked else account.role
             session["admin_username"] = account.username
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
@@ -1753,6 +1785,8 @@ def admin_required(view):
     return wrapped
 
 def _admin_is_superuser():
+    if session.get("admin_user_id") and MemberDelegation.query.filter_by(admin_user_id=session["admin_user_id"]).first():
+        return False
     if session.get("admin_role")=="super_admin":
         return True
     user_id=session.get("admin_user_id")
@@ -1882,18 +1916,40 @@ def _admin_permission_codes(user_id):
         AdminUserRole.user_id==user_id,AdminRole.slug=="intendance",AdminRole.active.is_(True)).first()
     if is_intendant:
         codes={code for code in codes if not code.startswith("finances.")}
+    if MemberDelegation.query.filter_by(admin_user_id=user_id).first():
+        codes={code for code in codes if not code.startswith("administration.")}
     return codes
 
 
 def _admin_has_permission(code):
     if _admin_is_superuser():
         return True
-    return code in _admin_permission_codes(session.get("admin_user_id"))
+    user_id=session.get("admin_user_id")
+    if user_id and MemberDelegation.query.filter_by(admin_user_id=user_id).first():
+        scope=_admin_scope_record(user_id)
+        if code.startswith("administration.") or not scope: return False
+        if scope.scope_type!="national" and code.split(".",1)[0] not in {"members","structures","officials","inventory"}: return False
+        if code.endswith(".manage"):
+            module=code.rsplit(".",1)[0]
+            action=_permission_action_for_request(request.endpoint or "")
+            if db.session.query(AdminUserPermission.id).join(AdminPermission,AdminPermission.id==AdminUserPermission.permission_id).filter(
+                AdminUserPermission.user_id==user_id,AdminUserPermission.allowed.is_(False),
+                AdminPermission.code==f"{module}.{action}").first(): return False
+    return code in _admin_permission_codes(user_id)
 
 
 @app.context_processor
 def inject_admin_permission_helper():
-    return {"admin_can":_admin_has_permission}
+    name=None
+    function=None
+    if session.get("admin_role")=="member_delegate":
+        account=_current_member_account()
+        if account:
+            member=MembershipApplication.query.filter_by(reference=account.member_reference).first()
+            if member:
+                name=f"{member.first_name} {member.last_name}"
+                function=_member_function(account,member)
+    return {"admin_can":_admin_has_permission,"delegated_display_name":name,"delegated_function":function}
 
 
 def _permission_module_for_endpoint(endpoint):
@@ -2044,7 +2100,8 @@ def admin_login():
         # Le compte issu de Railway est migré en base dès sa première authentification.
         # Après migration, seule la version en base fait foi afin que le nouveau mot de passe remplace l'ancien.
         env_match=bool(db_user is None and configured_user and password_hash and username==configured_user and check_password_hash(password_hash,password))
-        db_match=bool(db_user and check_password_hash(db_user.password_hash,password))
+        db_match=bool(db_user and not MemberDelegation.query.filter_by(admin_user_id=db_user.id).first()
+            and check_password_hash(db_user.password_hash,password))
         if not env_match and not db_match:
             if not configured_user and not AdminUser.query.filter_by(active=True).first():
                 flash("Aucun compte administrateur n’est configuré. Contactez le responsable technique.", "error")
@@ -2094,6 +2151,7 @@ def _admin_password_reset_account(token, max_age=1800):
     account = db.session.get(AdminUser, payload["id"])
     if not account or not account.active:
         return None
+    if MemberDelegation.query.filter_by(admin_user_id=account.id).first(): return None
     current_credential = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
     if not secrets.compare_digest(str(payload["credential"]), current_credential):
         return None
@@ -2109,7 +2167,7 @@ def admin_forgot_password():
                 db.func.lower(AdminUser.email) == email,
                 AdminUser.active.is_(True)
             ).first()
-            if account:
+            if account and not MemberDelegation.query.filter_by(admin_user_id=account.id).first():
                 credential = hashlib.sha256((account.password_hash or "").encode("utf-8")).hexdigest()
                 token = _admin_password_reset_serializer().dumps({
                     "id": account.id,
@@ -2419,7 +2477,7 @@ def member_login():
             session.clear()
             session["language"] = selected_language
             session["member_account_id"] = account.id
-            session["welcome_voice"]={"name":member.first_name,"function":member.engagement_quality or "Membre du Parti","token":secrets.token_urlsafe(10)}
+            session["welcome_voice"]={"name":member.first_name,"function":_member_function(account,member),"token":secrets.token_urlsafe(10)}
             account.last_seen_at = datetime.now(timezone.utc)
             db.session.commit()
             _start_authenticated_session()
@@ -2551,7 +2609,118 @@ def member_portal():
     publications = MemberPublication.query.filter_by(is_published=True).order_by(MemberPublication.published_at.desc()).all() if permissions and permissions.can_view_publications else []
     notifications = MemberNotification.query.filter_by(account_id=account.id).order_by(MemberNotification.created_at.desc()).limit(50).all()
     unread_notifications = MemberNotification.query.filter_by(account_id=account.id, read_at=None).count()
-    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications, photo_available=photo_available, notifications=notifications, unread_notifications=unread_notifications)
+    link=db.session.get(MemberDelegation,account.id)
+    roles=_delegation_roles(link)
+    return render_template("member_portal.html", member=member, account=account, permissions=permissions, contributions=contributions, publications=publications, photo_available=photo_available, notifications=notifications, unread_notifications=unread_notifications,
+        member_function=_member_function(account,member), delegation_roles=roles)
+
+
+def _delegation_roles(link):
+    if not link: return []
+    admin=db.session.get(AdminUser,link.admin_user_id)
+    if not admin or not admin.active: return []
+    if not AdminUserScope.query.filter_by(user_id=admin.id).first(): return []
+    roles=AdminRole.query.join(AdminUserRole,AdminRole.id==AdminUserRole.role_id).filter(
+        AdminUserRole.user_id==admin.id,AdminRole.active.is_(True)).order_by(AdminRole.name).all()
+    if any(role.slug=="super_admin" for role in roles): return []
+    return roles
+
+
+def _member_function(account,member):
+    roles=_delegation_roles(db.session.get(MemberDelegation,account.id))
+    return " · ".join(role.name for role in roles) if roles else (member.engagement_quality or "Membre du Parti")
+
+
+@app.post("/espace-membre/gestion")
+@member_required
+def enter_member_management():
+    account=_current_member_account()
+    link=db.session.get(MemberDelegation,account.id)
+    if not _delegation_roles(link): abort(403)
+    admin=db.session.get(AdminUser,link.admin_user_id)
+    session["admin_authenticated"]=True
+    session["admin_user_id"]=admin.id
+    session["admin_role"]="member_delegate"
+    session["admin_username"]=admin.username
+    _audit("accès délégué","habilitation",admin.id,"Connexion via compte membre")
+    db.session.commit()
+    return redirect(url_for("dashboard"))
+
+
+@app.post("/espace-membre/gestion/quitter")
+@member_required
+def leave_member_management():
+    if session.get("admin_user_id"):
+        link=MemberDelegation.query.filter_by(admin_user_id=session["admin_user_id"],account_id=_current_member_account().id).first()
+        if not link: abort(403)
+    for key in ("admin_authenticated","admin_user_id","admin_role","admin_username"): session.pop(key,None)
+    return redirect(url_for("member_portal"))
+
+
+@app.post("/membres/<reference>/delegation")
+@role_required("super_admin")
+def manage_member_delegation(reference):
+    member=MembershipApplication.query.filter_by(reference=reference,status="approved").with_for_update().first_or_404()
+    account=_member_account_for(member,create=True)
+    if not account or not account.active: abort(400)
+    link=db.session.get(MemberDelegation,account.id)
+    if request.form.get("action")=="revoke":
+        if link:
+            admin=db.session.get(AdminUser,link.admin_user_id)
+            admin.active=False
+            AdminUserRole.query.filter_by(user_id=admin.id).delete(synchronize_session=False)
+            AdminUserPermission.query.filter_by(user_id=admin.id).delete(synchronize_session=False)
+            _notify_member(reference,"Fonction mise à jour","Votre accès de gestion a été retiré.")
+            _audit("retrait délégation","membre",member.id,reference)
+            db.session.commit()
+        return redirect(url_for("member_permissions_admin",reference=reference))
+    raw_roles=set(request.form.getlist("role_ids"))
+    if not raw_roles or not all(r.isdigit() for r in raw_roles): abort(400)
+    roles=AdminRole.query.filter(AdminRole.id.in_([int(r) for r in raw_roles]),AdminRole.active.is_(True)).all()
+    if len(roles)!=len(raw_roles) or any(r.slug=="super_admin" for r in roles): abort(400)
+    scope_type=request.form.get("scope_type","")
+    province=request.form.get("province","").strip()[:100]
+    if scope_type not in {"national","province"} or (scope_type=="province" and not province): abort(400)
+    catalog={p.code:p for p in AdminPermission.query.filter(AdminPermission.module!="administration").all()}
+    selected={code:request.form.get("permission_"+code,"inherit") for code in catalog}
+    if any(effect not in {"inherit","allow","deny"} for effect in selected.values()): abort(400)
+    if any(r.slug=="intendance" for r in roles):
+        finance_role=db.session.query(AdminRolePermission.id).join(AdminPermission,AdminPermission.id==AdminRolePermission.permission_id).filter(
+            AdminRolePermission.role_id.in_([r.id for r in roles]),AdminPermission.module=="finances").first()
+        if finance_role or any(code.startswith("finances.") and effect=="allow" for code,effect in selected.items()):
+            flash("L’Intendance ne peut recevoir aucun accès financier.","error")
+            return redirect(url_for("member_permissions_admin",reference=reference))
+    if link:
+        admin=db.session.get(AdminUser,link.admin_user_id)
+    else:
+        admin=AdminUser(username="deleg-"+secrets.token_hex(16),password_hash=generate_password_hash(secrets.token_urlsafe(48)),
+            role="member_delegate",active=True,must_change_password=False)
+        db.session.add(admin)
+        db.session.flush()
+        db.session.add(MemberDelegation(account_id=account.id,admin_user_id=admin.id))
+    admin.active=True
+    admin.role="member_delegate"
+    admin.display_name=f"{member.first_name} {member.last_name}"[:140]
+    AdminUserRole.query.filter_by(user_id=admin.id).delete(synchronize_session=False)
+    AdminUserPermission.query.filter_by(user_id=admin.id).delete(synchronize_session=False)
+    for role in roles:
+        db.session.add(AdminUserRole(user_id=admin.id,role_id=role.id,assigned_by=session.get("admin_username","admin")))
+    for code,effect in selected.items():
+        if effect!="inherit":
+            db.session.add(AdminUserPermission(user_id=admin.id,permission_id=catalog[code].id,allowed=effect=="allow",
+                assigned_by=session.get("admin_username","admin")))
+    scope=AdminUserScope.query.filter_by(user_id=admin.id).first()
+    if not scope:
+        scope=AdminUserScope(user_id=admin.id)
+        db.session.add(scope)
+    scope.scope_type,scope.province,scope.unit_id=scope_type,province if scope_type=="province" else None,None
+    scope.assigned_by=session.get("admin_username","admin")
+    names=" · ".join(sorted(role.name for role in roles))
+    _notify_member(reference,"Fonction et accès mis à jour",f"Votre fonction : {names}. Consultez votre espace membre.")
+    _audit("délégation membre","habilitation",member.id,names)
+    db.session.commit()
+    flash("Fonctions et autorisations mises à jour.","success")
+    return redirect(url_for("member_permissions_admin",reference=reference))
 
 
 @app.route("/membres/<reference>/autorisations", methods=["GET", "POST"])
@@ -2568,7 +2737,23 @@ def member_permissions_admin(reference):
         db.session.commit()
         flash("Les autorisations personnelles du membre ont été mises à jour.", "success")
         return redirect(url_for("member_permissions_admin", reference=reference))
-    return render_template("member_permissions_admin.html", member=member, account=account, permissions=permissions)
+    link=db.session.get(MemberDelegation,account.id) if account else None
+    roles=_delegation_roles(link)
+    overrides={}
+    scope=None
+    role_options=[]
+    permission_options=[]
+    if _admin_is_superuser():
+        role_options=AdminRole.query.filter(AdminRole.active.is_(True),AdminRole.slug!="super_admin").order_by(AdminRole.name).all()
+        permission_options=AdminPermission.query.filter(AdminPermission.module!="administration").order_by(AdminPermission.module,AdminPermission.action).all()
+        if link:
+            scope=AdminUserScope.query.filter_by(user_id=link.admin_user_id).first()
+            overrides={row[0]:row[1] for row in db.session.query(AdminPermission.code,AdminUserPermission.allowed)
+                .join(AdminUserPermission,AdminUserPermission.permission_id==AdminPermission.id).filter(AdminUserPermission.user_id==link.admin_user_id)}
+    return render_template("member_permissions_admin.html", member=member, account=account, permissions=permissions,
+        delegation_roles=roles,role_options=role_options,permission_options=permission_options,
+        assigned_role_ids={r.id for r in roles},overrides=overrides,delegation_scope=scope,
+        can_delegate=_admin_is_superuser())
 
 
 @app.route("/publications-membres", methods=["GET", "POST"])
@@ -3191,7 +3376,8 @@ def _catalog_context(items):
     photos={}
     for photo in db.session.query(CatalogPhoto.id,CatalogPhoto.item_id).filter(CatalogPhoto.item_id.in_(ids)).order_by(CatalogPhoto.sort_order,CatalogPhoto.id):
         photos.setdefault(photo.item_id,[]).append(photo.id)
-    return {"stocks":stocks,"photos":photos}
+    variants={v.item_id:v for v in CatalogVariant.query.filter(CatalogVariant.item_id.in_(ids)).all()}
+    return {"stocks":stocks,"photos":photos,"variants":variants}
 
 
 def _catalog_admin_page(status=200):
@@ -3306,7 +3492,12 @@ def _store_cart():
             removed=True
             continue
         total = item.amount * qty
-        lines.append({"id":item.id,"name":item.name,"category":item.category,"qty":qty,
+        variant=db.session.get(CatalogVariant,item.id)
+        label=item.name
+        if variant:
+            details=" / ".join(filter(None,[variant.size,variant.color,variant.depot]))
+            if details: label+=f" ({details})"
+        lines.append({"id":item.id,"name":label,"category":item.category,"qty":qty,
             "price":str(item.amount),"currency":item.currency,"total":str(total)})
         totals[item.currency] = totals.get(item.currency,Decimal("0")) + total
     return lines, totals, removed
@@ -3350,7 +3541,7 @@ def store_cart_view():
     if removed:
         session["store_cart"]={str(line["id"]):line["qty"] for line in lines}
         flash("Les articles indisponibles ont été retirés du panier.","warning")
-    response=app.make_response(render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode()))
+    response=app.make_response(render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode(), **_catalog_context([db.session.get(PublicCatalogItem,line["id"]) for line in lines])))
     response.headers["Cache-Control"]="no-store, private"
     return response
 
@@ -3553,6 +3744,21 @@ def manage_public_catalog():
                 if stock.alert_email!=email or stock.threshold!=threshold: stock.low_alerted=False
                 stock.on_hand,stock.threshold,stock.alert_email=quantity,threshold,email
                 _catalog_stock_notice(stock)
+            if "sku" in request.form:
+                sku=request.form.get("sku","").strip().upper() or f"ART-{item.id}"
+                size=request.form.get("size","").strip()
+                color=request.form.get("color","").strip()
+                depot=request.form.get("depot","").strip()
+                duplicate=CatalogVariant.query.filter(CatalogVariant.sku==sku,CatalogVariant.item_id!=item.id).first()
+                if (not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{0,79}",sku) or len(size)>40 or len(color)>60 or len(depot)>120 or duplicate):
+                    db.session.rollback()
+                    flash("Référence article unique, taille, couleur ou dépôt invalide.","error")
+                    return _catalog_admin_page(400)
+                variant=db.session.get(CatalogVariant,item.id)
+                if not variant:
+                    variant=CatalogVariant(item_id=item.id,sku=sku)
+                    db.session.add(variant)
+                variant.sku,variant.size,variant.color,variant.depot=sku,size,color,depot
             uploads=[upload for upload in request.files.getlist("photos") if upload.filename]
             if uploads:
                 count=CatalogPhoto.query.filter_by(item_id=item.id).count()
