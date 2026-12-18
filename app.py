@@ -13,7 +13,7 @@ from functools import wraps
 from urllib.parse import urlparse
 from werkzeug.security import check_password_hash, generate_password_hash
 from flask_sqlalchemy import SQLAlchemy
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from sqlalchemy import inspect, text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import BYTEA
 from reportlab.lib.pagesizes import A4
@@ -73,6 +73,26 @@ def enforce_authenticated_session_expiry():
         session["auth_last_activity_at"] = now
 
 csrf = CSRFProtect(app)
+
+@app.get("/form-security-token")
+def form_security_token():
+    response=jsonify(csrf_token=generate_csrf())
+    response.headers["Cache-Control"]="no-store, private"
+    return response
+
+@app.errorhandler(CSRFError)
+def form_csrf_error(error):
+    message="Le jeton de sécurité du formulaire a expiré ou est invalide. Revenez au formulaire et réessayez."
+    if request.is_json or request.headers.get("X-PUNA-Offline-Sync")=="1":
+        return jsonify(error=message),400
+    return render_template("form_error.html",title="Formulaire non transmis",message=message),400
+
+@app.errorhandler(413)
+def form_upload_too_large(error):
+    message="Les fichiers joints sont trop volumineux. Réduisez leur taille et réessayez."
+    if request.is_json or request.headers.get("X-PUNA-Offline-Sync")=="1":
+        return jsonify(error=message),413
+    return render_template("form_error.html",title="Fichiers trop volumineux",message=message),413
 db = SQLAlchemy(app)
 
 
@@ -4682,12 +4702,20 @@ def _membership_submission(local_mode=False):
         keys=("last_name","post_nom","first_name","birth_place","birth_date","nationality","civil_status","residence_country","residence_region","residence_city","province","capital","district","territory","commune","current_locality","origin_province","origin_district","origin_territory","origin_commune","origin_locality","physical_address","phone","email","federation","engagement_quality")
         data={k:request.form.get(k,"").strip() for k in keys}
         data["category"]=request.form.get("category","effectif").strip().lower()
+        data["consent"]=request.form.get("consent")=="yes"
         selected_languages = list(dict.fromkeys(request.form.getlist("notification_languages")))
         data["notification_languages"] = [lang for lang in selected_languages if lang in SUPPORTED_LANGUAGES][:2] or ["fr"]
         education=[x for x in request.form.getlist("education_levels") if x in {"Primaire","Secondaire","1er cycle","2ème cycle","3ème cycle"}]
         signature=request.form.get("signature_data","").strip()
         photo=request.files.get("photo")
         errors=[]
+        for key in keys:
+            column=MembershipApplication.__table__.columns.get(key)
+            limit=getattr(getattr(column,"type",None),"length",None)
+            if limit and len(data[key])>limit:
+                errors.append(f"Un champ dépasse la longueur autorisée ({limit} caractères). Réduisez sa longueur : {key}.")
+        if len(data["residence_city"])>100:
+            errors.append("La ville de résidence doit contenir au maximum 100 caractères.")
         if len(selected_languages) > 2 or any(lang not in SUPPORTED_LANGUAGES for lang in selected_languages):
             errors.append("Sélectionnez une ou deux langues de notification valides.")
         if request.form.get("website_url","").strip():
@@ -4755,17 +4783,17 @@ def _membership_submission(local_mode=False):
         requested_category=data["category"]
         if requested_category not in {"effectif","sympathisant"}:
             errors.append("La catégorie demandée n’est pas valide.")
+        try:
+            born=date.fromisoformat(data["birth_date"])
+            today=date.today()
+            age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
+            if born>today:
+                errors.append("La date de naissance ne peut pas être dans le futur.")
+            elif requested_category=="effectif" and age<18:
+                errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
+        except ValueError:
+            errors.append("La date de naissance est invalide.")
         if requested_category=="effectif":
-            try:
-                born=date.fromisoformat(data["birth_date"])
-                today=date.today()
-                age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
-                if age<18:
-                    errors.append("Le statut de membre effectif est réservé aux personnes majeures conformément au règlement intérieur.")
-                if born>today:
-                    errors.append("La date de naissance ne peut pas être dans le futur.")
-            except ValueError:
-                errors.append("La date de naissance est invalide.")
             if data["nationality"].strip().lower() not in {"congolaise","congolais","rdc","congolaise (rdc)"}:
                 errors.append("Le membre effectif doit être de nationalité congolaise. Vous pouvez demander la catégorie sympathisant si elle correspond à votre situation.")
         duplicate=MembershipApplication.query.filter(
@@ -4782,14 +4810,25 @@ def _membership_submission(local_mode=False):
             errors.append("Sélectionnez au moins un niveau d’études.")
         if request.form.get("consent")!="yes":
             errors.append("La déclaration et le consentement doivent être acceptés.")
-        if not signature.startswith("data:image/png;base64,"):
-            errors.append("La signature manuscrite électronique est obligatoire.")
+        valid_signature=False
         try:
+            if not signature.startswith("data:image/png;base64,") or len(signature)>410000:
+                raise ValueError("Signature absente ou trop volumineuse.")
             signature_bytes=base64.b64decode(signature.split(",",1)[1],validate=True)
             if not signature_bytes or len(signature_bytes)>300_000:
-                errors.append("La signature dépasse la taille autorisée ou est vide.")
+                raise ValueError("Taille de signature invalide.")
+            with Image.open(BytesIO(signature_bytes),formats=["PNG"]) as sign_image:
+                if sign_image.width*sign_image.height>2_000_000:
+                    raise ValueError("Dimensions de signature trop grandes.")
+                rgba=sign_image.convert("RGBA")
+                # Un fond transparent ou blanc sans trait ne constitue pas une signature.
+                if not any(alpha>20 and min(r,g,b)<210 for r,g,b,alpha in rgba.getdata()):
+                    raise ValueError("Signature vide.")
+            valid_signature=True
         except Exception:
-            errors.append("La signature électronique est invalide.")
+            errors.append("Apposez une signature manuscrite valide dans la zone de signature.")
+        if valid_signature:
+            data["signature_data"]=signature
         photo_bytes=None
         photo_type=None
         if not photo or not photo.filename:
@@ -4797,7 +4836,7 @@ def _membership_submission(local_mode=False):
         else:
             photo_type=photo.mimetype or ""
             photo_bytes=photo.read(10*1024*1024+1)
-            if photo_type not in {"image/jpeg","image/png","image/webp"} or not photo_bytes or len(photo_bytes)>10*1024*1024:
+            if not photo_bytes or len(photo_bytes)>10*1024*1024:
                 errors.append("La photo doit être une image JPG, PNG ou WEBP de 10 Mo maximum.")
             else:
                 try:
@@ -4814,6 +4853,8 @@ def _membership_submission(local_mode=False):
                     photo_bytes=None
                     errors.append("Le fichier photo est illisible ou invalide. Choisissez une image JPG, PNG ou WEBP.")
         if errors:
+            if request.headers.get("X-PUNA-Offline-Sync")=="1":
+                return jsonify(error=" ".join(errors)),400
             for error in errors:
                 flash(error,"error")
             return render_template("adhesion.html",data=data,selected_education=education,
@@ -4841,16 +4882,34 @@ def _membership_submission(local_mode=False):
             federation=data["federation"],engagement_quality=data["engagement_quality"],
             signature_data=signature,photo_data=photo_bytes,photo_mimetype=photo_type
         )
-        db.session.add(application)
-        db.session.flush()
-        if local_mode:
-            _audit("enregistrement local adhésion","adhésion",application.id,
-                f"{application.reference} · {application.last_name} {application.first_name}")
-        db.session.commit()
-        email_sent=_send_membership_document(application,
-            "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION",
-            "PUNA DIGITAL - Réception de votre demande d’adhésion",
-            f"Fiche-adhesion-{ref}.pdf")
+        try:
+            db.session.add(application)
+            db.session.flush()
+            if local_mode:
+                _audit("enregistrement local adhésion","adhésion",application.id,
+                    f"{application.reference} · {application.last_name} {application.first_name}")
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Échec de l’enregistrement de la demande d’adhésion.")
+            error="Le dossier n’a pas pu être enregistré. Réessayez dans quelques instants."
+            if request.headers.get("X-PUNA-Offline-Sync")=="1":
+                return jsonify(error=error),503
+            flash(error,"error")
+            return render_template("adhesion.html",data=data,selected_education=education,
+                local_mode=local_mode,geo_data=geo_data),503
+        # Une erreur de PDF ou de messagerie ne doit jamais masquer un dossier effectivement enregistré.
+        email_sent=False
+        if application.email:
+            try:
+                email_sent=_send_membership_document(application,
+                    "FICHE DE DÉPÔT DE DEMANDE D’ADHÉSION",
+                    "PUNA DIGITAL - Réception de votre demande d’adhésion",
+                    f"Fiche-adhesion-{ref}.pdf")
+            except Exception:
+                app.logger.exception("Dossier d’adhésion enregistré ; envoi de la fiche impossible.")
+        if request.headers.get("X-PUNA-Offline-Sync")=="1":
+            return jsonify(reference=ref,recorded=True,email_sent=bool(email_sent)),201
         if local_mode:
             flash("Dossier local enregistré avec la fiche complète, la photo et la signature. Il est en attente de validation du Secrétariat.", "success")
             return redirect(url_for("gestion_membres"))

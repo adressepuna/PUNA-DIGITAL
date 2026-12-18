@@ -1,0 +1,64 @@
+/* PUNA — système de formulaires commun, sans modification des en-têtes ou de la navigation. */
+:root{--puna-form-ink:#142c50;--puna-form-primary:#153b88;--puna-form-blue:#1b52b3;--puna-form-gold:#f5ce44;--puna-form-border:#c3cddd;--puna-form-muted:#455a77;--puna-form-error:#a62238;--puna-form-green:#17623f}
+form :is(input,select,textarea){scroll-margin-top:155px}
+body :is(.public-form,.premium-form,.login-form,.password-form,.password-card,.form-page,.panel,.shop-panel) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset],[type=file]),select,textarea){
+  color:var(--puna-form-ink)!important;-webkit-text-fill-color:var(--puna-form-ink)!important;
+  background:#fff!important;border:1px solid var(--puna-form-border)!important;border-radius:11px!important;
+  min-width:0;max-width:100%;box-sizing:border-box;min-height:46px;outline:0;
+}
+body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) :is(input,textarea)::placeholder{color:#687b95!important;-webkit-text-fill-color:#687b95!important;opacity:1}
+body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) :is(input,select,textarea):focus-visible{border-color:var(--puna-form-blue)!important;box-shadow:0 0 0 3px #2059c529!important;outline:2px solid transparent}
+body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) :is(input,select,textarea)[aria-invalid=true]{border-color:var(--puna-form-error)!important;box-shadow:0 0 0 3px #a622381c!important}
+body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) :is(label,legend){color:var(--puna-form-ink)!important;-webkit-text-fill-color:var(--puna-form-ink)!important;font-weight:650}
+body :is(.public-form,.premium-form,.form-page,.panel,.shop-panel) input[type=file]:not([hidden]){max-width:100%;min-height:46px;padding:8px;background:#f2f6fc;color:var(--puna-form-ink);border:1px dashed #9eafc8;border-radius:10px}
+body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) input:is([readonly],[disabled]):not([type=checkbox],[type=radio],[type=range],[type=file]){background:#edf2f7!important;color:#50627b!important;-webkit-text-fill-color:#50627b!important}
+body :is(form,.premium-form) input:is([type=checkbox],[type=radio]){accent-color:var(--puna-form-primary)!important;flex:none}
+body :is(form,.premium-form) button:disabled{opacity:.66!important;cursor:not-allowed!important;transform:none!important;box-shadow:none!important}
+body :is(form,.premium-form) button:focus-visible{outline:3px solid #2463ca!important;outline-offset:3px}
+body .form-alert.error,body .login-alert.error,body .puna-form-feedback,body .puna-form-error-summary,body .puna-native-error{background:#fff2f3!important;color:#8c182d!important;-webkit-text-fill-color:#8c182d!important;border:1px solid #e7aabb!important;border-left:4px solid #ad2440!important;border-radius:10px;padding:13px 16px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+body .form-alert.success,body .login-alert.success{background:#eaf8ef!important;color:#145b39!important;border:1px solid #b1d9c1!important;border-left:4px solid #218451!important;border-radius:10px}
+body .puna-native-error{display:block;padding:9px 12px;margin:5px 0;grid-column:1/-1}
+body .puna-electronic-form{background:#f0f4fa!important;border:1px solid #d5dfed!important;border-radius:20px!important;padding:clamp(10px,2.2vw,24px)!important;gap:18px!important;box-shadow:0 8px 28px #142d5010!important}
+body .puna-form-section{background:#fff!important;padding:clamp(16px,3vw,26px)!important;border:1px solid #d7e0ef!important;border-radius:14px!important;box-shadow:0 3px 16px #183c7010!important;overflow:visible!important}
+body .puna-form-section-title{border-bottom:1px solid #dce5f3;padding-bottom:14px;margin-bottom:20px!important;align-items:flex-start!important}
+body .puna-form-section-title>span{background:#153b88!important;color:#ffe36b!important;border-radius:9px!important}
+body .puna-form-section-title h2{font-size:clamp(17px,2.2vw,21px)!important;color:#153b88!important}
+body .puna-form-section-title p,body .puna-submit-area p,body .puna-photo-card small,body .puna-data-note{font-size:13px!important;color:#455a77!important;-webkit-text-fill-color:#455a77!important;line-height:1.6!important}
+body .puna-form-fields{gap:16px!important}
+body .puna-form-fields label{font-size:14px!important}
+body :is(.puna-form-fields,.puna-signature-panel) em{color:#a62238!important;font-style:normal!important}
+body .puna-form-fields fieldset{min-width:0;background:#f5f8fc;border:1px solid #d2dfef;border-radius:12px;padding:14px}
+body .puna-form-fields fieldset label:has(input[type=checkbox]){display:inline-flex!important;flex-direction:row!important;align-items:center!important;gap:7px!important;margin:5px 14px 5px 0}
+body .puna-consent{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:11px!important;font-size:14px;line-height:1.6}
+body .puna-consent input{width:20px!important;height:20px!important;flex:0 0 20px!important;margin-top:3px}
+body .puna-photo-card,body .puna-signature-panel{background:#f4f7fc!important;border:1px solid #d1dceb!important;border-radius:12px!important;min-width:0}
+body .puna-photo-preview{border:2px dashed #a7b8d1!important;background:#eaf1fb!important;min-height:130px}
+body .puna-photo-actions button{min-height:44px!important;white-space:normal!important}
+body .puna-photo-action{background:#173f91!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+body .puna-camera-action{background:#fff!important;color:#173f91!important;-webkit-text-fill-color:#173f91!important}
+body #remove-photo{background:#fff2f3!important;color:#9c1c35!important;-webkit-text-fill-color:#9c1c35!important;border-color:#d9a3ac!important}
+body .puna-field-feedback,body #signature-status{color:#845300!important;-webkit-text-fill-color:#845300!important;font-weight:650;font-size:13px}
+body .puna-field-feedback.is-ready,body #signature-status.is-ready{color:#17623f!important;-webkit-text-fill-color:#17623f!important}
+body .signature-canvas-wrap{height:180px!important;min-height:150px;background:#fff!important;border:2px dashed #9aafcf!important}
+body .signature-placeholder{pointer-events:none!important;color:#627891!important}
+body #signature-pad{touch-action:none!important;cursor:crosshair}
+body .puna-submit-area{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;padding:12px 0!important}
+body .puna-submit-area p{max-width:none!important;margin:0!important}
+body #membership-submit{background:#f5ce44!important;color:#162b4d!important;-webkit-text-fill-color:#162b4d!important;border:1px solid #d4ab21!important;min-height:54px!important;white-space:normal!important;width:100%!important;font-weight:800!important;border-radius:10px!important}
+body #membership-progress{background:#eaf1ff;border-radius:10px;padding:12px;color:#173f91!important}
+body .puna-form-error-summary h2{font:750 18px/1.3 Manrope,sans-serif!important;color:#8c182d!important}
+body .puna-form-error-summary ul{margin:8px 0;padding-left:20px}
+body .offline-membership-panel{background:#fff!important;border:1px solid #c9d8eb!important;border-radius:12px!important;padding:15px!important;color:#17345c!important}
+body .offline-membership-panel[hidden],body .puna-electronic-form [hidden]{display:none!important}
+@media(max-width:720px){
+ body :is(.public-form,.premium-form,.login-form,.password-form,.form-page,.panel,.shop-panel) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset]),select,textarea){font-size:16px!important;min-height:48px}
+ body .puna-electronic{padding-inline:12px!important}
+ body .puna-electronic-form{padding:8px!important;gap:12px!important;border-radius:14px!important}
+ body .puna-form-section{padding:14px!important}
+ body .puna-form-fields,body .puna-form-layout{grid-template-columns:minmax(0,1fr)!important}
+ body .puna-form-section-title>span{width:35px!important;height:35px!important;flex-basis:35px!important}
+ body .puna-photo-card{width:100%!important;max-width:310px!important;margin:0 auto!important}
+ body .puna-form-fields fieldset label:has(input[type=checkbox]){margin-right:8px}
+ body .puna-submit-area{padding:10px 5px!important}
+}
+@media(prefers-reduced-motion:reduce){form :is(input,textarea,select,button){animation:none!important;transition:none!important}}
