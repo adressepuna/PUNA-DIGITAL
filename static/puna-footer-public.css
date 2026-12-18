@@ -1,0 +1,53 @@
+@media screen {
+#top > footer.puna-site-footer--public{padding:28px clamp(16px,4vw,60px) 16px;background:linear-gradient(115deg,#081b45,#103880);border-top:3px solid #f3ce4e}
+#top > footer.puna-site-footer--public .puna-footer-inner{padding:0;width:min(1160px,100%)}
+.puna-site-footer--public .puna-footer-grid{grid-template-columns:1.35fr .85fr .9fr 1.15fr;gap:24px;align-items:start;padding-bottom:18px}
+.puna-site-footer--public .puna-footer-identity{display:block;grid-column:auto}
+.puna-site-footer--public .puna-footer-brand img{width:48px;height:48px}
+.puna-site-footer--public address{display:grid;gap:6px;margin-top:14px;font:normal 13px/1.55 'DM Sans',sans-serif;color:#e3ecff;max-width:32ch}
+.puna-site-footer--public .puna-footer-group strong{font-size:13px;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px;color:#ffdf75}
+.puna-site-footer--public .puna-footer-links{display:grid;gap:0;justify-items:start}
+.puna-site-footer--public .puna-footer-links a{font-size:14px;min-height:30px;gap:8px}
+.puna-site-footer--public .puna-footer-links a:before{content:'›';color:#ffdb65;font-weight:800}
+.puna-connect .puna-footer-social{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 16px}
+.puna-connect .puna-footer-social a{width:40px;height:40px;border-radius:50%;color:white!important;background:var(--channel,#070707);border:1px solid #ffffffc9}
+.puna-connect .puna-footer-social a:hover{box-shadow:0 0 0 3px #ffffff42}
+.puna-connect .puna-footer-social svg{width:22px;height:22px;fill-rule:evenodd}
+.puna-connect [title="Facebook"]{--channel:#1877f2}
+.puna-connect [title="LinkedIn"]{--channel:#0a66c2}
+.puna-connect [title="WhatsApp"]{--channel:#25d366}
+.puna-connect [title="YouTube"]{--channel:#ff0000}
+.puna-connect [title="Instagram"]{--channel:radial-gradient(circle at 22% 108%,#ffdc80 3%,#f77737 27%,#e1306c 53%,#833ab4 82%,#405de6)}
+.puna-connect [title="TikTok"] svg{filter:drop-shadow(-1px -1px #25f4ee) drop-shadow(1px 1px #fe2c55)}
+#top :is(#puna-install,#install-now){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 15px;background:#ffda5c;color:#0c2457;border:0;border-radius:10px;font:700 14px/1.35 'DM Sans',sans-serif;cursor:pointer;max-width:100%}
+#top :is(#puna-install,#install-now)[hidden]{display:none!important}
+#puna-install-guide{box-sizing:border-box;width:min(440px,92vw);max-height:85dvh;overflow:auto;margin:auto;padding:24px;border:0;border-radius:18px;background:white;color:#142544;font:15px/1.55 'DM Sans',sans-serif;text-align:left}
+#puna-install-guide::backdrop{background:#041633ae}
+#puna-install-guide form{float:right;margin:0 0 6px 10px}
+#puna-install-guide form button{background:#edf2fa;color:#102b67;border:0;border-radius:50%;width:40px;height:40px;min-height:40px;font-size:24px!important;padding:0;cursor:pointer}
+#puna-install-guide h2{font:800 22px/1.25 Manrope,sans-serif;margin:4px 0 12px;color:#102b67}
+#puna-install-guide details{border-bottom:1px solid #d1dcec;padding:8px 0}
+#puna-install-guide summary{cursor:pointer;font-weight:700;color:#123b9b;padding:6px 0}
+#puna-install-guide p{margin:6px 0 12px;color:#334760}
+#puna-install-guide a{color:#123b9b;text-decoration:underline}
+#puna-install-guide small{display:block;margin-top:14px;color:#455a75;font-size:13px}
+#top .puna-site-footer--public .puna-footer-meta{padding:14px 0 0;justify-content:center}
+@media(min-width:761px){#top .puna-site-footer--public .puna-footer-meta{padding-inline:clamp(12px,12vw,176px)}}
+@media(max-width:940px){
+.puna-site-footer--public .puna-footer-grid{grid-template-columns:1fr 1fr;gap:20px}
+.puna-site-footer--public .puna-footer-links a{min-height:36px}
+}
+@media(max-width:640px){
+#top > footer.puna-site-footer--public{padding:20px 18px calc(12px + env(safe-area-inset-bottom))}
+.puna-site-footer--public .puna-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+.puna-site-footer--public :is(.puna-footer-identity,.puna-connect){grid-column:1/-1}
+.puna-site-footer--public address{max-width:100%;margin-top:10px}
+.puna-site-footer--public .puna-footer-group strong{font-size:12px;margin-bottom:6px}
+.puna-site-footer--public .puna-footer-links a{font-size:13px;gap:5px}
+.puna-connect .puna-footer-social{gap:7px;margin:10px 0 14px}
+.puna-connect .puna-footer-social a{width:36px;height:36px}
+#top .puna-site-footer--public .puna-footer-meta{flex-direction:column;gap:6px;padding-inline:32px}
+.puna-footer-credit span{display:none}
+.puna-footer-credit a{display:block}
+}
+}

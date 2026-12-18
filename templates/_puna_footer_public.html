@@ -3,24 +3,62 @@
     <div class="puna-footer-grid">
       <div class="puna-footer-identity">
         <a class="puna-footer-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
-          <img src="{{ url_for('brand_logo', key='primary') }}" width="42" height="42" alt="" loading="lazy">
+          <img src="{{ url_for('brand_logo', key='primary') }}" width="48" height="48" alt="" loading="lazy">
           <div><b>{{ branding.platform_name|e }}</b><small>{{ branding.party_name|e }}</small></div>
         </a>
-        {% include "_puna_social.html" %}
+        <address>
+          <a href="/#contact">{{ contact_info.address or '46, avenue Sendwe, quartier Matonge, commune de Kalamu, Kinshasa' }}</a>
+          {% if contact_info.phone %}<a href="tel:{{ contact_info.phone }}">{{ contact_info.phone }}</a>{% endif %}
+          {% if contact_info.email %}<a href="mailto:{{ contact_info.email }}">{{ contact_info.email }}</a>{% endif %}
+        </address>
       </div>
+      <nav class="puna-footer-group" aria-label="Accès rapides">
+        <strong>{{ tr('Accès rapides') }}</strong>
+        <div class="puna-footer-links">
+          <a href="/#parti">{{ tr('Le parti') }}</a>
+          <a href="/#actualites">{{ tr('Actualités') }}</a>
+          <a href="/#medias">{{ tr('Photos & vidéos') }}</a>
+          {% if public_documents %}<a href="/#documents">{{ tr('Documents') }}</a>{% endif %}
+          <a href="/#agenda">{{ tr('Agenda') }}</a>
+          <a href="/#contact">{{ tr('Contact') }}</a>
+        </div>
+      </nav>
       <nav class="puna-footer-group" aria-label="Services">
-        <strong>Services</strong>
+        <strong>{{ tr('Services') }}</strong>
         <div class="puna-footer-links">
-          <a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="{{ url_for('public_tariffs') }}">Tarifs</a>
+          <a href="/adhesion">{{ tr('Adhésion') }}</a>
+          <a href="/suivi">{{ tr('Suivi de demande') }}</a>
+          <a href="/cotisation">{{ tr('Cotisations') }}</a>
+          <a href="{{ url_for('public_tariffs') }}">{{ tr('Tarifs') }}</a>
         </div>
       </nav>
-      <nav class="puna-footer-group" aria-label="Informations">
-        <strong>Informations</strong>
-        <div class="puna-footer-links">
-          <a href="/#actualites">{{ tr('Actualités') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#contact">{{ tr('Contact') }}</a>
-        </div>
-      </nav>
+      <div class="puna-footer-group puna-connect">
+        {% if social_links.values()|select|list %}
+        <strong>{{ tr('Suivez le PUNA') }}</strong>
+        {% include "_puna_social.html" %}
+        {% else %}
+        <strong>Partager le site</strong>
+        {% with social_links=dict(whatsapp="https://wa.me/?text=PUNA%20DIGITAL%20https%3A%2F%2Fpunardc.org%2F", x="https://twitter.com/intent/tweet?url=https%3A%2F%2Fpunardc.org%2F", linkedin="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fpunardc.org%2F"), sharing=true %}
+          {% include "_puna_social.html" %}
+        {% endwith %}
+        {% endif %}
+        <button type="button" id="puna-install" aria-haspopup="dialog" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          {{ tr('Installer l’application') }}
+        </button>
+        <noscript><a href="/raccourci-puna.url" download>Raccourci Windows</a></noscript>
+      </div>
     </div>
     {% include "_puna_footer_meta.html" %}
   </div>
+  <dialog id="puna-install-guide" aria-labelledby="install-title">
+    <form method="dialog" data-no-loader="true"><button aria-label="Fermer" type="submit">×</button></form>
+    <h2 id="install-title">Installer PUNA DIGITAL</h2>
+    <p id="install-state" role="status">Choisissez votre appareil pour ajouter l’application web.</p>
+    <button type="button" id="install-now" hidden>Installer sur cet appareil</button>
+    <details data-device="android"><summary>Android</summary><p>Dans Chrome, ouvrez le menu ⋮ puis « Ajouter à l’écran d’accueil ». Sélectionnez « Installer » ou « Créer un raccourci » selon l’option proposée.</p></details>
+    <details data-device="ios"><summary>iPhone et iPad</summary><p>Dans Safari, touchez Partager, puis « Sur l’écran d’accueil ». Activez « Ouvrir comme app web » si proposé et touchez « Ajouter ».</p></details>
+    <details data-device="desktop"><summary>Ordinateur</summary><p>Dans Chrome ou Edge, sélectionnez l’icône d’installation dans la barre d’adresse ou cherchez « Installer » dans le menu du navigateur.</p><a download="PUNA DIGITAL.url" href="/raccourci-puna.url">Télécharger le raccourci Windows (.url)</a></details>
+    <small>Une connexion Internet est nécessaire pour consulter les données à jour.</small>
+  </dialog>
 </footer>
