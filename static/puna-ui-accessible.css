@@ -117,6 +117,16 @@
   .puna-fixed #top .sidebar .brand strong{font-size:18px!important}
   .puna-fixed #top .sidebar .brand span{font-size:10px!important}
   @media(min-width:1001px){
+    html body.public-body#top .public-header>a.header-admin-login{
+      color:#ffe393!important;-webkit-text-fill-color:#ffe393!important;
+      display:inline-flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;
+      gap:3px!important;width:72px!important;flex:0 0 72px!important;height:54px!important;min-height:54px!important;
+      border:1px solid #ffffff5c!important;border-radius:10px!important;background:#ffffff12!important;
+    }
+    html body.public-body#top .public-header>a.header-admin-login::before{color:#ffe393!important;-webkit-text-fill-color:#ffe393!important;font-size:20px!important;line-height:1}
+    html body.public-body#top .public-header>a.header-admin-login .login-link-label{color:#ffe393!important;-webkit-text-fill-color:#ffe393!important;font-size:11px!important;line-height:1.15!important}
+    html body.public-body#top .public-header>a.header-admin-login:is(:hover,:focus-visible){background:#ffffff25!important;border-color:#ffe393!important}
+    html body.public-body#top .public-header>a.header-admin-login:focus-visible{outline:2px solid #ffe393!important;outline-offset:3px!important}
     .puna-fixed #top .public-header .public-logo-image{width:54px!important;height:54px!important;min-width:54px!important;max-width:54px!important}
     .puna-fixed #top .public-header .public-brand b{font-size:clamp(17px,1.4vw,21px)!important}
     .puna-fixed #top .public-header .public-brand span{font-size:10px!important}
