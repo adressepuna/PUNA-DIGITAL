@@ -15,10 +15,10 @@ body > footer.puna-site-footer{
 .puna-site-footer a:hover{color:#ffe17a;text-decoration:underline}
 .puna-site-footer a:focus-visible{outline:2px solid #ffe17a;outline-offset:3px;border-radius:3px}
 .puna-site-footer .puna-footer-brand{display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;color:#fff}
-.puna-footer-brand img{display:block;width:42px;height:42px;object-fit:contain;flex:none}
+.puna-footer-brand img{display:block;width:42px;height:42px;object-fit:contain;flex:none;border-radius:50%}
 .puna-footer-brand div{min-width:0}
 .puna-footer-brand b{display:block;font:800 15px/1.2 Manrope,Arial,sans-serif;letter-spacing:.045em;overflow-wrap:anywhere}
-.puna-footer-brand small{display:block;color:#f4d77c;font-size:10px;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}
+.puna-footer-brand small{display:block;color:#f4d77c!important;font-size:10px;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}
 .puna-footer-group strong{display:block;background:none;color:#f4d77c;font:700 12px/1.3 'DM Sans',Arial,sans-serif;margin:0 0 4px}
 .puna-footer-links{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}
 .puna-footer-links a{display:inline-flex;align-items:center;min-height:30px;font-size:12px;font-weight:500}
@@ -29,24 +29,24 @@ body > footer.puna-site-footer{
   display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 16px;
   padding-top:9px;border-top:1px solid #ffffff30;text-align:center;min-width:0;
 }
-.puna-footer-meta small{font-size:11px;line-height:1.4;color:#dce5f5;overflow-wrap:anywhere}
-.puna-footer-meta .puna-footer-credit{font-size:10px;color:#dce5f5;font-weight:400}
+.puna-footer-meta small{font-size:11px;line-height:1.4;color:#dce5f5!important;overflow-wrap:anywhere}
+.puna-footer-meta .puna-footer-credit{font-size:10px;color:#dce5f5!important;font-weight:400}
 .puna-footer-credit a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .puna-footer-credit span{color:#f4d77c;padding-inline:3px}
 body > footer.puna-site-footer--private{padding:12px 20px 11px;border-top:1px solid #cdd8ea;background:#f0f4fa;color:#425472}
 .puna-site-footer--private .puna-footer-meta{border:0;padding:0}
-.puna-site-footer--private .puna-footer-meta small{color:#425472}
+.puna-site-footer--private .puna-footer-meta small{color:#425472!important}
 .puna-site-footer--private .puna-footer-credit span{color:#5e718e}
 .puna-site-footer--private a:hover{color:#163c84}
 .puna-site-footer--private a:focus-visible{outline-color:#2250a0}
 body > footer.puna-site-footer--auth{padding:8px 12px;background:transparent;border:0;color:#4d5c77;width:min(1080px,100%);text-align:center}
 .puna-site-footer--auth .puna-footer-meta{border:0;padding:0}
-.puna-site-footer--auth .puna-footer-meta small,.puna-site-footer--auth .puna-footer-credit span{color:#4d5c77}
+.puna-site-footer--auth .puna-footer-meta small,.puna-site-footer--auth .puna-footer-credit span{color:#4d5c77!important}
 .puna-site-footer--auth a:hover{color:#163c84}
 .puna-site-footer--auth a:focus-visible{outline-color:#2250a0}
 body.password-page{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 body.password-page > footer.puna-site-footer--auth .puna-footer-meta small,
-body.password-page > footer.puna-site-footer--auth .puna-footer-credit span{color:#fff}
+body.password-page > footer.puna-site-footer--auth .puna-footer-credit span{color:#fff!important}
 body.password-page > footer.puna-site-footer--auth{background:#112a63;border-radius:8px;max-width:560px}
 .puna-auth-language{display:flex;justify-content:flex-end;margin:0 0 8px}
 .puna-auth-language .login-language{position:static!important;display:inline-flex;align-items:center;gap:6px;background:#f2f5fb;border:1px solid #d4dded;border-radius:8px;padding:3px 7px;font-size:12px;color:#243d6d}
@@ -55,10 +55,18 @@ body.puna-admin-layout{min-height:100vh;display:flex;flex-direction:column}
 body.puna-admin-layout>.app-shell{min-height:0!important;flex:1 0 auto}
 body.public-body{min-height:100vh;display:flex;flex-direction:column}
 body.public-body>#contenu-principal{flex:1 0 auto;min-width:0}
-@media(max-width:800px){
+/* Keep footer links clear of the fixed assistant, including at the bottom of the viewport. */
+@media(min-width:761px){
+  #top > footer.puna-site-footer--public .puna-footer-inner{padding-inline-end:180px}
+  #top > footer.puna-site-footer--private .puna-footer-inner{padding-inline-end:180px}
+}
+@media(max-width:1020px){
   .puna-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
   .puna-footer-identity{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
   .puna-footer-social{margin:0}
+}
+@media(min-width:521px) and (max-width:760px){
+  #top > footer.puna-site-footer .puna-footer-inner{padding-inline-end:52px}
 }
 @media(max-width:520px){
   body > footer.puna-site-footer{padding:12px 14px 10px}
@@ -70,7 +78,7 @@ body.public-body>#contenu-principal{flex:1 0 auto;min-width:0}
   .puna-footer-social a{width:32px;height:32px}
   .puna-footer-meta{gap:3px;padding-top:7px;flex-direction:column}
   /* Le bouton d’assistance flottant ne masque pas les coordonnées en bas de page. */
-  #top > footer.puna-site-footer .puna-footer-meta{padding-inline-end:50px}
+  #top > footer.puna-site-footer .puna-footer-inner{padding-inline-end:52px}
   #top > footer.puna-site-footer--private .puna-footer-meta{padding-top:0}
   body > footer.puna-site-footer--auth{padding:6px 8px}
 }
