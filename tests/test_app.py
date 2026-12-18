@@ -71,6 +71,24 @@ def test_admin_login_and_protected_dashboard(monkeypatch):
     assert b"PUNA DIGITAL" in response.data
     assert response.data.count(b'<footer class="puna-site-footer puna-site-footer--private"') == 1
     assert b"Developed by Ir Virgile NVEDA" in response.data
+    drawer = re.search(rb'<nav id="admin-navigation"[^>]*>(.*?)</nav>', response.data, re.S).group(1)
+    assert drawer.count(b'class="nav-account-actions"') == 1
+    assert drawer.rsplit(b'class="nav-account-actions"', 1)[1].strip().endswith(b'</form></div>')
+    account_actions = drawer.rsplit(b'class="nav-account-actions"', 1)[1]
+    assert b'method="post"' in account_actions
+    assert b'name="csrf_token"' in account_actions
+    assert b'class="logout-button"' in account_actions
+    assert b'admin-premium.css?v=18' in response.data
+
+def test_mobile_admin_account_actions_are_not_floating():
+    import re
+    from pathlib import Path
+    css = (Path(app.root_path) / "static" / "admin-premium.css").read_text()
+    account_rules = re.findall(r'([^{}]*\.nav-account-actions\s*)\{([^{}]+)\}', css)
+    assert account_rules
+    assert not any(re.search(r'position\s*:\s*(sticky|fixed|absolute)', rule) for _, rule in account_rules)
+    assert re.search(r'body>#admin-navigation>\.nav-account-actions\s*\{[^}]*position:static!important', css)
+    assert "body.admin-menu-open #punaAssistLaunch" in css
 
 def test_module_pages_load(monkeypatch):
     import re
