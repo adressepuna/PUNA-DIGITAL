@@ -1,0 +1,26 @@
+<footer class="puna-site-footer puna-site-footer--public" aria-label="Pied de page">
+  <div class="puna-footer-inner">
+    <div class="puna-footer-grid">
+      <div class="puna-footer-identity">
+        <a class="puna-footer-brand" href="/" aria-label="PUNA DIGITAL — Accueil">
+          <img src="{{ url_for('brand_logo', key='primary') }}" width="42" height="42" alt="" loading="lazy">
+          <div><b>{{ branding.platform_name|e }}</b><small>{{ branding.party_name|e }}</small></div>
+        </a>
+        {% include "_puna_social.html" %}
+      </div>
+      <nav class="puna-footer-group" aria-label="Services">
+        <strong>Services</strong>
+        <div class="puna-footer-links">
+          <a href="/adhesion">{{ tr('Adhésion') }}</a><a href="/suivi">{{ tr('Suivi') }}</a><a href="/cotisation">{{ tr('Cotisations') }}</a><a href="{{ url_for('public_tariffs') }}">Tarifs</a>
+        </div>
+      </nav>
+      <nav class="puna-footer-group" aria-label="Informations">
+        <strong>Informations</strong>
+        <div class="puna-footer-links">
+          <a href="/#actualites">{{ tr('Actualités') }}</a><a href="/#documents">{{ tr('Documents') }}</a><a href="/#contact">{{ tr('Contact institutionnel') }}</a>
+        </div>
+      </nav>
+    </div>
+    {% include "_puna_footer_meta.html" %}
+  </div>
+</footer>
