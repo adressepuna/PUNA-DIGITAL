@@ -55,6 +55,15 @@
   body .puna-form-section-title p, body .puna-submit-area p,body .puna-data-note{font-size:14px!important;line-height:1.6!important}
   body :is(.payment-status-meta p,.payment-method-heading,.payment-method-heading small){color:var(--ui-muted)!important;font-size:14px}
   body :is(.admin-permission-grid,.admin-role-assignment-grid) label{font-size:14px!important;min-height:44px}
+  body.public-body .form-intro{color:var(--ui-muted)!important;font-size:16px!important;line-height:1.65}
+  body.public-body :is(.tracking-result small,.form-step .step-title p,.form-page .form-grid p small,.payment-security-note){color:var(--ui-muted)!important;font-size:13px!important;line-height:1.6}
+  body.public-body .reference-box{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+  body.public-body .reference-box:not(.payment-state-success){background:var(--ui-warning-bg);color:var(--ui-warning);border-color:#d5b978}
+  body.public-body .reference-box:not(.payment-state-success) strong{color:var(--ui-warning)!important}
+  body.public-body .payment-state-success{background:var(--ui-success-bg)!important;color:var(--ui-success)!important;border-color:#9cc9af!important}
+  body.public-body .payment-state-success :is(strong,p,small){color:var(--ui-success)!important}
+  body.public-body #presence-state{color:var(--ui-success)!important}
+  body.public-body .form-page .resource-card .resource-status{overflow-wrap:anywhere}
   /* Preserve semantic variants even when used with .btn-small or in a table. */
   html body :is(.btn-danger,.review-reject,.status-danger,.badge-danger){background:var(--ui-danger-bg)!important;color:var(--ui-danger)!important;-webkit-text-fill-color:var(--ui-danger)!important;border-color:#d8a0ab!important}
   html body :is(.btn-danger,.review-reject):hover{background:#fbdce2!important}
