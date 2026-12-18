@@ -1773,6 +1773,8 @@ def admin_required(view):
                     abort(403)
                 if request.endpoint=="admin_change_password":
                     return redirect(url_for("member_change_password"))
+                if request.endpoint in {"admin_profile","admin_profile_photo_upload"}:
+                    return redirect(url_for("member_portal"))
             session["admin_role"] = "member_delegate" if linked else account.role
             session["admin_username"] = account.username
             account.last_seen_at = datetime.now(timezone.utc)
@@ -1924,7 +1926,9 @@ def _admin_has_permission(code):
         return True
     user_id=session.get("admin_user_id")
     if user_id and MemberDelegation.query.filter_by(admin_user_id=user_id).first():
-        if code.startswith("administration."): return False
+        scope=_admin_scope_record(user_id)
+        if code.startswith("administration.") or not scope: return False
+        if scope.scope_type!="national" and code.split(".",1)[0] not in {"members","structures","officials","inventory"}: return False
         if code.endswith(".manage"):
             module=code.rsplit(".",1)[0]
             action=_permission_action_for_request(request.endpoint or "")
@@ -1936,7 +1940,16 @@ def _admin_has_permission(code):
 
 @app.context_processor
 def inject_admin_permission_helper():
-    return {"admin_can":_admin_has_permission}
+    name=None
+    function=None
+    if session.get("admin_role")=="member_delegate":
+        account=_current_member_account()
+        if account:
+            member=MembershipApplication.query.filter_by(reference=account.member_reference).first()
+            if member:
+                name=f"{member.first_name} {member.last_name}"
+                function=_member_function(account,member)
+    return {"admin_can":_admin_has_permission,"delegated_display_name":name,"delegated_function":function}
 
 
 def _permission_module_for_endpoint(endpoint):
