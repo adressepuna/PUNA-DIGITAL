@@ -3541,7 +3541,7 @@ def store_cart_view():
     if removed:
         session["store_cart"]={str(line["id"]):line["qty"] for line in lines}
         flash("Les articles indisponibles ont été retirés du panier.","warning")
-    response=app.make_response(render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode()))
+    response=app.make_response(render_template("store_cart.html",lines=lines,totals=totals,store_mode=_store_mode(), **_catalog_context([db.session.get(PublicCatalogItem,line["id"]) for line in lines])))
     response.headers["Cache-Control"]="no-store, private"
     return response
 
