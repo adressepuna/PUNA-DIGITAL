@@ -66,7 +66,7 @@
     <div class="sidebar-bottom">
       <a href="{{ url_for('admin_change_password') }}" class="btn-quiet" style="display:block;text-align:center;margin-bottom:12px">🔐 {{ tr('Mon mot de passe') }}</a>
       <div class="secure-dot"></div>
-      <div><b>{{ session.get('admin_username','Compte autorisé') }}</b><small><i class="sidebar-online-indicator"></i> {{ tr('En ligne') }} · {{ role|replace('_',' ')|title }}</small></div>
+      <div><b>{{ delegated_display_name or session.get('admin_username','Compte autorisé') }}</b><small><i class="sidebar-online-indicator"></i> {{ tr('En ligne') }} · {{ delegated_function or role|replace('_',' ')|title }}</small></div>
     </div>
   </aside>
   <main class="main">
@@ -80,7 +80,7 @@
             {% if session.get('admin_user_id') %}<img src="{{ url_for('admin_profile_photo') }}?v={{ session.get('admin_user_id') }}" alt="">{% endif %}
             <i></i>
           </span>
-          <span class="top-profile-name">{{ session.get('admin_username','Compte') }}</span>
+          <span class="top-profile-name">{{ delegated_display_name or session.get('admin_username','Compte') }}</span>
         </a>
       </div>
     </header>
