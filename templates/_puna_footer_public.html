@@ -30,7 +30,6 @@
           <a href="/suivi">{{ tr('Suivi de demande') }}</a>
           <a href="/cotisation">{{ tr('Cotisations') }}</a>
           <a href="{{ url_for('public_tariffs') }}">{{ tr('Tarifs') }}</a>
-          <a href="{{ url_for('member_login') }}">{{ tr('Espace membre') }}</a>
         </div>
       </nav>
       <div class="puna-footer-group puna-connect">
@@ -39,7 +38,7 @@
         {% include "_puna_social.html" %}
         {% else %}
         <strong>Partager le site</strong>
-        {% with social_links=dict(whatsapp="https://wa.me/?text=PUNA%20DIGITAL%20https%3A%2F%2Fpunardc.org%2F", facebook="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fpunardc.org%2F", x="https://twitter.com/intent/tweet?url=https%3A%2F%2Fpunardc.org%2F", linkedin="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fpunardc.org%2F"), sharing=true %}
+        {% with social_links=dict(whatsapp="https://wa.me/?text=PUNA%20DIGITAL%20https%3A%2F%2Fpunardc.org%2F", x="https://twitter.com/intent/tweet?url=https%3A%2F%2Fpunardc.org%2F", linkedin="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fpunardc.org%2F"), sharing=true %}
           {% include "_puna_social.html" %}
         {% endwith %}
         {% endif %}
