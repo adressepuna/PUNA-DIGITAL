@@ -291,6 +291,24 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
     filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
     opacity:1!important;transform:translate3d(-105%,0,0)!important;transition:transform .24s ease!important
   }
+  /* Le tiroir défile d'un seul bloc. Les contrôles de compte restent après la dernière rubrique. */
+  body>#admin-navigation>*{flex-shrink:0}
+  body>#admin-navigation>.nav-account-actions{
+    position:static!important;inset:auto!important;z-index:auto!important;
+    flex:0 0 auto!important;align-items:stretch;gap:10px;
+    margin:16px 0 0!important;padding:14px 0 4px!important;
+    background:transparent!important;box-sizing:border-box
+  }
+  body>#admin-navigation>.nav-account-actions>a{
+    flex:1 1 0!important;min-width:0!important;width:auto!important;min-height:48px!important
+  }
+  body>#admin-navigation>.nav-account-actions>form{flex:0 0 48px!important;margin:0!important;display:flex;align-items:center}
+  body>#admin-navigation>.nav-account-actions .logout-button{
+    width:48px!important;min-width:48px!important;height:48px!important;min-height:48px!important;
+    margin:0!important;transform:none!important
+  }
+  /* Le lanceur flottant et le panneau d'assistance ne recouvrent pas le menu ouvert. */
+  body.admin-menu-open #punaAssistLaunch,body.admin-menu-open #punaAssistPanel{visibility:hidden!important;pointer-events:none!important}
   body>#admin-navigation.admin-nav-open{
     display:flex!important;visibility:visible!important;opacity:1!important;transform:translate3d(0,0,0)!important
   }
@@ -485,7 +503,6 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
  .top-profile-link{padding:3px;border-radius:50%}
  .top-profile-avatar{width:36px;height:36px}
  .top-profile-name{display:none}
- .nav-account-actions{position:sticky;bottom:0;margin-top:auto;padding:13px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(13,31,66,0),#10213e 18%)}
  .profile-page{padding:20px 0 35px}
  .profile-editor-identity{padding:20px}
  .profile-edit-form{padding:19px}
@@ -540,7 +557,6 @@ footer{font-size:11px!important;gap:16px;flex-wrap:wrap}
  .top-profile-link{padding:3px;border-radius:50%}
  .top-profile-avatar{width:36px;height:36px}
  .top-profile-name{display:none}
- .nav-account-actions{position:sticky;bottom:0;margin-top:auto;padding:13px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(13,31,66,0),#10213e 18%)}
  .profile-page{padding:20px 0 35px}
  .profile-editor-identity{padding:20px}
  .profile-edit-form{padding:19px}
