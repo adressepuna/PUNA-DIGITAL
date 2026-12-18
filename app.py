@@ -3339,6 +3339,31 @@ def brand_logo(key):
     return redirect(url_for("static", filename="puna-logo.jpg"))
 
 
+@app.get("/puna-icon/<int:size>.png")
+def puna_install_icon(size):
+    if size not in (180, 192, 512):
+        abort(404)
+    with Image.open(os.path.join(app.static_folder, "puna-logo.jpg")) as logo:
+        icon = ImageOps.pad(logo.convert("RGB"), (size, size), color="#102b67")
+        output = BytesIO()
+        icon.save(output, "PNG")
+        output.seek(0)
+    return send_file(output, mimetype="image/png", max_age=86400)
+
+
+@app.get("/raccourci-puna.url")
+def puna_windows_shortcut():
+    data = b"[InternetShortcut]\r\nURL=https://punardc.org/\r\n"
+    return send_file(BytesIO(data), mimetype="application/octet-stream",
+                     as_attachment=True, download_name="PUNA DIGITAL.url")
+
+
+@app.get("/puna-sw.js")
+def puna_service_worker():
+    return send_file(os.path.join(app.static_folder, "puna-worker.js"),
+                     mimetype="application/javascript", max_age=0)
+
+
 @app.route("/favicon.ico")
 @app.route("/favicon.png")
 def public_favicon():

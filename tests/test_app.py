@@ -1418,3 +1418,24 @@ def test_interface_color_pairs_have_accessible_text_contrast():
     ]:
         a, b = sorted((luminance(foreground), luminance(background)))
         assert (b + .05) / (a + .05) >= 4.5, (foreground, background)
+
+def test_public_footer_installation_assets():
+    import json
+    from io import BytesIO
+    from PIL import Image
+    client = app.test_client()
+    home = client.get("/")
+    assert home.data.count(b'id="puna-install"') == 1
+    assert b'/static/puna.webmanifest' in home.data
+    assert b'/static/puna-install.js' in home.data
+    manifest = json.loads(client.get("/static/puna.webmanifest").data)
+    assert manifest["start_url"] == "/" and manifest["display"] == "standalone"
+    for icon in manifest["icons"]:
+        response = client.get(icon["src"])
+        assert response.mimetype == "image/png"
+        assert Image.open(BytesIO(response.data)).size == tuple(map(int, icon["sizes"].split("x")))
+    assert client.get("/puna-icon/999.png").status_code == 404
+    assert b"respondWith" in client.get("/puna-sw.js").data
+    shortcut = client.get("/raccourci-puna.url")
+    assert "attachment" in shortcut.headers["Content-Disposition"]
+    assert b"URL=https://punardc.org/" in shortcut.data
