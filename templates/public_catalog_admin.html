@@ -1,19 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Catalogue public · PUNA DIGITAL{% endblock %}
+{% block title %}Catalogue public · PUNA DIGITAL<section class="panel" style="padding:20px;margin-top:24px"><h2>Alertes de réapprovisionnement</h2><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Stock / seuil</th><th>Destinataire</th><th>État</th></tr></thead><tbody>{% for alert in alerts %}<tr><td>#{{ alert.item_id }}</td><td>{{ alert.balance }} / {{ alert.threshold }}</td><td>{{ alert.email }}</td><td>{{ {'pending':'En attente','sending':'Envoi non confirmé','sent':'Envoyé','failed':'Échec'}.get(alert.state,alert.state) }}{% if alert.state=='failed' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="alert_id" value="{{ alert.id }}"><button name="action" value="retry_alert">Réessayer</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="4">Aucune alerte.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel" style="padding:20px;margin-top:24px"><h2>Historique récent des mouvements</h2><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Article</th><th>Mouvement</th><th>Solde</th><th>Motif</th><th>Date</th></tr></thead><tbody>{% for m in movements %}<tr><td>#{{ m.item_id }}</td><td>{{ '%+d'|format(m.delta) }}</td><td>{{ m.balance }}</td><td>{{ m.reason }}</td><td>{{ m.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="5">Aucun mouvement.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
 {% block content %}
 <section class="page-heading"><div class="section-kicker">CONFIGURATION FINANCIÈRE</div><h1>Catalogue public</h1><p>Ajoutez des articles, modifiez les prix et choisissez les éléments publiés.</p><a href="{{ url_for('manage_tariffs') }}">Grille des tarifs</a> · <a href="{{ url_for('public_tariffs') }}">Voir la page publique</a> · <a href="{{ url_for('store_orders_admin') }}">Suivre les commandes</a></section>
 {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="form-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
 {% macro item_form(item=None) %}
-<form method="post" class="panel premium-form" style="margin:16px 0;padding:20px">
+<form method="post" enctype="multipart/form-data" class="panel premium-form" style="margin:16px 0;padding:20px">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if item %}<input type="hidden" name="item_id" value="{{ item.id }}">{% endif %}
-<h2>{{ item.name if item else 'Nouvel article' }}</h2>
+<h2>{{ item.name if item else 'Nouvel article' }}</h2>{% set stock=stocks.get(item.id) if item else none %}
 <div class="form-grid">
 <label>Nom<input name="name" required maxlength="120" value="{{ item.name if item else '' }}" placeholder="Ex. Polo"></label>
 <label>Catégorie<input name="category" required maxlength="80" value="{{ item.category if item else '' }}" placeholder="Ex. Vêtements"></label>
 <label>Prix<input name="amount" required type="number" min="0.01" max="999999999" step="0.01" value="{{ item.amount if item else '' }}"></label>
 <label>Devise<select name="currency">{% for currency in ['CDF','USD'] %}<option value="{{ currency }}" {% if item and item.currency==currency %}selected{% endif %}>{{ currency }}</option>{% endfor %}</select></label>
 <label>Description<textarea name="description" maxlength="500">{{ item.description if item else '' }}</textarea></label>
+<label>Stock physique<input type="number" name="stock_quantity" min="0" max="10000000" required value="{{ stock.on_hand if stock else 0 }}"></label>
+<label>Seuil d’alerte<input type="number" name="stock_threshold" min="0" max="10000000" required value="{{ stock.threshold if stock else 5 }}"></label>
+<label>E-mail du responsable<input type="email" name="stock_email" maxlength="180" value="{{ stock.alert_email if stock else '' }}" placeholder="Responsable du stock"></label>
+<label>Photos (6 maximum, 8 Mo chacune)<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
+{% if stock %}<p>Réservé : {{ stock.reserved }} · Disponible à la vente : {{ stock.on_hand-stock.reserved }}</p>{% endif %}
 <label>Ordre d’affichage<input name="sort_order" type="number" min="0" max="100000" value="{{ item.sort_order if item else 0 }}"></label>
 <label><input type="checkbox" name="available" value="1" {% if not item or item.available %}checked{% endif %}> Disponible</label>
 <label><input type="checkbox" name="published" value="1" {% if item and item.published %}checked{% endif %}> Publier sur le site</label>
@@ -21,6 +28,7 @@
 <button class="btn-gold" name="action" value="save" type="submit">Enregistrer</button>
 {% if item %}<button name="action" value="archive" type="submit" formnovalidate>Retirer du public</button>{% endif %}
 </form>
+{% if item and photos.get(item.id) %}<div style="display:flex;gap:12px;flex-wrap:wrap;padding:12px">{% for photo_id in photos[item.id] %}<form method="post" style="max-width:160px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="item_id" value="{{ item.id }}"><input type="hidden" name="photo_id" value="{{ photo_id }}"><img src="{{ url_for('catalog_photo',photo_id=photo_id) }}" alt="Photo {{ item.name }}" width="150" height="120" style="object-fit:cover;border-radius:8px"><p>{{ 'Principale' if loop.first else 'Galerie' }}</p><button name="action" value="photo_primary">Principale</button> <button name="action" value="photo_delete">Supprimer</button></form>{% endfor %}</div>{% endif %}
 {% endmacro %}
 {{ item_form() }}
 {% for item in items %}{{ item_form(item) }}{% endfor %}
