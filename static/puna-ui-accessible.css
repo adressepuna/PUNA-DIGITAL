@@ -58,8 +58,8 @@
   body.public-body .form-intro{color:var(--ui-muted)!important;font-size:16px!important;line-height:1.65}
   body.public-body :is(.tracking-result small,.form-step .step-title p,.form-page .form-grid p small,.payment-security-note){color:var(--ui-muted)!important;font-size:13px!important;line-height:1.6}
   body.public-body .reference-box{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
-  body.public-body .reference-box:not(.payment-state-success){background:var(--ui-warning-bg);color:var(--ui-warning);border-color:#d5b978}
-  body.public-body .reference-box:not(.payment-state-success) strong{color:var(--ui-warning)!important}
+  body.public-body .form-page:has(.payment-status-meta) .reference-box:not(.payment-state-success){background:var(--ui-warning-bg);color:var(--ui-warning);border-color:#d5b978}
+  body.public-body .form-page:has(.payment-status-meta) .reference-box:not(.payment-state-success) strong{color:var(--ui-warning)!important}
   body.public-body .payment-state-success{background:var(--ui-success-bg)!important;color:var(--ui-success)!important;border-color:#9cc9af!important}
   body.public-body .payment-state-success :is(strong,p,small){color:var(--ui-success)!important}
   body.public-body #presence-state{color:var(--ui-success)!important}
