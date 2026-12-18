@@ -1922,7 +1922,16 @@ def _admin_permission_codes(user_id):
 def _admin_has_permission(code):
     if _admin_is_superuser():
         return True
-    return code in _admin_permission_codes(session.get("admin_user_id"))
+    user_id=session.get("admin_user_id")
+    if user_id and MemberDelegation.query.filter_by(admin_user_id=user_id).first():
+        if code.startswith("administration."): return False
+        if code.endswith(".manage"):
+            module=code.rsplit(".",1)[0]
+            action=_permission_action_for_request(request.endpoint or "")
+            if db.session.query(AdminUserPermission.id).join(AdminPermission,AdminPermission.id==AdminUserPermission.permission_id).filter(
+                AdminUserPermission.user_id==user_id,AdminUserPermission.allowed.is_(False),
+                AdminPermission.code==f"{module}.{action}").first(): return False
+    return code in _admin_permission_codes(user_id)
 
 
 @app.context_processor
