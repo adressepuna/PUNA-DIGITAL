@@ -1,0 +1,15 @@
+{# One shared overlay; hidden until navigation actually begins. #}
+<div id="puna-loading-screen" hidden aria-hidden="true" data-message="{{ tr('Veuillez patienter…') }}">
+  <div class="puna-loader-content">
+    <div class="puna-loader-stage" aria-hidden="true">
+      <img class="puna-loader-logo" src="{{ url_for('brand_logo', key='primary') }}" alt="" width="128" height="128">
+    </div>
+    <p class="puna-loader-brand">PUNA DIGITAL</p>
+    <p class="puna-loader-caption">Parti de l’Unité Nationale</p>
+    <p class="puna-loader-status" role="status" aria-live="polite">{{ tr('Veuillez patienter…') }}</p>
+    <div class="puna-loader-track" role="progressbar" aria-label="{{ tr('Chargement de PUNA DIGITAL') }}">
+      <div class="puna-loader-rail"><div class="puna-loader-fill"></div></div>
+      <div class="puna-loader-runway" aria-hidden="true"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-emblem-leopard.svg') }}?v=1" alt="" width="78" height="47"></div>
+    </div>
+  </div>
+</div>

@@ -30,14 +30,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='representants.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='member-workflow.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='payment-gateway.css') }}?v=20261217-2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=6">
-  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-2"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=7">
+  <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-3"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
   <script defer src="{{ url_for('static', filename='navigation.js') }}?v=12"></script>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-public-colors.css') }}?v=20261217-2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261217-2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='puna-visibility.css') }}?v=20261218-1">
   <link rel="stylesheet" href="{{ url_for('static', filename='public-navigation-premium.css') }}?v=20261217-3">
 <style>
 .language-switch{display:inline-flex;align-items:center;gap:6px;margin:0 10px;padding:7px 10px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:rgba(255,255,255,.92);color:#17336d;font:600 12px/1.2 inherit;white-space:nowrap}
@@ -115,6 +115,8 @@ img{max-width:100%}
 <link rel="stylesheet" href="/static/puna-common.css?v=1">
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-forms.css') }}?v=20261218-2"><script defer src="{{ url_for('static',filename='puna-form-feedback.js') }}?v=20261218-2"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261218-4">
+<link rel="stylesheet" href="{{ url_for('static', filename='puna-ui-accessible.css') }}?v=20261218-2">
+
 </head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
@@ -143,19 +145,7 @@ img{max-width:100%}
 {% block content %}{% endblock %}
 </main>
 {% block site_footer %}{% include "_puna_footer_public.html" %}{% endblock %}
-<div id="puna-loading-screen" role="status" aria-live="polite" aria-label="Chargement de PUNA DIGITAL">
- <div class="puna-loader-content">
-  <div class="puna-loader-stage" aria-hidden="true">
-   <span class="puna-loader-orbit"></span><span class="puna-loader-orbit orbit-two"></span>
-   <span class="puna-loader-logo-wrap"><img class="puna-loader-logo" src="{{ url_for('brand_logo', key='primary') }}" alt=""></span>
-  </div>
-  <p class="puna-loader-brand">PUNA DIGITAL</p>
-  <p class="puna-loader-caption">Parti de l’Unité Nationale</p>
-  <p class="puna-loader-status">Veuillez patienter…</p>
-  <div class="puna-loader-track" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8"><img class="puna-loader-leopard" src="{{ url_for('static', filename='puna-leopard-run.svg') }}" alt="Léopard courant vers la droite"><div class="puna-loader-fill"></div></div>
-  <span class="puna-loader-foot">PAIX · UNITÉ · TRAVAIL</span>
- </div>
-</div>
+{% include "_puna_loader.html" %}
 <style>
 .puna-assist-launch{position:fixed;right:22px;bottom:22px;z-index:10050;border:0;border-radius:999px;padding:14px 19px;background:linear-gradient(135deg,#102b67,#1e559b);color:#fff;font-weight:800;box-shadow:0 12px 34px #102b6744;cursor:pointer}
 .puna-assist-panel{position:fixed;right:22px;bottom:86px;width:min(390px,calc(100vw - 28px));max-height:min(590px,78vh);z-index:10051;background:#fff;color:#17243d;border:1px solid #dce4ef;border-radius:20px;box-shadow:0 20px 70px #102b6733;display:none;overflow:hidden;font:14px/1.5 'DM Sans',sans-serif}

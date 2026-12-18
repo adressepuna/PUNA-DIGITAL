@@ -67,6 +67,7 @@ def test_admin_login_and_protected_dashboard(monkeypatch):
     assert response.status_code == 302
     response = client.get("/gestion")
     assert response.status_code == 200
+    _assert_shared_interface(response)
     assert b"PUNA DIGITAL" in response.data
     assert response.data.count(b'<footer class="puna-site-footer puna-site-footer--private"') == 1
     assert b"Developed by Ir Virgile NVEDA" in response.data
@@ -80,7 +81,9 @@ def test_module_pages_load(monkeypatch):
     _login_admin(client, "test-admin-modules", "Test-Password-123!")
     for path in ["/structures", "/membres", "/responsables", "/activites",
                  "/actualites", "/documents", "/finances", "/administration"]:
-        assert client.get(path).status_code == 200
+        response = client.get(path)
+        assert response.status_code == 200
+        _assert_shared_interface(response)
 
 
 def test_health_checks_database_and_security_headers():
@@ -146,6 +149,7 @@ def test_member_first_login_requires_password_change_and_permissions(monkeypatch
     assert response.status_code == 302
     response = client.get("/espace-membre")
     assert response.status_code == 200
+    _assert_shared_interface(response)
     assert b"Mon compte" in response.data
     assert b"Test" in response.data
     assert response.data.count(b'<footer class="puna-site-footer puna-site-footer--private"') == 1
@@ -1344,3 +1348,55 @@ def test_member_login_is_throttled_after_five_failed_attempts():
         AuditLog.query.filter_by(actor=throttle_key, action="échec connexion membre",
                                  entity="auth_membre").delete(synchronize_session=False)
         db.session.commit()
+
+
+def _assert_shared_interface(response):
+    """All main layouts use the same screen-only UI rules and non-blocking loader."""
+    assert response.data.count(b'puna-ui-accessible.css') == 1
+    assert response.data.count(b'id="puna-loading-screen"') == 1
+    assert b'id="puna-loading-screen" hidden' in response.data
+    assert b'puna-emblem-leopard.svg' in response.data
+    assert b'role="progressbar"' in response.data
+    assert b'puna-leopard-run.svg' not in response.data
+
+
+def test_shared_ui_on_public_and_auth_pages():
+    client = app.test_client()
+    for path in ("/", "/adhesion", "/connexion", "/espace-membre/connexion"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        _assert_shared_interface(response)
+
+
+def test_loader_uses_exact_official_logo_pixels_and_screen_only_rules():
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import base64
+    static = Path(app.root_path) / "static"
+    asset = ET.parse(static / "puna-emblem-leopard.svg")
+    node = asset.find(".//{http://www.w3.org/2000/svg}image")
+    assert node is not None
+    embedded = node.attrib["{http://www.w3.org/1999/xlink}href"]
+    assert base64.b64decode(embedded.split(",", 1)[1]) == (static / "puna-logo.jpg").read_bytes()
+    assert node.attrib["clip-path"] == "url(#emblem-animal)"
+    css = (static / "puna-ui-accessible.css").read_text()
+    assert "@media screen" in css
+    loader = (static / "puna-loader.css").read_text()
+    assert "#puna-loading-screen[hidden]{display:none!important}" in loader
+    assert "@media(prefers-reduced-motion:reduce)" in loader
+
+
+def test_interface_color_pairs_have_accessible_text_contrast():
+    def luminance(color):
+        channels = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
+        linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
+        return sum(a * b for a, b in zip(linear, (.2126, .7152, .0722)))
+    for foreground, background in [
+        ("#142544", "#ffffff"), ("#455a75", "#ffffff"),
+        ("#ffffff", "#123b9b"), ("#142544", "#f5ce44"),
+        ("#145b39", "#e9f7ee"), ("#971f37", "#fff0f2"),
+        ("#795000", "#fff5d9"), ("#785000", "#ffffff"),
+        ("#ffe393", "#102b67"), ("#495b73", "#e3e9f1"),
+    ]:
+        a, b = sorted((luminance(foreground), luminance(background)))
+        assert (b + .05) / (a + .05) >= 4.5, (foreground, background)
