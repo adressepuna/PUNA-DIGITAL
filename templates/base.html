@@ -112,7 +112,8 @@
       <a class="admin-top-account" href="{{ url_for('admin_profile') }}">Mon profil</a>
       <a class="admin-top-password" href="{{ url_for('admin_change_password') }}">Mot de passe</a>
     </nav>
-    {% block content %}{% endblock %}
+    {% if session.get('admin_role')=='member_delegate' %}<form method="post" action="{{ url_for('leave_member_management') }}" style="margin:8px 16px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet">← Mon espace membre</button></form>{% endif %}
+{% block content %}{% endblock %}
 
   </main>
 </div>
