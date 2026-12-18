@@ -68,5 +68,8 @@ def test_delegation_and_revocation(member_data):
     member.get("/espace-membre")
     with member.session_transaction() as sess:
         assert not sess.get("admin_authenticated")
-    assert "Gestionnaire test" not in member.get("/espace-membre").get_data(as_text=True)
+    # Historical notifications retain the old function; the current function must not.
+    page=member.get("/espace-membre").get_data(as_text=True)
+    assert "Fonction : Membre du Parti" in page
+    assert "Accéder à mon espace de gestion" not in page
     assert member.post("/espace-membre/gestion",data={"csrf_token":member_token}).status_code==403
