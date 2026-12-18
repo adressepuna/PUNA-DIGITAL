@@ -1071,6 +1071,17 @@ class CatalogStockMovement(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
+class CatalogTransfer(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    reference = db.Column(db.String(32), nullable=False, unique=True)
+    source_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False)
+    destination_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    note = db.Column(db.String(200), nullable=False, default="")
+    actor = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class CatalogStockAlert(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     item_id = db.Column(db.Integer, db.ForeignKey("public_catalog_item.id"), nullable=False, index=True)
@@ -3384,7 +3395,9 @@ def _catalog_admin_page(status=200):
     items=PublicCatalogItem.query.order_by(PublicCatalogItem.sort_order,PublicCatalogItem.id).all()
     return render_template("public_catalog_admin.html",items=items,**_catalog_context(items),
         alerts=CatalogStockAlert.query.order_by(CatalogStockAlert.id.desc()).limit(30).all(),
-        movements=CatalogStockMovement.query.order_by(CatalogStockMovement.id.desc()).limit(50).all()),status
+        movements=CatalogStockMovement.query.order_by(CatalogStockMovement.id.desc()).limit(50).all(),
+        transfers=CatalogTransfer.query.order_by(CatalogTransfer.id.desc()).limit(50).all(),
+        transfer_reference=secrets.token_hex(16), item_names={item.id:item.name for item in items}),status
 
 
 def _catalog_photo_data(upload):
@@ -3431,10 +3444,54 @@ def _catalog_send_alerts(item_ids):
         if not claimed: continue
         alert=db.session.get(CatalogStockAlert,alert_id)
         item=db.session.get(PublicCatalogItem,alert.item_id)
+        variant=db.session.get(CatalogVariant,item.id)
+        details=f"\nSKU : {variant.sku}\nDépôt : {variant.depot or 'Non renseigné'}" if variant else ""
         ok=_send_member_email(alert.email,"PUNA DIGITAL - Alerte de stock",
-            f"Produit : {item.name}\nStock restant : {alert.balance}\nSeuil : {alert.threshold}\nVeuillez vérifier le réapprovisionnement.",None,None)
+            f"Produit : {item.name}{details}\nStock restant : {alert.balance}\nSeuil : {alert.threshold}\nVeuillez vérifier le réapprovisionnement.",None,None)
         alert.state="sent" if ok else "failed"
         db.session.commit()
+
+
+def _catalog_transfer(source_id,destination_id,quantity,reference,note=""):
+    # Lock in ascending item order, then stock rows in the same order. Do not move reserved units.
+    if (not source_id or not destination_id or source_id==destination_id or quantity is None
+            or not 1<=quantity<=10000000 or not re.fullmatch(r"[a-f0-9]{32}",reference or "") or len(note)>200):
+        raise ValueError("Vérifiez les deux dépôts, la quantité et la référence.")
+    ids=sorted((source_id,destination_id))
+    items={item.id:item for item in PublicCatalogItem.query.filter(PublicCatalogItem.id.in_(ids))
+        .order_by(PublicCatalogItem.id).with_for_update().populate_existing().all()}
+    previous=CatalogTransfer.query.filter_by(reference=reference).first()
+    if previous:
+        if (previous.source_id,previous.destination_id,previous.quantity,previous.note)!=(source_id,destination_id,quantity,note):
+            raise ValueError("La référence de ce transfert est déjà utilisée.")
+        return None
+    variants={v.item_id:v for v in CatalogVariant.query.filter(CatalogVariant.item_id.in_(ids)).all()}
+    stocks={s.item_id:s for s in CatalogStock.query.filter(CatalogStock.item_id.in_(ids))
+        .order_by(CatalogStock.item_id).with_for_update().populate_existing().all()}
+    if len(items)!=2 or len(variants)!=2 or len(stocks)!=2:
+        raise ValueError("Créez d’abord les fiches SKU et stocks des deux dépôts.")
+    source=items[source_id]; target=items[destination_id]
+    sv=variants[source_id]; tv=variants[destination_id]
+    norm=lambda value: " ".join((value or "").casefold().split())
+    if (not norm(sv.depot) or not norm(tv.depot) or norm(sv.depot)==norm(tv.depot)
+            or tuple(map(norm,(source.name,source.category,sv.size,sv.color)))!=tuple(map(norm,(target.name,target.category,tv.size,tv.color)))):
+        raise ValueError("Le transfert exige le même produit, la même taille et la même couleur dans deux dépôts différents.")
+    out=stocks[source_id]; incoming=stocks[destination_id]
+    if out.on_hand-out.reserved<quantity:
+        raise ValueError("Stock libre insuffisant : les unités réservées ne peuvent pas être transférées.")
+    if incoming.on_hand+quantity>10000000:
+        raise ValueError("Le stock maximum du dépôt destinataire serait dépassé.")
+    out.on_hand-=quantity
+    incoming.on_hand+=quantity
+    db.session.add(CatalogTransfer(reference=reference,source_id=source_id,destination_id=destination_id,quantity=quantity,
+        note=note,actor=session.get("admin_username","admin")[:120]))
+    reason="Transfert "+reference
+    db.session.add_all([CatalogStockMovement(item_id=source_id,delta=-quantity,balance=out.on_hand,reason=reason),
+        CatalogStockMovement(item_id=destination_id,delta=quantity,balance=incoming.on_hand,reason=reason)])
+    _catalog_stock_notice(out)
+    _catalog_stock_notice(incoming)
+    _audit("transfert stock","catalogue",source_id,f"{reference}: {quantity} unités vers #{destination_id}. {note}")
+    return ids
 
 
 def _catalog_reserve(order,lines):
@@ -3679,11 +3736,25 @@ def manage_public_catalog():
     if not _module_access("finances"): abort(403)
     if request.method == "POST":
         action = request.form.get("action","save")
+        if action=="transfer":
+            from sqlalchemy.exc import IntegrityError
+            try:
+                affected=_catalog_transfer(request.form.get("source_id",type=int),request.form.get("destination_id",type=int),
+                    request.form.get("quantity",type=int),request.form.get("transfer_reference",""),request.form.get("note","").strip())
+                db.session.commit()
+            except (ValueError,IntegrityError) as exc:
+                db.session.rollback()
+                flash(str(exc) if isinstance(exc,ValueError) else "Transfert déjà enregistré ou conflit. Vérifiez l’historique.","error")
+                return _catalog_admin_page(400)
+            if affected: _catalog_send_alerts(affected)
+            flash("Transfert enregistré." if affected else "Ce transfert a déjà été enregistré.","success")
+            return redirect(url_for("manage_public_catalog"))
         item_id = request.form.get("item_id", type=int)
         item = PublicCatalogItem.query.filter_by(id=item_id).with_for_update().populate_existing().first() if item_id is not None else None
         if item_id is not None and item is None: abort(404)
         if action=="retry_alert":
-            alert=CatalogStockAlert.query.filter_by(id=request.form.get("alert_id",type=int),state="failed").first_or_404()
+            alert=CatalogStockAlert.query.filter(CatalogStockAlert.id==request.form.get("alert_id",type=int),
+                CatalogStockAlert.state.in_(["pending","failed"])).with_for_update().first_or_404()
             alert.state="pending"
             db.session.commit()
             _catalog_send_alerts([alert.item_id])
