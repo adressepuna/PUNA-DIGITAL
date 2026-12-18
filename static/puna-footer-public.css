@@ -13,12 +13,12 @@
 .puna-connect .puna-footer-social a{width:40px;height:40px;border-radius:50%;color:white!important;background:var(--channel,#070707);border:1px solid #ffffffc9}
 .puna-connect .puna-footer-social a:hover{box-shadow:0 0 0 3px #ffffff42}
 .puna-connect .puna-footer-social svg{width:22px;height:22px;fill-rule:evenodd}
-.puna-connect [aria-label="Facebook"]{--channel:#1877f2}
-.puna-connect [aria-label="LinkedIn"]{--channel:#0a66c2}
-.puna-connect [aria-label="WhatsApp"]{--channel:#25d366}
-.puna-connect [aria-label="YouTube"]{--channel:#ff0000}
-.puna-connect [aria-label="Instagram"]{--channel:radial-gradient(circle at 22% 108%,#ffdc80 3%,#f77737 27%,#e1306c 53%,#833ab4 82%,#405de6)}
-.puna-connect [aria-label="TikTok"] svg{filter:drop-shadow(-1px -1px #25f4ee) drop-shadow(1px 1px #fe2c55)}
+.puna-connect [title="Facebook"]{--channel:#1877f2}
+.puna-connect [title="LinkedIn"]{--channel:#0a66c2}
+.puna-connect [title="WhatsApp"]{--channel:#25d366}
+.puna-connect [title="YouTube"]{--channel:#ff0000}
+.puna-connect [title="Instagram"]{--channel:radial-gradient(circle at 22% 108%,#ffdc80 3%,#f77737 27%,#e1306c 53%,#833ab4 82%,#405de6)}
+.puna-connect [title="TikTok"] svg{filter:drop-shadow(-1px -1px #25f4ee) drop-shadow(1px 1px #fe2c55)}
 #top :is(#puna-install,#install-now){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 15px;background:#ffda5c;color:#0c2457;border:0;border-radius:10px;font:700 14px/1.35 'DM Sans',sans-serif;cursor:pointer;max-width:100%}
 #top :is(#puna-install,#install-now)[hidden]{display:none!important}
 #puna-install-guide{box-sizing:border-box;width:min(440px,92vw);max-height:85dvh;overflow:auto;margin:auto;padding:24px;border:0;border-radius:18px;background:white;color:#142544;font:15px/1.55 'DM Sans',sans-serif;text-align:left}
