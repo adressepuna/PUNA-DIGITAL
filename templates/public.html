@@ -20,17 +20,38 @@
 .pd-nav progress{width:min(20vw,148px);height:6px;accent-color:#1748ac}
 @media(max-width:740px){.pd-feature .pd-item{display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:16px 5% 80px}.pd-feature .pd-picture{height:clamp(210px,62vw,330px);border-radius:18px}#top .pd-feature .pd-info h1{font-size:28px;margin:10px 0}#top .pd-feature .pd-info p{margin-bottom:14px}}
 @media(prefers-reduced-motion:no-preference){.pd-item:not([hidden]){animation:pdEnter .42s ease-out}@keyframes pdEnter{from{opacity:.25;transform:translateY(6px)}to{opacity:1;transform:none}}}
+
+#top .pd-feature .pd-item:not([hidden]){display:block;padding:0 0 64px;max-width:1320px}
+#top .pd-feature .pd-picture{position:relative;border-radius:0;height:clamp(340px,48vw,600px);background-position:center;background-size:cover}
+#top .pd-feature .pd-picture:not(.pd-brand)::before{content:"";position:absolute;inset:-30px;background:inherit;filter:blur(22px) brightness(.72)}
+#top .pd-feature .pd-picture img{position:relative;z-index:1}
+#top .pd-feature .pd-picture:not(.pd-brand) img{object-fit:cover;object-position:50% 24%}
+#top .pd-feature .pd-picture.pd-tall img{object-fit:contain;transform:scale(1.12);transform-origin:50% 14%}
+#top .pd-feature .pd-info{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 5%;align-items:center;background:white}
+#top .pd-feature .pd-info small{display:none}
+#top .pd-feature .pd-info h1,#top .pd-feature .pd-info p{grid-column:1;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#top .pd-feature .pd-info h1{font-size:clamp(16px,1.6vw,22px);line-height:1.24}
+#top .pd-feature .pd-info p{font-size:clamp(12px,1.1vw,15px);line-height:1.3}
+#top .pd-feature .pd-info a{grid-column:2;grid-row:1/3;align-self:center;font-size:14px;gap:6px;padding:12px;border-radius:24px}
+#top .pd-feature .pd-nav{bottom:10px}
+@media(max-width:740px){
+#top .pd-feature .pd-picture{height:clamp(300px,108vw,58svh)}
+#top .pd-feature .pd-picture.pd-tall img{object-fit:cover;object-position:center 12%;transform:none}
+#top .pd-feature .pd-info{padding:11px 4%;gap:3px 8px}
+#top .pd-feature .pd-info a{font-size:13px;padding:12px 10px}
+}
 </style>
 {% macro feature(label,title,desc,pic,href,action,first=false) %}
 <article class="pd-item" {% if not first %}hidden{% endif %}>
-<div class="pd-picture {{ 'pd-brand' if not pic else '' }}"><img src="{{ pic or '/identite/logo/primary?size=256' }}" alt="{{ title or label }}" {% if not first %}loading="lazy"{% endif %}></div>
-<div class="pd-info"><small>{{ label }}</small>{% if title %}<h1>{{ title }}</h1>{% endif %}{% if desc %}<p>{{ desc }}</p>{% endif %}{% if href and action %}<a href="{{ href }}">{{ action }} <span aria-hidden="true">→</span></a>{% endif %}</div></article>
+<div class="pd-picture {{ 'pd-brand' if not pic else '' }}"><img referrerpolicy="no-referrer" src="{{ pic or '/identite/logo/primary?size=256' }}" alt="{{ title or label }}" {% if not first %}loading="lazy"{% endif %}></div>
+<div class="pd-info"><small>{{ label }}</small>{% if title %}<h1>{{ title }}</h1>{% endif %}{% if desc %}<p>{{ desc }}</p>{% endif %}{% if href and action %}<a href="{{ href }}">Découvrir <span aria-hidden="true">→</span></a>{% endif %}</div></article>
 {% endmacro %}
 <section class="home-showcase pd-feature" aria-label="À la une du PUNA" aria-roledescription="carrousel">
 {% for s in home_slides %}{{ feature('À la une',s.title,s.subtitle,url_for('home_carousel_image',slide_id=s.id),s.button_url,s.button_text,loop.first) }}
 {% else %}{{ feature('PUNA DIGITAL','Parti de l’Unité Nationale','Retrouvez les actualités du parti, son agenda et vos démarches en ligne.',none,'#parti','Découvrir le PUNA',true) }}{% endfor %}
 {% for e in upcoming_events if e.status not in ['cancelled','canceled','annule','draft'] %}{{ feature('Agenda · '+e.starts_at.strftime('%d/%m/%Y'),e.title,e.location,none,url_for('public_event_detail',event_id=e.id),'Voir l’activité') }}{% endfor %}
 {% for n in published_news %}{{ feature('Actualités',n.title,n.summary|truncate(130),url_for('news_image',news_id=n.id) if n.image_data else n.image_url,url_for('public_news_detail',news_id=n.id),'Lire la publication') }}{% endfor %}
+{% for item in press_items if item.image and item.url %}{{ feature('Presse · '+item.source,item.title,none,item.image,item.url,'Découvrir') }}{% endfor %}
 {% for p in public_representatives if p.portrait_data or p.portrait_url %}{{ feature('Représentants',p.full_name,p.title,url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url,url_for('public_official_detail',official_id=p.id),'Découvrir son profil') }}{% endfor %}
 <div class="pd-nav"><button type="button" aria-label="Précédent">←</button><span></span><progress aria-label="Position"></progress><button type="button" aria-label="Suivant">→</button><button type="button" aria-label="Pause">Ⅱ</button></div>
 </section>
@@ -39,7 +60,9 @@
 const root=document.querySelector('.pd-feature'),items=[...root.querySelectorAll('.pd-item')],nav=root.querySelector('.pd-nav'),[prev,next,pause]=nav.querySelectorAll('button'),bar=nav.querySelector('progress');
 let i=0,timer,x,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(items.length<2){nav.remove();return}
-items.forEach(item=>{const img=item.querySelector('img');function fallback(){img.parentElement.classList.add('pd-brand');img.src='/identite/logo/primary?size=256'}if(img.complete&&!img.naturalWidth)fallback();else img.addEventListener('error',fallback,{once:true})});
+items.forEach(item=>{const img=item.querySelector('img');function frame(){if(img.parentElement.classList.contains('pd-brand'))return;const box=img.parentElement;box.classList.toggle('pd-tall',img.naturalHeight>img.naturalWidth);box.style.backgroundImage='url('+JSON.stringify(img.currentSrc||img.src)+')'}
+img.addEventListener('load',frame);if(img.naturalWidth)frame();
+function fallback(){img.parentElement.classList.add('pd-brand');img.src='/identite/logo/primary?size=256'}if(img.complete&&!img.naturalWidth)fallback();else img.addEventListener('error',fallback,{once:true})});
 function schedule(){clearTimeout(timer);if(!paused&&!document.hidden&&!root.querySelector('.pd-info a:focus'))timer=setTimeout(()=>show(i+1),7000)}
 function show(n){i=(n+items.length)%items.length;items.forEach((el,j)=>el.hidden=i!==j);bar.max=items.length;bar.value=i+1;nav.querySelector('span').textContent=(i+1)+' / '+items.length;pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?'Reprendre':'Pause');schedule()}
 prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);pause.onclick=()=>{paused=!paused;show(i)};
