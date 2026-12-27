@@ -27,10 +27,8 @@
              repeating-radial-gradient(circle at 95% 88%,transparent 0 66px,#94adcf20 67px 68px,transparent 69px 94px),
              linear-gradient(42deg,transparent 14%,#94adcf1a 14.2% 14.5%,transparent 14.7% 81%,#94adcf1a 81.2% 81.5%,transparent 81.7%);
 }
-#puna-loading-screen .puna-loader-content{
-  isolation:isolate;background:#10244e!important;backdrop-filter:none!important;
-  box-shadow:0 25px 85px #030e2d88;border-radius:26px;
-}
+#puna-loading-screen .puna-loader-content{isolation:isolate;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#puna-loading-screen .puna-loader-content::before,#puna-loading-screen .puna-loader-content::after{content:none!important}
 #puna-loading-screen .puna-loader-stage{
   position:relative;isolation:isolate;background:#10244e;
   box-shadow:0 0 0 8px #ffffff13,0 14px 36px #010d3870;
