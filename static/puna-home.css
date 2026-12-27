@@ -29,8 +29,9 @@
 #top .edition :is(.portrait,.story) b{margin-top:auto;color:var(--blue);font-size:14px;padding-top:8px}
 #top .edition #a-la-une{margin:22px 0 16px}
 #top .edition .story p{margin:0;font-size:15px}
-#top .story :is(img,video){width:100%;display:block;aspect-ratio:16/10;object-fit:cover;background:#061e63}
-#top .story video{object-fit:contain}
+#top .story :is(img,video){width:100%;display:block;aspect-ratio:16/10;object-fit:contain;background:#061e63}
+#top .edition .story img{height:auto;aspect-ratio:auto;max-height:clamp(360px,75vh,780px);object-fit:contain;object-position:center;flex-shrink:0;background:#f4f6fa;transform:none}
+#top .edition .story>a:has(>img){display:block;flex-shrink:0}
 #top .archive-link{display:block;margin-top:10px;font-weight:700;color:#0a3396}
 @media(max-width:760px){
  #top #contenu-principal .home-showcase-slide{grid-template-columns:1fr;grid-template-rows:clamp(220px,65vw,325px) auto;align-items:start}
