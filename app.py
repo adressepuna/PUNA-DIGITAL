@@ -3397,6 +3397,24 @@ def brand_logo(key):
         abort(404)
     asset = BrandAsset.query.filter_by(key=key).first()
     if asset:
+        # A compact rendition for the loader avoids displaying a partially
+        # transferred high-resolution logo on mobile connections.
+        if request.args.get("size") == "256":
+            try:
+                with Image.open(BytesIO(asset.data)) as source:
+                    logo = ImageOps.exif_transpose(source).convert("RGBA")
+                    logo.thumbnail((256, 256), Image.Resampling.LANCZOS)
+                    thumbnail = BytesIO()
+                    logo.save(thumbnail, format="WEBP", quality=90, method=4)
+                    thumbnail.seek(0)
+                return send_file(
+                    thumbnail, mimetype="image/webp",
+                    etag=hashlib.sha256(asset.data + b":loader-256-v1").hexdigest(),
+                    max_age=0, conditional=True,
+                )
+            except (OSError, ValueError, Image.DecompressionBombError):
+                # The original remains available for unsupported asset formats.
+                pass
         response = send_file(BytesIO(asset.data), mimetype=asset.mimetype, max_age=0)
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"

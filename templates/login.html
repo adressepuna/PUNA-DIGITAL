@@ -57,7 +57,7 @@
             <form method="post" action="{{ url_for('admin_forgot_password') }}" class="login-form recovery-form" autocomplete="on">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <label for="recovery-email">{{ tr('Adresse e-mail') }}</label>
-              <div class="login-input-wrap"><span aria-hidden="true">✉</span><input id="recovery-email" name="email" type="email" autocomplete="email" placeholder="nom@exemple.com" maxlength="180" required autofocus></div>
+              <div class="login-input-wrap"><span aria-hidden="true">✉</span><input id="recovery-email" name="email" type="email" autocomplete="email" placeholder="nom@exemple.com" maxlength="180" required></div>
               <button class="login-submit" type="submit">{{ tr('Envoyer le lien sécurisé') }} <span>→</span></button>
             </form>
             <p class="recovery-help">{{ tr('Pour votre sécurité, le message de confirmation ne révèle pas si cette adresse est associée à un compte.') }}</p>
@@ -88,7 +88,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ request.args.get('next','') }}">
             <label for="username">{{ tr('Identifiant administrateur') }}</label>
-            <div class="login-input-wrap"><span aria-hidden="true">◎</span><input id="username" name="username" type="text" autocomplete="username" placeholder="{{ tr('Votre identifiant') }}" required autofocus></div>
+            <div class="login-input-wrap"><span aria-hidden="true">◎</span><input id="username" name="username" type="text" autocomplete="username" placeholder="{{ tr('Votre identifiant') }}" required></div>
             <label for="password">{{ tr('Mot de passe') }}</label>
             <div class="login-input-wrap"><span aria-hidden="true">⌑</span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="{{ tr('Votre mot de passe') }}" required><button type="button" class="password-toggle" aria-label="{{ tr('Afficher') }} le mot de passe">{{ tr('Afficher') }}</button></div>
             <div class="login-form-options"><span>{{ tr('Accès réservé aux comptes autorisés') }}</span><a href="{{ url_for('admin_forgot_password') }}">{{ tr('Mot de passe oublié ?') }}</a></div>
