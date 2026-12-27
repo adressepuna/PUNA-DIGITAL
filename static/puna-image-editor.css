@@ -1,0 +1,16 @@
+.puna-image-editors{display:grid;gap:12px;margin:10px 0 16px;min-width:0}
+.puna-image-editor{display:grid;gap:10px;padding:12px;border:1px solid #cddbef;border-radius:15px;background:#f7faff;color:#17346b;min-width:0}
+.puna-image-editor>strong{font-size:13px;overflow-wrap:anywhere}
+.puna-image-editor-preview{position:relative;display:grid;place-items:center;min-width:0;background:#102c5e;border-radius:10px;overflow:hidden;max-height:280px}
+.puna-image-editor-preview img,.puna-image-editor-preview canvas{display:block;max-height:280px;max-width:100%;width:auto;height:auto;object-fit:contain;aspect-ratio:auto;border:0}
+.puna-image-editor-controls{display:grid;gap:8px}
+.puna-image-editor-controls[hidden],.puna-image-editor-preview [hidden]{display:none!important}
+.puna-image-editor-controls label{display:grid;gap:3px;font-size:13px;font-weight:650}
+.puna-image-editor-controls input[type=range]{padding:0;min-height:30px;width:100%;accent-color:#1645b0}
+.puna-media-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.puna-media-actions button,.puna-image-editor button{padding:9px 12px;border:1px solid #c4d3ea;border-radius:8px;color:#15376f;background:white;font-size:13px;font-weight:700;cursor:pointer;min-height:40px}
+.puna-image-editor button[data-primary]{background:#1745a8;color:white;border-color:#1745a8}
+.puna-image-editor button:disabled{opacity:.5;cursor:wait}
+.puna-image-editor-status{font-size:12px;line-height:1.4;color:#334e7a}
+.puna-delete-button{background:#fff0ee;color:#9c241b;border:1px solid #f2c3bd;border-radius:9px;font-weight:750;min-height:40px;padding:8px 12px;cursor:pointer;text-align:center}
+.puna-delete-button:hover,.puna-delete-button:focus-visible{background:#9c241b;color:#fff}

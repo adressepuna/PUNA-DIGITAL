@@ -22,3 +22,42 @@
 @media(max-height:360px){.puna-loader-stage{width:68px;height:68px;margin-bottom:7px}.puna-loader-content{gap:4px}.puna-loader-track{height:52px}#puna-loading-screen .puna-loader-status{margin-top:10px}}
 @media(prefers-reduced-motion:reduce){#puna-loading-screen,.puna-loader-fill,.puna-loader-leopard{transition:none!important}}
 @media print{#puna-loading-screen{display:none!important}}
+
+/* Écran institutionnel immersif : lumière douce, halos animés et accent tricolore. */
+#puna-loading-screen{
+  isolation:isolate;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 14% 18%,#2a60c8 0%,transparent 48%),
+    radial-gradient(ellipse at 86% 80%,#064c4a 0%,transparent 49%),
+    linear-gradient(138deg,#060e2d 0%,#112c71 52%,#081a38 100%);
+}
+#puna-loading-screen::before,#puna-loading-screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+#puna-loading-screen::before{
+  inset:-35%;opacity:.78;
+  background:
+    radial-gradient(ellipse at 25% 34%,#337dff58 0%,transparent 34%),
+    radial-gradient(ellipse at 72% 28%,#ffda4933 0%,transparent 26%),
+    radial-gradient(ellipse at 80% 76%,#13c59c40 0%,transparent 30%);
+  animation:puna-aurora 8s ease-in-out infinite alternate;
+}
+#puna-loading-screen::after{
+  background:linear-gradient(135deg,#ffffff0e 1px,transparent 1px) 0 0/35px 35px,
+             radial-gradient(ellipse at center,transparent 15%,#020b25a8 100%);
+  opacity:.65;
+}
+.puna-loader-content{
+  position:relative;z-index:1;width:min(100%,400px);
+  padding:clamp(20px,5vw,34px);box-sizing:border-box;border:1px solid #ffffff27;
+  border-radius:30px;background:linear-gradient(155deg,#ffffff13,#0b1e4d70);
+  box-shadow:0 28px 85px #01061580,inset 0 1px 0 #ffffff26;backdrop-filter:blur(16px)
+}
+.puna-loader-stage{position:relative;box-shadow:0 0 0 8px #ffffff13,0 0 55px #87b4ff50,0 14px 36px #010d3870}
+.puna-loader-stage::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid #ffffff70;border-top:2px solid #ffda49;border-right-color:transparent;animation:puna-orbit 2.8s linear infinite}
+.puna-loader-rail{height:8px;background:#ffffff24;border:1px solid #ffffff29}
+.puna-loader-fill{position:relative;background:linear-gradient(90deg,#3878ef 0%,#66b5ff 29%,#f8ca36 64%,#fff2a0 88%,#41d6a5 100%);box-shadow:0 0 14px #ffde7377;overflow:hidden}
+.puna-loader-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(95deg,transparent 15%,#fff9 50%,transparent 85%);transform:translateX(-100%);animation:puna-sweep 1.8s ease-in-out infinite}
+@keyframes puna-orbit{to{transform:rotate(360deg)}}
+@keyframes puna-aurora{from{transform:translate(-3%,2%) rotate(-8deg) scale(1.05)}to{transform:translate(4%,-4%) rotate(12deg) scale(1.19)}}
+@keyframes puna-sweep{to{transform:translateX(100%)}}
+@media(max-height:430px){.puna-loader-content{padding:12px 20px;border-radius:20px}.puna-loader-stage{margin-bottom:7px}#puna-loading-screen .puna-loader-status{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){#puna-loading-screen::before,.puna-loader-stage::after,.puna-loader-fill::after{animation:none!important}}

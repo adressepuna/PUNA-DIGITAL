@@ -1434,6 +1434,7 @@ class PartyOfficial(db.Model):
     portrait_url=db.Column(db.String(500))
     portrait_data=db.Column(db.LargeBinary)
     portrait_mimetype=db.Column(db.String(80))
+    sort_order=db.Column(db.Integer,nullable=True)
     biography=db.Column(db.Text)
     start_date=db.Column(db.String(20))
     end_date=db.Column(db.String(20))
@@ -1441,6 +1442,53 @@ class PartyOfficial(db.Model):
     created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=lambda:datetime.now(timezone.utc))
     unit=db.relationship("OrganizationalUnit")
     member=db.relationship("MembershipApplication")
+
+OFFICIAL_INITIAL_ORDER = {
+    "jean didier bolikango": 1,
+    "élysé bokumwana maposo": 2,
+    "joséphine pacifique lokumu esemoti": 3,
+    "beni kisita bernard": 4,
+}
+
+
+def _official_order():
+    return (db.func.coalesce(PartyOfficial.sort_order, 2147483647), PartyOfficial.id.asc())
+
+
+def _next_official_order():
+    return max(4, db.session.query(db.func.max(PartyOfficial.sort_order)).scalar() or 0) + 1
+
+
+def _official_seed_key(name):
+    rank = OFFICIAL_INITIAL_ORDER.get((name or "").strip().casefold())
+    return f"official_initial_profile_{rank}" if rank else None
+
+
+def _remember_official_seed(name):
+    key = _official_seed_key(name)
+    if key and not ApplicationSetting.query.filter_by(key=key).first():
+        db.session.add(ApplicationSetting(key=key, value="done"))
+
+
+def _official_in_scope(item):
+    scope = _admin_scope_record()
+    return not scope or scope.scope_type == "national" or bool(
+        (item.unit_id and _admin_scope_allows_unit(item.unit_id)) or
+        (not item.unit_id and item.member and _admin_scope_allows_member(item.member))
+    )
+
+
+def _read_official_portrait(upload):
+    raw = upload.read(2 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 2 * 1024 * 1024:
+        raise ValueError("Le portrait doit peser 2 Mo maximum.")
+    with Image.open(BytesIO(raw)) as image:
+        mime = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}.get(image.format)
+        if not mime or image.width * image.height > 30_000_000:
+            raise ValueError("Image ou dimensions invalides.")
+        image.verify()
+    return raw, mime
+
 
 class PartyEvent(db.Model):
     id=db.Column(db.Integer,primary_key=True)
@@ -1632,6 +1680,27 @@ ROLE_SEED={
 }
 with app.app_context():
     db.create_all()
+    # Migration additive avant la première lecture du modèle.
+    official_columns = {c["name"] for c in inspect(db.engine).get_columns("party_official")}
+    if "sort_order" not in official_columns:
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE party_official ADD COLUMN sort_order INTEGER"))
+    # Initialiser les positions existantes une seule fois. Les autres profils
+    # gardent ensuite leur ordre, y compris en cas de changement de nom.
+    unranked = PartyOfficial.query.filter(PartyOfficial.sort_order.is_(None)).order_by(
+        PartyOfficial.full_name.asc(), PartyOfficial.id.asc()).all()
+    next_order = _next_official_order()
+    used = {row[0] for row in db.session.query(PartyOfficial.sort_order).filter(
+        PartyOfficial.sort_order.isnot(None)).all()}
+    for official in unranked:
+        rank = OFFICIAL_INITIAL_ORDER.get(official.full_name.strip().casefold())
+        if rank is None or rank in used:
+            rank = next_order
+            next_order += 1
+        official.sort_order = rank
+        used.add(rank)
+        _remember_official_seed(official.full_name)
+    db.session.commit()
     # Fiche institutionnelle initiale de Beni Kisita Bernard.
     # Mise à jour idempotente : conserve un portrait déjà téléversé et évite les doublons.
     beni_name="Beni Kisita Bernard"
@@ -1649,14 +1718,10 @@ Son CV mentionne également sa candidature aux élections provinciales de 2023 d
 Ses domaines de formation et de connaissance comprennent la bureautique, le système comptable AGILITY et le logiciel de gestion des stocks MYPIOS. Il parle français et lingala, avec des connaissances partielles en anglais et en kikongo.
 
 Dans ses fonctions de Secrétaire Général Adjoint chargé d’Administration, il participe à la coordination administrative, au suivi du fonctionnement des structures et à l’organisation interne du Parti de l’Unité Nationale."""
-    if beni is None:
-        beni=PartyOfficial(full_name=beni_name,title="Secrétaire Général Adjoint chargé d’Administration",biography=beni_bio,active=True)
+    if beni is None and not ApplicationSetting.query.filter_by(key=_official_seed_key(beni_name)).first():
+        beni=PartyOfficial(full_name=beni_name,title="Secrétaire Général Adjoint chargé d’Administration",biography=beni_bio,active=True,sort_order=4)
         db.session.add(beni)
-    else:
-        beni.title="Secrétaire Général Adjoint chargé d’Administration"
-        if not beni.biography or len(beni.biography)<300:
-            beni.biography=beni_bio
-        beni.active=True
+    _remember_official_seed(beni_name)
     db.session.commit()
     # Migration additive des champs de résidence internationale (aucune donnée historique supprimée).
     membership_columns={column["name"] for column in inspect(db.engine).get_columns("membership_application")}
@@ -3127,7 +3192,7 @@ def manage_home_carousel():
             flash("Carrousel mis à jour.", "success")
         return redirect(url_for("manage_home_carousel"))
     slides=HomeCarouselSlide.query.order_by(HomeCarouselSlide.sort_order.asc(),HomeCarouselSlide.id.asc()).all()
-    automatic_officials=PartyOfficial.query.filter_by(active=True).order_by(PartyOfficial.full_name).all()
+    automatic_officials=PartyOfficial.query.filter_by(active=True).order_by(*_official_order()).all()
     return render_template("home_carousel_admin.html",slides=slides,automatic_officials=automatic_officials)
 
 
@@ -4492,9 +4557,7 @@ def _illustrated_news():
 
 @app.route("/")
 def public_home():
-    # Synchronisation prudente des deux profils institutionnels.
-    # Les doublons historiques sont fusionnés dans le plus ancien en conservant
-    # les portraits et biographies disponibles, puis archivés (jamais supprimés).
+    # Initialiser une seule fois les profils institutionnels historiques.
     defaults = [
         ("Jean Didier Bolikango", "Fondateur du PUNA",
          "PRÉSENTATION\nEnseignant, journaliste, écrivain et homme politique congolais, Jean Didier Bolikango appartient à la génération des pionniers de l’indépendance de la République démocratique du Congo.\n\nORIGINES ET FORMATION\nJean Bolikango est né à Léopoldville, aujourd’hui Kinshasa, le 4 février 1909. Les notices historiques le présentent comme un intellectuel formé dans l’environnement éducatif des missionnaires de Scheut. Les détails supplémentaires de sa formation initiale seront complétés après validation par les archives familiales ou institutionnelles.\n\nENSEIGNEMENT ET CULTURE\nIl a enseigné au Collège Saint-Joseph de Kinshasa de 1926 à 1958. Selon l’Agence Fides, il a contribué à la formation de plus de 1 300 élèves durant cette période. Il a également représenté l’enseignement catholique à l’Exposition universelle de Bruxelles en 1958 et a travaillé sur les langues bantu à l’Université de Gand.\n\nENGAGEMENT POLITIQUE ET INDÉPENDANCE\nEngagé dans la vie politique à la veille de l’indépendance, il a participé aux conférences de la Table ronde de Bruxelles. Il a dirigé le Parti de l’Unité Nationale (PUNA), dont il est reconnu comme le fondateur, et a pris part aux institutions de la jeune République. Il a notamment exercé des responsabilités ministérielles et vice-premières ministérielles dans les gouvernements de la Première République.\n\nHÉRITAGE AU SEIN DU PUNA\nLe PUNA porte l’héritage politique de Jean Didier Bolikango. Son parcours rappelle l’importance de l’éducation, de la participation politique et de l’unité nationale dans l’histoire du Congo. Le parti lui rend régulièrement hommage comme à son président fondateur.\n\nSOURCES DOCUMENTAIRES\nAgence Fides (24 février 2007) ; Actu30 (1er juillet 2025) ; Musée royal de l’Afrique centrale ; Historical Dictionary of the Democratic Republic of the Congo.",
@@ -4507,10 +4570,11 @@ def public_home():
          "", "", ""),
 
     ]
-    # Initialisation non destructive : les profils de référence ne sont créés
-    # qu'en absence d'un profil portant le même nom. Les modifications faites
-    # depuis le module Responsabilités ne sont jamais écrasées à chaque visite.
+    # Initialisation non destructive, sans recréation d'une fiche supprimée.
     for name, title, biography, start_date, end_date, portrait_url in defaults:
+        key = _official_seed_key(name)
+        if ApplicationSetting.query.filter_by(key=key).first():
+            continue
         exists = PartyOfficial.query.filter(
             db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
         ).first()
@@ -4518,25 +4582,12 @@ def public_home():
             db.session.add(PartyOfficial(
                 full_name=name, title=title, biography=biography,
                 start_date=start_date, end_date=end_date,
-                portrait_url=portrait_url, active=True
+                portrait_url=portrait_url, active=True,
+                sort_order=OFFICIAL_INITIAL_ORDER[name.casefold()]
             ))
-    db.session.flush()
-    # Conserver les représentants historiques et tous ceux ajoutés depuis l'administration.
-    # Les deux personnalités fondatrices restent toujours en tête, les autres suivent par nom.
-    canonical_names = [row[0] for row in defaults]
-    active_officials = PartyOfficial.query.filter_by(active=True).all()
-    officials = []
-    for official_name in canonical_names:
-        official = next((item for item in active_officials
-                         if item.full_name.strip().lower() == official_name.lower()), None)
-        if official:
-            officials.append(official)
-    additional_officials = [item for item in active_officials
-                            if item.full_name.strip().lower() not in
-                            [name.lower() for name in canonical_names]]
-    additional_officials.sort(key=lambda item: (item.full_name or "").casefold())
-    officials.extend(additional_officials)
+        _remember_official_seed(name)
     db.session.commit()
+    officials = PartyOfficial.query.filter_by(active=True).order_by(*_official_order()).all()
     news=_illustrated_news().order_by(PartyNews.published_at.desc(),PartyNews.created_at.desc()).limit(6).all()
     events=PartyEvent.query.filter(PartyEvent.starts_at>=datetime.now(timezone.utc)).order_by(PartyEvent.starts_at.asc()).limit(4).all()
     docs=PartyDocument.query.filter_by(is_public=True).order_by(PartyDocument.uploaded_at.desc()).limit(8).all()
@@ -4550,7 +4601,7 @@ def public_home():
 def public_officials_directory():
     page = max(1, request.args.get("page", 1, type=int))
     officials = PartyOfficial.query.filter_by(active=True).order_by(
-        PartyOfficial.full_name.asc(), PartyOfficial.id.asc()
+        *_official_order()
     ).paginate(page=page, per_page=24, error_out=False)
     return render_template("public_directory.html", officials=officials)
 
@@ -4700,7 +4751,12 @@ def representant_detail(slug):
     representative = REPRESENTANTS_PUNA.get(slug)
     if representative is None:
         abort(404)
-    return render_template("representant.html", representative=representative)
+    official = PartyOfficial.query.filter(
+        db.func.lower(db.func.trim(PartyOfficial.full_name)) == representative["name"].lower()
+    ).order_by(PartyOfficial.id.asc()).first()
+    if official is None or not official.active:
+        abort(404)
+    return redirect(url_for("public_official_detail", official_id=official.id), code=301)
 
 @app.route("/service-worker.js")
 def membership_service_worker():
@@ -6145,7 +6201,7 @@ def manage_media():
             return redirect(url_for("manage_media"))
         flash(f"{created} média(s) ajouté(s) à la galerie en brouillon. Publiez-les après vérification.","success")
         return redirect(url_for("manage_media"))
-    items=PartyMedia.query.filter_by(is_archived=False).order_by(PartyMedia.uploaded_at.desc()).all()
+    items=PartyMedia.query.order_by(PartyMedia.is_archived.asc(),PartyMedia.uploaded_at.desc()).all()
     return render_template("module.html",module="media",title="Galerie photos & vidéos",
         description="Ajoutez plusieurs photos en une seule opération, organisez-les par album et publiez uniquement les médias vérifiés.",
         media_items=items)
@@ -6161,6 +6217,31 @@ def update_media(media_id):
     if not title:
         flash("Le titre du média est obligatoire.","error")
         return redirect(url_for("manage_media"))
+    if item.is_archived:
+        abort(400)
+    replacement = request.files.get("replacement")
+    if replacement and replacement.filename:
+        if item.media_type != "image":
+            abort(400)
+        try:
+            raw = replacement.read(10 * 1024 * 1024 + 1)
+            if not raw or len(raw) > 10 * 1024 * 1024:
+                raise ValueError("Photo de 10 Mo maximum.")
+            with Image.open(BytesIO(raw)) as source:
+                if source.format not in {"JPEG", "PNG", "WEBP"} or source.width * source.height > 30_000_000:
+                    raise ValueError("Photo invalide.")
+                image = ImageOps.exif_transpose(source).convert("RGB")
+                image.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
+                optimized = BytesIO()
+                image.save(optimized, format="JPEG", quality=88, optimize=True)
+                item.file_data = optimized.getvalue()
+                item.thumbnail_data = _media_thumbnail_bytes_from_image(image)
+                item.filename = os.path.splitext(os.path.basename(replacement.filename))[0][:240] + ".jpg"
+                item.mimetype = item.thumbnail_mimetype = "image/jpeg"
+        except (ValueError, OSError, Image.DecompressionBombError):
+            db.session.rollback()
+            flash("Photo invalide : JPG, PNG ou WEBP, 10 Mo maximum.", "error")
+            return redirect(url_for("manage_media"))
     item.title=title
     item.description=request.form.get("description","").strip()[:800]
     item.album=request.form.get("album","").strip()[:120] or "Galerie officielle"
@@ -6200,13 +6281,45 @@ def archive_media(media_id):
     return redirect(url_for("manage_media"))
 
 
+@app.route("/gestion/medias/<int:media_id>/restaurer", methods=["POST"])
+@admin_required
+def restore_media(media_id):
+    if not _admin_has_permission("media.archive"):
+        abort(403)
+    item = db.session.get(PartyMedia, media_id) or abort(404)
+    if not item.is_archived:
+        abort(400)
+    item.is_archived = False
+    item.is_public = False
+    item.published_at = None
+    _audit("restauration média", "galerie", item.id, item.title)
+    db.session.commit()
+    flash("Média restauré en brouillon.", "success")
+    return redirect(url_for("manage_media"))
+
+
+@app.route("/gestion/medias/<int:media_id>/supprimer", methods=["POST"])
+@admin_required
+def delete_media(media_id):
+    if not _admin_has_permission("media.delete"):
+        abort(403)
+    item = db.session.get(PartyMedia, media_id) or abort(404)
+    if request.form.get("confirm_delete") != "yes":
+        abort(400)
+    _audit("suppression définitive média", "galerie", item.id, item.title)
+    db.session.delete(item)
+    db.session.commit()
+    flash("Média supprimé définitivement de la base.", "success")
+    return redirect(url_for("manage_media"))
+
+
 @app.route("/medias/<int:media_id>/fichier")
 def public_media_file(media_id):
     item=db.session.get(PartyMedia,media_id) or abort(404)
     if not item.is_public or item.is_archived:
         abort(404)
     return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
-        as_attachment=False,conditional=True,max_age=3600)
+        as_attachment=False,conditional=True,max_age=0)
 
 
 @app.route("/medias/<int:media_id>/miniature")
@@ -6215,7 +6328,7 @@ def public_media_thumbnail(media_id):
     if not item.is_public or item.is_archived or not item.thumbnail_data:
         abort(404)
     return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
-        as_attachment=False,max_age=3600)
+        as_attachment=False,max_age=0)
 
 
 @app.route("/gestion/medias/<int:media_id>/fichier")
@@ -6224,8 +6337,6 @@ def admin_media_file(media_id):
     if not _module_access("medias"):
         abort(403)
     item=db.session.get(PartyMedia,media_id) or abort(404)
-    if item.is_archived:
-        abort(404)
     return send_file(BytesIO(item.file_data),mimetype=item.mimetype,download_name=item.filename,
         as_attachment=False,conditional=True,max_age=0)
 
@@ -6236,7 +6347,7 @@ def admin_media_thumbnail(media_id):
     if not _module_access("medias"):
         abort(403)
     item=db.session.get(PartyMedia,media_id) or abort(404)
-    if item.is_archived or not item.thumbnail_data:
+    if not item.thumbnail_data:
         abort(404)
     return send_file(BytesIO(item.thumbnail_data),mimetype=item.thumbnail_mimetype or "image/jpeg",
         as_attachment=False,max_age=0)
@@ -6492,12 +6603,44 @@ def structures_module():
     except Exception: provinces=[]
     return render_template("module.html",module="structures",title="Structures",description="Organisation nationale et territoriale conformément aux Statuts du PUNA.",units=units,provinces=provinces)
 
+# Les deux photos historiques embarquées ne doivent plus être servies
+# directement par l'application si leur fiche n'utilise plus ce portrait.
+@app.route("/static/images/jean-didier-bolikango.jpg")
+@app.route("/static/images/elysee-bokumwana-maposo.jpg")
+def bundled_official_portrait():
+    item = PartyOfficial.query.filter_by(portrait_url=request.path).order_by(PartyOfficial.id.asc()).first()
+    if item is None or item.portrait_data:
+        abort(404)
+    if not item.active:
+        if not session.get("admin_authenticated") or not _module_access("responsables") or not _official_in_scope(item):
+            abort(404)
+    response = send_file(os.path.join(app.root_path, "static", "images", request.path.rsplit("/", 1)[-1]),
+                         mimetype="image/jpeg", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/responsables/<int:official_id>/portrait")
 def official_portrait(official_id):
     official=db.session.get(PartyOfficial,official_id) or abort(404)
     if not official.active or not official.portrait_data:
         abort(404)
-    return send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=3600)
+    response = send_file(BytesIO(official.portrait_data),mimetype=official.portrait_mimetype or "image/jpeg",max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.route("/gestion/responsables/<int:official_id>/portrait")
+@admin_required
+def admin_official_portrait(official_id):
+    if not _module_access("responsables"):
+        abort(403)
+    item = db.session.get(PartyOfficial, official_id) or abort(404)
+    if not _official_in_scope(item) or not item.portrait_data:
+        abort(404)
+    response = send_file(BytesIO(item.portrait_data), mimetype=item.portrait_mimetype or "image/jpeg", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 # Compatibilité avec les anciens liens de gestion utilisés dans certains profils.
 @app.route("/gestion/responsables")
@@ -6535,18 +6678,19 @@ def responsables_module():
             portrait_bytes=None
             portrait_mime=None
             if portrait and portrait.filename:
-                portrait_bytes=portrait.read(2*1024*1024+1)
-                signatures={"image/jpeg":portrait_bytes.startswith(b"\xff\xd8\xff"),"image/png":portrait_bytes.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
-                portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
-                if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
+                try:
+                    portrait_bytes, portrait_mime = _read_official_portrait(portrait)
+                except (ValueError, OSError, Image.DecompressionBombError):
                     flash("Portrait refusé : utilisez un fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
                     return redirect(url_for("responsables_module"))
             item=PartyOfficial.query.filter(
                 db.func.lower(db.func.trim(PartyOfficial.full_name)) == name.lower()
             ).order_by(PartyOfficial.id.asc()).first()
+            if item and (not _official_in_scope(item) or not _admin_has_permission("officials.update")):
+                abort(403)
             action="modification" if item else "création"
             if item is None:
-                item=PartyOfficial(full_name=name,title=title)
+                item=PartyOfficial(full_name=name,title=title,sort_order=_next_official_order())
                 db.session.add(item)
             item.full_name=name
             item.title=title
@@ -6559,11 +6703,12 @@ def responsables_module():
             item.biography=request.form.get("biography","").strip()[:4000]
             item.start_date=request.form.get("start_date","").strip()[:20]
             item.end_date=request.form.get("end_date","").strip()[:20]
-            item.active=True
+            if action=="création":
+                item.active=True
             db.session.flush(); _audit(action,"responsable",item.id,name); db.session.commit()
             flash("Responsable mis à jour sans créer de doublon. Portrait importé." if portrait_bytes else "Responsable enregistré ou mis à jour sans nouveau portrait.","success")
         return redirect(url_for("responsables_module"))
-    officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(),PartyOfficial.full_name).all()
+    officials=PartyOfficial.query.order_by(PartyOfficial.active.desc(), *_official_order()).all()
     # Au niveau national, afficher aussi les fiches historiques non rattachées
     # à une structure ou à un dossier membre : elles doivent rester modifiables.
     # Les administrateurs territoriaux ne voient que leur périmètre autorisé.
@@ -6577,7 +6722,54 @@ def responsables_module():
         else:
             allowed_ids=_admin_scope_unit_ids(scope); units=[u for u in units if u.id in allowed_ids]
     members=_admin_scope_member_query(MembershipApplication.query.filter_by(status="approved")).order_by(MembershipApplication.province,MembershipApplication.last_name).all()
-    return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members)
+    return render_template("module.html",module="responsables",title="Responsabilités & représentation",description="Mandats, fonctions et rattachements officiels.",officials=officials,units=units,members=members,can_reorder=_admin_has_permission("officials.update") and (not scope or scope.scope_type=="national"))
+
+@app.route("/gestion/responsables/<int:official_id>/portrait/supprimer", methods=["POST"])
+@admin_required
+def delete_official_portrait(official_id):
+    if not _admin_has_permission("officials.delete"):
+        abort(403)
+    item = db.session.get(PartyOfficial, official_id) or abort(404)
+    if not _official_in_scope(item):
+        abort(404)
+    if request.form.get("confirm_delete") != "yes":
+        abort(400)
+    item.portrait_data = None
+    item.portrait_mimetype = None
+    item.portrait_url = ""
+    _remember_official_seed(item.full_name)
+    # Les anciennes copies créées automatiquement par l'ancien système
+    # sont gérées séparément dans la galerie.
+    _audit("suppression définitive portrait", "responsable", item.id, item.full_name)
+    db.session.commit()
+    flash("Portrait supprimé. La fiche et sa position sont conservées.", "success")
+    return redirect(url_for("responsables_module"))
+
+
+@app.route("/gestion/responsables/<int:official_id>/ordre", methods=["POST"])
+@admin_required
+def reorder_official(official_id):
+    scope = _admin_scope_record()
+    if not _admin_has_permission("officials.update") or (scope and scope.scope_type != "national"):
+        abort(403)
+    item = db.session.get(PartyOfficial, official_id) or abort(404)
+    direction = request.form.get("direction")
+    if direction not in {"up", "down"} or not item.active:
+        abort(400)
+    officials = PartyOfficial.query.filter_by(active=True).order_by(*_official_order()).all()
+    index = officials.index(item)
+    other_index = index + (-1 if direction == "up" else 1)
+    if 0 <= other_index < len(officials):
+        other = officials[other_index]
+        # The migration normally supplies each rank; support older/imported rows.
+        if item.sort_order is None or other.sort_order is None or item.sort_order == other.sort_order:
+            for position, official in enumerate(PartyOfficial.query.order_by(*_official_order()).all(), 1):
+                official.sort_order = position
+        item.sort_order, other.sort_order = other.sort_order, item.sort_order
+        _audit("ordre des représentants", "responsable", item.id, item.full_name)
+        db.session.commit()
+    return redirect(url_for("responsables_module"))
+
 
 @app.route("/parametres/representants")
 @admin_required
@@ -7121,36 +7313,19 @@ def edit_module_record(entity,item_id):
         if member and unit and unit.province and member.province!=unit.province:
             flash("Le membre et la structure doivent relever de la même province.","error"); return redirect(url_for("responsables_module"))
         if member: name=" ".join(x for x in [member.last_name,member.post_nom,member.first_name] if x)
-        item.full_name=name; item.title=title; item.unit_id=unit_id; item.member_id=member.id if member else None
         portrait=request.files.get("portrait")
         if portrait and portrait.filename:
-            # Conserver l’ancien portrait dans la galerie avant son remplacement.
-            if item.portrait_data:
-                try:
-                    previous_image=Image.open(BytesIO(item.portrait_data))
-                    previous_image=ImageOps.exif_transpose(previous_image).convert("RGB")
-                    previous_thumb=_media_thumbnail_bytes_from_image(previous_image)
-                    previous_media=PartyMedia(
-                        title=("Ancien portrait — "+item.full_name)[:180],
-                        description="Portrait précédent conservé automatiquement lors de la mise à jour du profil du responsable.",
-                        album="Archives des responsables",media_type="image",
-                        filename=("ancien-portrait-"+str(item.id)+".jpg")[:255],
-                        mimetype="image/jpeg",file_data=item.portrait_data,
-                        thumbnail_data=previous_thumb,thumbnail_mimetype="image/jpeg",
-                        is_public=True,is_archived=False,
-                        uploaded_by=session.get("admin_username","administrateur"),
-                        published_at=datetime.now(timezone.utc))
-                    db.session.add(previous_media)
-                except (ValueError,OSError):
-                    pass
-            portrait_bytes=portrait.read(2*1024*1024+1)
-            signatures={"image/jpeg":portrait_bytes.startswith(b"\xff\xd8\xff"),"image/png":portrait_bytes.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":portrait_bytes.startswith(b"RIFF") and portrait_bytes[8:12]==b"WEBP"}
-            portrait_mime=portrait.mimetype if portrait.mimetype in signatures and signatures[portrait.mimetype] else None
-            if len(portrait_bytes)>2*1024*1024 or not portrait_mime:
-                flash("Portrait refusé : fichier JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
+            try:
+                portrait_bytes, portrait_mime = _read_official_portrait(portrait)
+            except (ValueError, OSError, Image.DecompressionBombError):
+                flash("Portrait refusé : JPG, PNG ou WEBP valide de 2 Mo maximum.","error")
                 return redirect(url_for("responsables_module"))
-            item.portrait_data=portrait_bytes; item.portrait_mimetype=portrait_mime
-        item.portrait_url=""; item.biography=form.get("biography","").strip()[:4000]
+            item.portrait_data=portrait_bytes
+            item.portrait_mimetype=portrait_mime
+            item.portrait_url=""
+        _remember_official_seed(item.full_name)
+        item.full_name=name; item.title=title; item.unit_id=unit_id; item.member_id=member.id if member else None
+        item.biography=form.get("biography","").strip()[:4000]
         item.start_date=form.get("start_date","").strip()[:20]; item.end_date=form.get("end_date","").strip()[:20]
     elif entity=="activites":
         try: starts=datetime.fromisoformat(form.get("starts_at",""))
@@ -7284,7 +7459,10 @@ def admin_trash_delete(entry_id):
     model=TRASH_MODELS.get(entry.entity)
     if model is None: abort(400)
     item=db.session.get(model,entry.item_id)
-    if item is not None: db.session.delete(item)
+    if item is not None:
+        if entry.entity == "responsables":
+            _remember_official_seed(item.full_name)
+        db.session.delete(item)
     _audit("suppression définitive",entry.entity,entry.item_id,entry.label)
     db.session.delete(entry); db.session.commit()
     flash("Suppression définitive effectuée.","success")
@@ -7298,7 +7476,10 @@ def admin_trash_empty():
         model=TRASH_MODELS.get(entry.entity)
         if model:
             item=db.session.get(model,entry.item_id)
-            if item is not None: db.session.delete(item)
+            if item is not None:
+                if entry.entity == "responsables":
+                    _remember_official_seed(item.full_name)
+                db.session.delete(item)
         _audit("suppression définitive",entry.entity,entry.item_id,entry.label)
         db.session.delete(entry)
     db.session.commit(); flash("Corbeille vidée définitivement.","success")

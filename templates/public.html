@@ -22,7 +22,7 @@
    <div class="home-showcase-shade"><div class="home-showcase-copy"><h1>{{ tr('Ensemble, au service de la Nation.') }}</h1><p>{{ tr('Parti de l’Unité Nationale · RDC. Une vision commune pour l’unité, la paix et le développement.') }}</p><a class="home-showcase-button" href="#parti">{{ tr('Découvrir le PUNA') }} <span aria-hidden="true">→</span></a></div></div>
   </article>
   {% set default_index = namespace(value=1) %}
-  {% for p in public_representatives[:2] %}
+  {% for p in public_representatives %}
    {% if p.portrait_data or p.portrait_url %}
    <article class="home-showcase-slide" data-home-slide="{{ default_index.value }}">
     {% if p.portrait_data %}<img class="home-showcase-image" src="{{ url_for('official_portrait', official_id=p.id) }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% else %}<img class="home-showcase-image" src="{{ p.portrait_url }}" alt="Portrait de {{ p.full_name }}" loading="lazy">{% endif %}
@@ -37,7 +37,7 @@
 {% endif %}
 <div class="public-strip"><span>{{ tr('PLATEFORME INSTITUTIONNELLE') }}</span><i></i><span>{{ tr('INFORMATION · ORGANISATION · TRANSPARENCE') }}</span><i></i><span>RDC</span></div>
 
-<link rel="stylesheet" href="/static/puna-home.css?v=1">
+<link rel="stylesheet" href="/static/puna-home.css?v=2">
 <script defer src="/static/puna-home.js?v=1"></script>
 <section class="edition" id="parti"><small>{{ tr('QUI SOMMES-NOUS ?') }}</small>
 <h2>{{ tr('Le Parti de') }} {{ tr('l’Unité Nationale') }}</h2>
@@ -45,9 +45,9 @@
 </section>
 <section class="edition" id="representants"><small>{{ tr('RESPONSABILITÉS & REPRÉSENTATION') }}</small><h2>{{ tr('Les représentants du PUNA') }}</h2>
 <div class="portraits">
-{% for p in public_representatives[:2] if p.portrait_data or p.portrait_url %}
+{% for p in public_representatives %}
 <a class="portrait" href="{{ url_for('public_official_detail', official_id=p.id) }}">
-<div class="portrait-frame"><img loading="lazy" src="{{ url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url }}" alt="Portrait de {{ p.full_name }}"></div>
+<div class="portrait-frame">{% if p.portrait_data or p.portrait_url %}<img loading="lazy" src="{{ url_for('official_portrait',official_id=p.id) if p.portrait_data else p.portrait_url }}" alt="Portrait de {{ p.full_name }}">{% else %}<span class="leader-photo-placeholder" aria-label="Portrait non disponible">{{ p.full_name[:1] }}</span>{% endif %}</div>
 <div class="portrait-caption"><strong>{{ p.full_name }}</strong><span>{{ p.title }}</span><b>Lire la biographie ↗</b></div></a>
 {% endfor %}</div><a class="archive-link" href="{{ url_for('public_officials_directory') }}">Voir tous les représentants →</a></section>
 <section class="edition" id="actualites">
