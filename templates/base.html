@@ -41,6 +41,29 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='shared-footer.css') }}?v=20261218-4">
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-ui-accessible.css') }}?v=20261218-3">
 
+<style id="admin-fluid-fields">
+/* Internal forms: keep controls and labels readable even on narrow phones. */
+@media screen{
+#top.puna-admin-layout .main :is(form,.form-grid,.full-field,fieldset,.puna-form-fields,.puna-form-layout,form label){box-sizing:border-box;min-width:0;max-width:100%}
+#top.puna-admin-layout .main :is(.form-grid,.puna-form-fields,.puna-form-layout,form [style*="grid-template-columns"]):has(>label){grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))!important;gap:16px!important}
+#top.puna-admin-layout .main .form-grid>.full-field{grid-column:1/-1!important}
+#top.puna-admin-layout .main form label{word-break:normal!important;overflow-wrap:break-word!important;white-space:normal!important;line-height:1.45}
+#top.puna-admin-layout .main :is(form,.form-grid) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=submit],[type=button],[type=reset]),textarea,select){min-width:0!important;max-width:100%!important;box-sizing:border-box;scroll-margin-block:165px 95px}
+#top.puna-admin-layout .main :is(.form-grid,.premium-form,.puna-form-fields) label>:is(input:not([type=checkbox],[type=radio],[type=hidden],[type=color]),textarea,select){width:100%!important;min-height:46px;margin-top:6px}
+#top.puna-admin-layout .main .form-grid>.full-field:has(select[name$="_currency"]):has(input[name$="_amount"]){grid-template-columns:minmax(0,1fr) minmax(108px,28%)!important;gap:12px!important;align-items:end;padding-block:10px;border-bottom:1px solid #dfe6ef;margin:0!important}
+@media(max-width:760px){
+#top.puna-admin-layout .main :is(.form-grid,.puna-form-fields,.puna-form-layout,form [style*="grid-template-columns"]:has(label),.admin-role-assignment-grid,.admin-permission-grid){grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+#top.puna-admin-layout .main :is(.form-grid,.puna-form-fields,.puna-form-layout)>*{grid-column:1/-1!important;min-width:0!important;max-width:100%;box-sizing:border-box}
+#top.puna-admin-layout .main .premium-form{padding-inline:14px!important}
+#top.puna-admin-layout .main form :is(input,textarea,select){font-size:16px!important}
+#top.puna-admin-layout .main form :is(.form-actions,.actions,[style*="display:flex"]){flex-wrap:wrap}
+#top.puna-admin-layout .main form button[type=submit]{max-width:100%;white-space:normal;min-height:44px;height:auto}
+}
+@media(max-width:520px){
+#top.puna-admin-layout .main .form-grid>.full-field:has(select[name$="_currency"]):has(input[name$="_amount"]){grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+}
+}
+</style>
 </head>
 <body id="top" class="puna-admin-layout" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <div class="app-shell">
