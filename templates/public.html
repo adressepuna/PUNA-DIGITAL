@@ -40,6 +40,8 @@
 #top .pd-feature .pd-info{padding:11px 4%;gap:3px 8px}
 #top .pd-feature .pd-info a{font-size:13px;padding:12px 10px}
 }
+#top #contenu-principal .pd-feature .pd-item .pd-info h1{font-size:clamp(16px,1.6vw,22px)!important;line-height:1.22!important;margin:0!important}
+#top #contenu-principal .pd-feature .pd-item .pd-info p{font-size:clamp(12px,1.1vw,15px)!important;line-height:1.28!important;margin:0!important}
 </style>
 {% macro feature(label,title,desc,pic,href,action,first=false) %}
 <article class="pd-item" {% if not first %}hidden{% endif %}>
