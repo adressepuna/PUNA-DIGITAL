@@ -279,3 +279,67 @@ body#top.puna-admin-layout main.main .profile-edit-form label.profile-upload-zon
  body#top .edition .story>div>small{color:#306354;letter-spacing:.04em}
 }
 </style>
+<style id="puna-question-style">
+#puna-question{position:fixed;z-index:5000;display:flex;align-items:center;width:max-content;max-width:min(310px,calc(100vw - 32px));box-sizing:border-box;background:var(--puna-paper,#edf4ff);border:1px solid #b6c8df;border-left:4px solid #dfb02b;border-radius:18px 18px 5px 18px;box-shadow:0 5px 22px #081b4524;transition:opacity .28s,transform .28s}
+#puna-question button{appearance:none;min-width:0;width:auto;min-height:44px;margin:0;padding:12px;background:transparent;color:#102e59;border:0;box-shadow:none;font:600 15px/1.4 system-ui;text-align:left;cursor:pointer;white-space:normal}
+#puna-question button:last-child{flex:0 0 44px;text-align:center;font-size:21px;padding:0}
+#puna-question button:hover{text-decoration:underline}
+#puna-question[hidden],body:is(.menu-open,.admin-menu-open) #puna-question,body:has(#punaAssistPanel.open,input:focus,textarea:focus,select:focus,dialog[open]) #puna-question{display:none!important}
+#puna-question.fading{opacity:0;transform:translateY(5px)}
+@media(prefers-reduced-motion:reduce){#puna-question{transition:none}}
+@media print{#puna-question{display:none!important}}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const byId=id=>document.getElementById(id);
+ const launch=byId('punaAssistLaunch'), panel=byId('punaAssistPanel'), input=byId('punaAssistInput'), form=byId('punaAssistForm');
+ if(!launch||!panel||!input||!form||byId('puna-question'))return;
+ try{if(sessionStorage.getItem('puna-hide-tips'))return}catch{}
+ const questions=['Comment adhérer au PUNA ?','Combien coûte la carte de membre ?','Comment obtenir ma carte ?','Comment payer mes cotisations ?','Comment suivre ma demande d’adhésion ?','Qui sont les responsables du PUNA ?','Comment accéder à mon espace membre ?'];
+ const box=document.createElement('div');
+ box.id='puna-question';box.hidden=true;box.className='fading';
+ box.innerHTML='<button type="button" aria-controls="punaAssistPanel"></button><button type="button" aria-label="Masquer les suggestions">×</button>';
+ const [ask,dismiss]=box.children;
+ document.body.append(box);
+ let index=0,timer,fade,ended=false;
+ function position(){
+  const r=launch.getBoundingClientRect();
+  box.style.bottom=(innerHeight-r.top+10)+'px';
+  box.style.right=Math.max(12,innerWidth-r.right)+'px';
+ }
+ function pause(){clearTimeout(timer);clearTimeout(fade);box.hidden=true;box.classList.add('fading')}
+ function blocked(){return ended||document.hidden||panel.classList.contains('open')}
+ function cycle(){
+  if(blocked())return;
+  if(!launch.getClientRects().length||box.matches(':focus-within,:hover')){
+   timer=setTimeout(cycle,1000);return;
+  }
+  position();ask.textContent=questions[index++%questions.length];box.hidden=false;
+  box.getBoundingClientRect();box.classList.remove('fading');
+  timer=setTimeout(()=>{
+   if(blocked())return;
+   if(!box.matches(':focus-within,:hover'))box.classList.add('fading');
+   fade=setTimeout(cycle,300);
+  },9700);
+ }
+ function restart(){pause();if(!blocked())timer=setTimeout(cycle,10000)}
+ const observer=new MutationObserver(restart);
+ observer.observe(panel,{attributes:true,attributeFilter:['class']});
+ const size=new ResizeObserver(position);size.observe(launch);
+ window.addEventListener('resize',position);
+ document.addEventListener('visibilitychange',restart);
+ dismiss.onclick=()=>{
+  ended=true;pause();observer.disconnect();size.disconnect();
+  window.removeEventListener('resize',position);document.removeEventListener('visibilitychange',restart);
+  try{sessionStorage.setItem('puna-hide-tips','1')}catch{}
+  launch.focus({preventScroll:true});
+ };
+ ask.onclick=()=>{
+  if(blocked())return;
+  const question=ask.textContent;
+  pause();launch.click();
+  if(panel.classList.contains('open')&&!input.disabled){input.value=question;form.requestSubmit()}
+ };
+ restart();
+});
+</script>
