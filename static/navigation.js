@@ -24,8 +24,14 @@
 
     const heading = document.createElement("div");
     heading.className = "public-nav-heading";
-    heading.innerHTML = '<div><span class="public-nav-eyebrow">NAVIGATION OFFICIELLE</span><strong>Explorer le PUNA</strong></div><button type="button" class="public-nav-close" aria-label="Fermer le menu"><span aria-hidden="true">×</span></button>';
+    heading.innerHTML = '<img src="/identite/logo/primary" width="42" height="42" alt=""><strong>PUNA DIGITAL</strong><button type="button" class="public-nav-close" aria-label="Fermer le menu"><span aria-hidden="true">×</span></button>';
     nav.prepend(heading);
+    nav.querySelectorAll('details').forEach(group => {
+      group.addEventListener('toggle', () => {
+        if (!group.open || !viewport.matches) return;
+        nav.querySelectorAll('details[open]').forEach(other => { if (other !== group) other.open=false; });
+      });
+    });
     const closeButton = heading.querySelector(".public-nav-close");
     const desktop = () => window.matchMedia("(min-width: 1001px) and (hover: hover)").matches;
     nav.querySelectorAll(".public-nav-group").forEach(group => {
@@ -79,7 +85,7 @@
       nav.style.setProperty("opacity", "1", "important");
       nav.style.setProperty("pointer-events", "auto", "important");
       nav.style.setProperty("transform", "translateX(0)", "important");
-      nav.style.setProperty("background", "linear-gradient(145deg,#061e6e,#0b329e 58%,#123fc4)", "important");
+
       nav.style.setProperty("flex-direction", "column", "important");
       document.body.classList.add("menu-open");
       document.documentElement.classList.add("menu-open");
@@ -97,7 +103,7 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && isOpen()) close(true);
       if (event.key === "Tab" && isOpen()) {
-        const focusables = [...nav.querySelectorAll('a[href],button:not([disabled])')];
+        const focusables = [...nav.querySelectorAll('a[href],summary,select,button:not([disabled])')].filter(el=>el.getClientRects().length);
         if (!focusables.length) return;
         const first = focusables[0], last = focusables[focusables.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
