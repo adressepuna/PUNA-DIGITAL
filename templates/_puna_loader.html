@@ -157,3 +157,64 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0));else setTimeout(init,0);
 })();
 </script>
+
+<style id="puna-light-navigation">
+@media screen {
+body:has(#puna-loading-screen){--puna-paper:repeating-radial-gradient(circle at 8% 14%,transparent 0 44px,#2655951b 45px 46px,transparent 47px 65px),
+             repeating-radial-gradient(circle at 95% 88%,transparent 0 66px,#26559517 67px 68px,transparent 69px 94px),
+             linear-gradient(42deg,transparent 14%,#26559512 14.2% 14.5%,transparent 14.7% 81%,#26559512 81.2% 81.5%,transparent 81.7%), linear-gradient(145deg,#e0ebfa,#f6f9fe 48%,#dae7f8)}
+body#top .edition .portrait-frame,body#top .bio-portrait-frame,body#top .pd-picture,body#top .portrait-frame{background:var(--puna-paper)!important}
+body#top .bio-portrait-frame img{object-fit:contain!important}
+body#top .portrait-frame .leader-photo-placeholder{color:#344867!important}
+body#top .public-header,body#top .admin-top-navigation{background:#fffdf8!important;border-bottom:2px solid #e6bd44!important;box-shadow:0 3px 16px #27364a12!important}
+body#top .public-header .public-brand :is(b,span),body#top .public-header .mobile-menu-toggle,body#top #public-navigation :is(a,summary),body#top .admin-top-navigation :is(a,summary){color:#20344e!important;text-shadow:none!important}
+body#top .public-header .header-admin-login,body#top .public-header .header-admin-login span{color:#243954!important;background:#f5edda!important}
+body#top .public-header .mobile-menu-toggle{background:#f5edda!important;border:1px solid #e6d7af!important}
+body#top .public-header .mobile-menu-toggle span{background-color:#213550!important}
+body#top .admin-top-navigation :is(a,summary),body#top #public-navigation :is(a,summary){background:transparent!important;border-color:#2439541c!important;box-shadow:none!important}
+body#top #public-navigation .public-nav-dropdown,body#top .admin-top-navigation .admin-top-dropdown{background:#fffefa!important}
+body#top #public-navigation :is(a,summary):is(:hover,:focus-visible),body#top #public-navigation details[open]>summary,body#top .admin-top-navigation :is(a,summary):is(:hover,:focus-visible){background:#faefcf!important;color:#20344e!important}
+.puna-link-symbol{display:inline-block;vertical-align:middle;flex:none;width:1.13em;height:1.13em;margin-inline-end:.55em;color:inherit}
+#public-navigation .public-nav-dropdown a{display:flex!important;align-items:center;justify-content:flex-start!important}
+@media(max-width:1000px){
+body#top nav#public-navigation.public-nav,body#top nav#public-navigation.public-nav.open{background:var(--puna-paper)!important;box-shadow:8px 0 36px #172a4633!important}
+body#top nav#public-navigation.public-nav :is(details,.public-nav-dropdown){background:transparent!important;box-shadow:none!important}
+body#top nav#public-navigation.public-nav details[open]>.public-nav-dropdown{background:#ffffffde!important;border-left:3px solid #dcb340!important;border-radius:0 12px 12px 0!important}
+body#top nav#public-navigation.public-nav :is(a,summary){justify-content:flex-start!important;gap:0!important}
+body#top nav#public-navigation.public-nav summary:after{margin-left:auto!important;border-color:currentColor!important}
+body#top #public-navigation .puna-link-symbol{color:#386057}
+body#top #public-navigation:before{content:"PUNA DIGITAL";display:flex;align-items:center;flex:none;min-height:48px;background:url('/identite/logo/primary') no-repeat left center/42px 42px;padding-left:54px;color:#213550;font-weight:800;letter-spacing:.07em}
+body#top .edition .portrait-frame:has(img){aspect-ratio:auto!important;height:auto!important}
+body#top .edition .portrait-frame img{height:auto!important;max-height:112vw!important;object-fit:contain!important}
+}
+@media(min-width:1001px){body#top #public-navigation.public-nav{background:transparent!important}#public-navigation> a .puna-link-symbol,#public-navigation summary .puna-link-symbol{display:none}}
+}
+</style>
+<script>
+(()=>{
+ const icons={
+ home:'M3 11L12 3l9 8M5 10v11h5v-7h4v7h5V10',
+ people:'M4 21v-2a6 5 0 0 1 12 0v2M10 4a4 4 0 1 0 .01 0M17 5q6 3 0 7M18 15q4 1 3 6',
+ page:'M5 3h10l4 4v14H5zM9 11h6M9 15h6M14 3v5h5',
+ photo:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8h.1',
+ date:'M3 6h18v15H3zM7 3v6M17 3v6M3 11h18M8 16h3',
+ mail:'M2 5h20v14H2zM2 6l10 8 10-8',
+ pay:'M2 5h20v14H2zM2 10h20M6 15h4',
+ search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',
+ add:'M12 4v16M4 12h16',
+ login:'M13 3h7v18h-7M3 12h12M10 7l5 5-5 5',
+ link:'M5 19L19 5M6 5h13v13'
+ };
+ const map=[[/contact|message/,'mail'],[/agenda|activite/,'date'],[/medias|galerie|photo/,'photo'],[/membre|representant|responsable/,'people'],[/tarif|cotisation|paiement/,'pay'],[/suivi|recherche/,'search'],[/adhesion/,'add'],[/connexion/,'login'],[/actualite|document|parti|axes|a-la-une/,'page'],[/^\/$/,'home']];
+ document.querySelectorAll('#public-navigation a,#public-navigation summary,.admin-top-dropdown a,.puna-footer-links a,.portrait-caption b,.story b').forEach(el=>{
+  if(el.querySelector('img,svg')||el.hidden)return;
+  const url=el.getAttribute('href')||'';
+  const key=el.matches('summary')?['people','photo','page','add'][Array.from(document.querySelectorAll('#public-navigation summary')).indexOf(el)]:map.find(([re])=>re.test(url))?.[1];
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','puna-link-symbol');svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');
+  svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+(icons[key]||icons.link)+'"/>';
+  if(el.firstChild?.nodeType===3)el.firstChild.textContent=el.firstChild.textContent.replace(/^\s*[↪›]\s*/,'');
+  el.prepend(svg);
+ });
+})();
+</script>
