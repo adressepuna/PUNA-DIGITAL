@@ -218,3 +218,48 @@ body#top .edition .portrait-frame img{height:auto!important;max-height:112vw!imp
  });
 })();
 </script>
+
+<style id="puna-brand-finish">
+@media screen {
+body{--puna-band:linear-gradient(115deg,#081b45,#103880)}
+body#top.public-body header.public-header,body#top.puna-admin-layout .app-shell .sidebar>.brand,body#top.puna-admin-layout .admin-top-navigation,body.login-page main.login-shell .login-visual,body#top.public-body nav#public-navigation .public-nav-heading{
+ background:var(--puna-band)!important;border-bottom:2px solid #f3ce4e!important}
+body#top.public-body header.public-header .public-brand b,body#top.public-body nav#public-navigation .public-nav-heading :is(strong,button,span),body#top.puna-admin-layout .admin-top-navigation>:is(a,details)>summary,body#top.puna-admin-layout .admin-top-navigation>a,body#top.puna-admin-layout .sidebar>.brand b{color:#fff!important;-webkit-text-fill-color:currentColor!important}
+body#top.public-body header.public-header .public-brand span,body#top.puna-admin-layout .sidebar>.brand span{color:#ffe48c!important;-webkit-text-fill-color:currentColor!important}
+body#top.public-body header.public-header .mobile-menu-toggle,body#top.public-body nav#public-navigation .public-nav-heading .public-nav-close{background:#ffffff16!important;border:1px solid #ffffff70!important}
+body#top.public-body header.public-header .mobile-menu-toggle span{background:#ffe48c!important}
+body#top.public-body nav#public-navigation.public-nav .public-nav-group>.public-nav-dropdown{background:var(--puna-paper)!important}
+body#top.public-body nav#public-navigation.public-nav .public-nav-group>.public-nav-dropdown a{background:transparent!important;color:#19304d!important}
+body#top.public-body nav#public-navigation.public-nav .public-nav-group>.public-nav-dropdown a:is(:hover,:focus-visible){background:#f7e6b2!important}
+@media(min-width:1001px){
+ body#top.public-body nav#public-navigation.public-nav>a,body#top.public-body nav#public-navigation.public-nav>details>summary{color:#fff!important;background:transparent!important}
+ body#top.public-body nav#public-navigation.public-nav>details[open]>summary,body#top.public-body nav#public-navigation.public-nav>details>summary:hover{color:#ffe48c!important}
+}
+@media(max-width:1000px){
+ body#top.public-body nav#public-navigation.public-nav.open .public-nav-group[open]>.public-nav-dropdown{background:#d9e6f459!important;border-radius:0 0 12px 12px!important}
+ body#top.public-body nav#public-navigation.public-nav.open .public-nav-group[open]>.public-nav-dropdown a{border-radius:0!important;border-bottom:1px solid #22385919!important}
+ body#top.public-body.menu-open header.public-header button.mobile-menu-toggle{opacity:0!important;pointer-events:none!important}
+}
+body#top.puna-admin-layout .admin-top-navigation>a:is(:hover,:focus-visible),body#top.puna-admin-layout .admin-top-navigation>details>summary:is(:hover,:focus-visible){background:#ffffff20!important;color:#ffe48c!important}
+body.login-page .login-shell{box-shadow:0 18px 58px #0b224526!important;border-radius:22px!important;overflow:hidden}
+body.login-page .login-panel{background:#f5f8fc!important}
+body.login-page .login-form .login-input-wrap{display:flex!important;align-items:center;gap:8px;padding:0 12px!important;min-width:0;box-sizing:border-box;background:#fff!important;border:1px solid #aabbcd!important;border-radius:12px!important}
+body.login-page .login-input-wrap:focus-within{outline:3px solid #3466a142;border-color:#26548a!important}
+body.login-page .login-input-wrap>span{display:none!important}
+body.login-page .login-form .login-input-wrap input{flex:1 1 0%;width:0!important;min-width:0!important;padding:0!important;height:48px!important;font-size:16px!important;border:0!important;background:transparent!important;box-shadow:none!important}
+body.login-page .login-input-wrap input:-webkit-autofill{-webkit-box-shadow:0 0 0 80px white inset!important;-webkit-text-fill-color:#142b46!important}
+body.login-page .login-form .password-toggle{position:static!important;transform:none!important;flex:none;min-height:44px;padding:0 4px!important}
+body.login-page .login-form .login-submit{background:var(--puna-band)!important;color:white!important;border-radius:12px!important}
+@media(max-width:760px){
+ body.login-page .login-panel{padding:18px clamp(14px,5vw,24px)!important}
+ body.login-page .login-panel-inner .login-overline{display:none!important}
+ body.login-page .login-panel-inner h2{font-size:24px!important;margin:12px 0 6px!important}
+ body.login-page .login-panel-inner .login-intro{font-size:14px!important;margin:0 auto 18px!important}
+ body.login-page .login-form{margin-top:0!important}
+}
+body#top.puna-admin-layout main.main .profile-edit-form :is(.profile-form-section,.profile-upload-zone,.profile-upload-zone>*){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+body#top.puna-admin-layout main.main .profile-edit-form label.profile-upload-zone{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:12px!important;align-items:center;width:100%!important;padding:14px!important;background:#edf3fa!important}
+body#top.puna-admin-layout main.main .profile-edit-form label.profile-upload-zone input[type=file]{grid-column:1/-1!important;position:static!important;width:100%!important;margin:0!important;padding:6px!important;font-size:14px!important;text-overflow:ellipsis;overflow:hidden}
+.profile-upload-zone input::file-selector-button{padding:9px;border:none;border-radius:8px;background:#102e5f;color:white;margin-right:8px}
+}
+</style>
