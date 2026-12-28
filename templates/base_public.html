@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-loader.css') }}?v=8">
   <script defer src="{{ url_for('static', filename='puna-loader.js') }}?v=20261218-3"></script>
   <script defer src="{{ url_for('static', filename='public.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=12"></script>
+  <script defer src="{{ url_for('static', filename='navigation.js') }}?v=13"></script>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-brand-system.css') }}?v=20261217-2">
   <link rel="stylesheet" href="{{ url_for('static', filename='puna-public-colors.css') }}?v=20261217-2">
@@ -121,6 +121,26 @@ img{max-width:100%}
 <link rel="stylesheet" href="{{ url_for('static', filename='puna-ui-accessible.css') }}?v=20261218-3">
 
 <link rel="stylesheet" href="/static/puna-footer-public.css?v=1">
+<style id="puna-public-contrast">
+body#top.public-body .public-header{background:linear-gradient(108deg,#d7e6f1,#eef2ef 58%,#f3e4c1)!important}
+body#top.public-body .public-header .public-brand span{color:#425265!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+body#top.public-body .public-header .public-brand b{color:#122d48!important;-webkit-text-fill-color:currentColor!important}
+body#top.public-body #public-navigation :is(summary,a){-webkit-text-fill-color:currentColor!important;color:#1b344d!important}
+body#top .portrait-caption b .puna-link-symbol{display:none!important}
+@media(max-width:1000px){
+body#top.public-body.menu-open .mobile-menu-toggle{visibility:hidden!important}
+body#top.public-body nav#public-navigation.public-nav.open{background:var(--puna-paper,#ebf1f8)!important;padding:0 14px 24px!important;gap:5px!important;justify-content:flex-start!important;overflow-y:auto!important}
+body#top.public-body #public-navigation.public-nav::before{display:none!important;content:none!important}
+body#top.public-body #public-navigation .public-nav-heading{position:sticky!important;top:0!important;z-index:4!important;background:#dae7ef!important;display:flex!important;align-items:center!important;gap:10px!important;flex:none!important;margin:0 -14px 8px!important;padding:14px!important;border-bottom:2px solid #cc9f35!important}
+body#top.public-body #public-navigation .public-nav-heading img{border-radius:50%;object-fit:cover}
+body#top.public-body #public-navigation .public-nav-heading strong{font-size:16px!important;margin-right:auto}
+body#top.public-body #public-navigation .public-nav-heading :is(button,strong,span){color:#152e46!important;-webkit-text-fill-color:currentColor!important}
+body#top.public-body #public-navigation .public-nav-close{background:#ffffffbf!important;border:1px solid #bdcdd8!important}
+body#top.public-body #public-navigation.open :is(a,summary){opacity:1!important;font-size:15px!important;line-height:1.35!important;min-height:48px!important;white-space:normal!important}
+body#top.public-body #public-navigation.open .public-nav-dropdown a{font-size:14px!important;border:none!important}
+body#top.public-body #public-navigation.open>*{flex-shrink:0!important}
+}
+</style>
 </head>
 <body id="top" class="public-body" style="--brand-primary: {{ branding.primary_color }}; --brand-secondary: {{ branding.secondary_color }}">
 <header class="public-header">
