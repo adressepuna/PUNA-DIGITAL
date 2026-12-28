@@ -184,8 +184,6 @@ body#top nav#public-navigation.public-nav :is(a,summary){justify-content:flex-st
 body#top nav#public-navigation.public-nav summary:after{margin-left:auto!important;border-color:currentColor!important}
 body#top #public-navigation .puna-link-symbol{color:#386057}
 body#top #public-navigation:before{content:"PUNA DIGITAL";display:flex;align-items:center;flex:none;min-height:48px;background:url('/identite/logo/primary') no-repeat left center/42px 42px;padding-left:54px;color:#213550;font-weight:800;letter-spacing:.07em}
-body#top .edition .portrait-frame:has(img){aspect-ratio:auto!important;height:auto!important}
-body#top .edition .portrait-frame img{height:auto!important;max-height:112vw!important;object-fit:contain!important}
 }
 @media(min-width:1001px){body#top #public-navigation.public-nav{background:transparent!important}#public-navigation> a .puna-link-symbol,#public-navigation summary .puna-link-symbol{display:none}}
 }
@@ -261,5 +259,23 @@ body#top.puna-admin-layout main.main .profile-edit-form :is(.profile-form-sectio
 body#top.puna-admin-layout main.main .profile-edit-form label.profile-upload-zone{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:12px!important;align-items:center;width:100%!important;padding:14px!important;background:#edf3fa!important}
 body#top.puna-admin-layout main.main .profile-edit-form label.profile-upload-zone input[type=file]{grid-column:1/-1!important;position:static!important;width:100%!important;margin:0!important;padding:6px!important;font-size:14px!important;text-overflow:ellipsis;overflow:hidden}
 .profile-upload-zone input::file-selector-button{padding:9px;border:none;border-radius:8px;background:#102e5f;color:white;margin-right:8px}
+}
+</style>
+<style id="puna-portrait-layout">
+@media screen {
+ body#top .edition .portraits{align-items:start}
+ body#top .edition .portrait .portrait-frame:has(img),body#top .bio-portrait-frame:has(img){
+   display:block!important;width:100%;height:auto!important;aspect-ratio:auto!important;padding:0;overflow:hidden;box-sizing:border-box
+ }
+ body#top .edition .portrait .portrait-frame img,body#top .bio-portrait-frame img{
+   display:block!important;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;transform:none!important
+ }
+ body#top .bio-portrait-frame:has(img){border-radius:18px;border:0;border-bottom:3px solid #f3ce4e;align-self:start}
+ body#top .edition .portrait .portrait-caption{background:linear-gradient(115deg,#081b45,#103880);padding:16px 18px;gap:6px}
+ body#top .edition .portrait .portrait-caption strong{color:#fff;line-height:1.25}
+ body#top .edition .portrait .portrait-caption span{color:#dce8f9;font-weight:500}
+ body#top .edition .portrait .portrait-caption b{color:#ffe491;border-top:1px solid #ffffff38;margin-top:7px;padding-top:10px}
+ body#top .edition .story{background:#fff;border-radius:12px}
+ body#top .edition .story>div>small{color:#306354;letter-spacing:.04em}
 }
 </style>
