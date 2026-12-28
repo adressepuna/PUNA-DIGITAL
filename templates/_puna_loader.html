@@ -1,3 +1,18 @@
+<style id="puna-page-pattern">
+@media screen and (forced-colors: none) {
+  body:has(#puna-loading-screen) {
+    background:repeating-radial-gradient(circle at 8% 14%,transparent 0 44px,#2655951b 45px 46px,transparent 47px 65px),
+             repeating-radial-gradient(circle at 95% 88%,transparent 0 66px,#26559517 67px 68px,transparent 69px 94px),
+             linear-gradient(42deg,transparent 14%,#26559512 14.2% 14.5%,transparent 14.7% 81%,#26559512 81.2% 81.5%,transparent 81.7%), linear-gradient(145deg,#e0ebfa,#f6f9fe 48%,#dae7f8) !important;
+    background-size:100% 100svh !important;
+    background-attachment:fixed !important;
+  }
+  body.public-body #contenu-principal,
+  body.public-body #contenu-principal > .edition,
+  body.puna-admin-layout .app-shell,
+  body.puna-admin-layout main.main {background:transparent !important}
+}
+</style>
 {# One shared overlay; hidden until navigation actually begins. #}
 <div id="puna-loading-screen" hidden aria-hidden="true" data-message="{{ tr('Veuillez patienter…') }}">
   <div class="puna-loader-content">
