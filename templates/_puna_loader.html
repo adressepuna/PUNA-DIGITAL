@@ -343,3 +343,133 @@ document.addEventListener('DOMContentLoaded',()=>{
  restart();
 });
 </script>
+<style>
+#puna-loading-screen .puna-loader-track{--runner-width:clamp(96px,30vw,132px);height:calc(var(--runner-width)*.51 + 15px)}
+#puna-loading-screen .puna-loader-runway{height:calc(var(--runner-width)*.51);bottom:14px}
+#puna-loading-screen canvas.puna-loader-leopard{height:auto;filter:drop-shadow(0 1px 1px #0005)}
+#puna-loading-screen .puna-loader-runway [hidden]{display:none!important}
+@media(max-height:480px){ #puna-loading-screen .puna-loader-track{--runner-width:80px}}
+@media(prefers-reduced-motion:reduce){
+ #puna-loading-screen canvas.puna-loader-leopard{display:none!important}
+ #puna-loading-screen .puna-loader-runway img.puna-loader-leopard[hidden]{display:block!important}
+}
+</style>
+<script>
+(()=>{
+ const screen=document.getElementById('puna-loading-screen');
+ const emblem=screen.querySelector('.puna-loader-leopard');
+ const canvas=document.createElement('canvas');
+ canvas.className=emblem.className;canvas.width=660;canvas.height=336;
+ const c=canvas.getContext('2d');if(!c)return;
+ canvas.hidden=true;emblem.after(canvas);
+ c.scale(3,3);c.lineCap='round';c.lineJoin='round';
+ const ink='#101423',fur='#fff3cb',light='#fffdf4',shade='#baa989';
+ const tau=2*Math.PI,{sin,cos}=Math;
+ function oval(x,y,a,b,color,angle=0){
+  c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,angle,0,tau);c.fill();
+ }
+ function shape(d,color,edge=ink,w=1.6){
+  const p=new Path2D(d);
+  if(color){c.fillStyle=color;c.fill(p)}
+  if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke(p)}
+  return p;
+ }
+ function limb(x,y,u,v,r,s,paint){
+  const a=Math.atan2(v-y,u-x),l=Math.hypot(v-y,u-x);
+  c.save();c.translate(x,y);c.rotate(a);
+  c.fillStyle=paint;c.beginPath();c.moveTo(0,-r);c.lineTo(l,-s);
+  c.arc(l,0,s,-Math.PI/2,Math.PI/2);c.lineTo(0,r);c.arc(0,0,r,Math.PI/2,1.5*Math.PI);c.fill();c.restore();
+ }
+ function paw(front,far,t,h){
+  // A planted foot moves back in body coordinates. During recovery it lifts and swings forward.
+  const phase=(t+(front?.79:0)+(far?.5:0))%1;
+  const swing=Math.max(0,(phase-.59)/.41),lift=sin(Math.PI*swing);
+  const dx=swing>0?-21*cos(Math.PI*swing):21-42*phase/.59;
+  const x=front?155:86,y=47+h,px=x+dx+(front?4:-6),py=102-14*lift;
+  const kx=x+(front?-9:13)+dx*.27+(front?-6:8)*lift,ky=70+h-6*lift;
+  const ax=px+(front?-2:-9)-lift*7,ay=py-(front?7:17);
+  const color=far?'#acaa9e':fur;
+  if(lift<.35)oval(px+3,107,9,1.6,'#05091488');
+  for(const border of [1.4,0]){
+   const paint=border?ink:color;
+   limb(x,y,kx,ky,(front?10:14)+border,6+border,paint);
+   limb(kx,ky,ax,ay,6+border,3.5+border,paint);
+   limb(ax,ay,px,py,3.5+border,3+border,paint);
+   oval(px+3,py+1,6.6+border,3+border,paint,-lift*.4);
+  }
+  if(!far){
+   oval(x,y,front?10.6:14.6,front?10.6:14.6,color);
+   oval(x-4,y-5,2.5,2.4,ink);oval(x+4,y-6,2.6,2.3,ink);oval(x+6,y+2,2,2.2,ink);
+  }
+  for(let i=1;i<6;i++){
+   const u=i/6;oval(x+(kx-x)*u+3*cos(i*3),y+(ky-y)*u,2.2,2.6,ink);
+   oval(kx+(ax-kx)*u+1.7*cos(i*3),ky+(ay-ky)*u,1.4,1.5,ink);
+  }
+  oval(px,py-3,1.5,1.4,ink);
+ }
+ function draw(t,mouth){
+  c.clearRect(0,0,220,112);
+  const wave=t*tau,h=2.1*cos(wave*2),b=2*sin(wave*2);
+  oval(122,107,60+h*2,3.1,'#030b1b66');
+  // Flexible tail with a travelling wave.
+  const tail=[];
+  for(let j=0;j<=32;j++){
+   const u=j/32;
+   tail.push([81-70*u+4*sin(u*7+wave)*u,42+h+18*sin(u*4.7)+11*u*sin(wave-u*4)]);
+  }
+  for(const w of [10,7])for(let j=1;j<tail.length;j++){
+   c.strokeStyle=w===10?ink:j>29?light:j%3===0?ink:fur;c.lineWidth=w;
+   c.beginPath();c.moveTo(...tail[j-1]);c.lineTo(...tail[j]);c.stroke();
+  }
+  paw(false,true,t,h);paw(true,true,t,b);
+  c.save();c.translate(0,h*.5);
+  const body=shape('M70 51 Q66 29 89 29 C111 30 124 34 147 27 Q162 20 183 23 L191 45 Q177 48 168 59 Q156 72 134 62 Q111 53 94 61 Q75 64 70 51Z',fur);
+  c.save();c.clip(body);
+  shape('M68 49 Q91 39 133 54 Q155 64 186 33 L196 72 H65Z',light,null);
+  for(let j=0;j<5;j++)for(let i=0;i<13;i++){
+   const x=72+i*9+(j%2)*4+sin(i*4+j),y=30+j*7+2*cos(i+j*3);
+   oval(x,y,3.35,2.85,ink,i+j);
+   if((i+j)%3)oval(x+.45,y,1.55,1.25,shade);
+  }
+  c.restore();c.restore();
+  paw(false,false,t,h);paw(true,false,t,b);
+  // Neck, face and hinged lower jaw.
+  c.save();c.translate(183,29+b);c.rotate(.05*sin(wave*2)-.16*mouth);
+  shape('M-9 0Q-16 -17 -7 -17Q-2 -17 1 -10',ink,light,1.2);
+  shape('M-7 9Q1 14 23 9L'+(19-3*mouth)+' '+(15+9*mouth)+'Q6 21 -6 15Z','#47182a');
+  c.save();c.translate(0,10);c.rotate(.55*mouth);
+  shape('M-7 -3L23 0Q26 6 17 7L4 7Q-5 7 -7 -3Z',light);
+  shape('M2 0Q12 -4 21 1L18 3H5Z','#c55355',null);
+  shape('M17 1L19 -4L20 1Z',light,null);c.restore();
+  shape('M-12 6Q-14 -11 0 -14Q15 -17 21 -5L30 0L29 7Q27 12 17 11L4 10L-4 15',fur);
+  shape('M-9 -7Q-15 -19 -5 -18Q2 -17 0 -8',ink,light,1.3);
+  oval(-6,-12,2.8,3.4,shade);
+  shape('M9 -5L19 -6Q15 3 9 -5Z',ink);oval(15,-4,1.5,1.3,'#ffcd3b');
+  shape('M23 0L31 0L28 5Z',ink);
+  oval(18,6,7,4,light);shape('M15 10L18 '+(11+6*mouth)+'L20 10Z',light,ink,.65);
+  for(const [x,y] of [[3,-9],[7,-11],[1,-3],[-5,0],[-9,6],[1,6],[7,2],[8,8]])oval(x,y,2,1.8,ink);
+  for(let i=0;i<3;i++)oval(14+i*3,5+i%2,1,1,ink);
+  c.restore();
+ }
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let id=0,start,last,phase;
+ function frame(now){
+  if(screen.hidden||document.hidden||reduced.matches)return;
+  const p=parseFloat(screen.style.getPropertyValue('--puna-progress'))||8;
+  const elapsed=(now-start)/1000;
+  if(now-last>=30){
+   phase+=Math.min(65,now-last)*(.00128+.00065*Math.min(1,p/85));last=now;
+   const jaw=Math.pow(Math.max(0,sin(elapsed*4.5-.24)),1.5);
+   draw(phase,jaw);canvas.hidden=false;emblem.hidden=true;
+  }
+  id=requestAnimationFrame(frame);
+ }
+ function sync(){
+  cancelAnimationFrame(id);canvas.hidden=true;emblem.hidden=false;
+  if(screen.hidden||document.hidden||reduced.matches)return;
+  start=performance.now();last=start-34;phase=0;id=requestAnimationFrame(frame);
+ }
+ new MutationObserver(sync).observe(screen,{attributes:true,attributeFilter:['hidden']});
+ reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
+})();
+</script>
